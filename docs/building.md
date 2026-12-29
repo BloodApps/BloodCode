@@ -160,9 +160,9 @@ blood run cli.main
 | `blood/cli` | The command | `[.Stdio]` |
 | `blood/window` | The window | `[]` |
 
-`caps` in `package.blood` lists what a package may access, such as files (`.Fs`), the network (`.Net`) or the terminal (`.Stdio`). `[]` means nothing. Every package must state its own `caps`: without the line it may access everything, and `blood/check.sh` fails.
+`caps` in `package.blood` lists what a package may access, such as files (`.Fs`), the network (`.Net`) or the terminal (`.Stdio`). `[]` means nothing. `caps` does not limit C code, or access that a caller passes in. Every package must state its own `caps`: without the line it may access everything, and `blood/check.sh` fails.
 
-Add each new package to `members` in `blood/workspace.blood`. Otherwise `blood check` and `blood test` skip it without a message. `blood/check.sh` fails in that case.
+Add each new package to `members` in `blood/workspace.blood`. Otherwise `blood check` and `blood test` skip it without a message. `blood/check.sh` fails in that case, and also for a Blood file outside any package.
 
 To call C, declare the functions in an `extern service`, and list the C files and the allowed function names under `ffi` in `package.blood`. `blood/engine` shows how, and `blood guide ffi` has the details.
 
@@ -174,7 +174,7 @@ Do these steps on Linux or macOS, because `blood rewrite --to` does not work on 
 
 1. Set `toolchain` in `blood/workspace.blood` to the new version. Replace the three checksums in `blood/setup.sh` with the ones from `SHA256SUMS.txt` in the [release](https://github.com/anomalyco/blood/releases).
 2. Commit this. `blood rewrite --apply` needs a clean Git tree.
-3. Install the new version and preview the changes to our code:
+3. Install the new version and preview the changes to our code. If `blood/package.lock` exists, run `blood pkg update` before `blood rewrite` and commit the result:
 
    ```sh
    export PATH="$(blood/setup.sh):$PATH"

@@ -5,12 +5,13 @@ set -euo pipefail
 cd "$(dirname "$0")"
 PATH="$(./setup.sh):$PATH"
 
-# Blood silently skips a package that is missing in `members`, unless it is named,
-# and gives a package without `caps` every right.
+# Blood silently skips files outside the packages in `members`, unless they are named.
+for file in $(find . -path ./build -prune -o -name '*.blood' ! -name package.blood ! -name workspace.blood -print); do
+  blood check "${file#./}" >/dev/null || { echo "blood/${file#./} has an error or is in no package of workspace.blood" >&2; exit 1; }
+done
+# A package without its own `caps` gets every right. Deeper `caps` belong to a dependency.
 for manifest in $(find . -path ./build -prune -o -name package.blood -print); do
-  package="${manifest%/package.blood}"
-  blood check "${package#./}"
-  grep -q '^ *caps:' "$manifest" || { echo "blood/${manifest#./} has no caps" >&2; exit 1; }
+  grep -q '^    caps:' "$manifest" || { echo "blood/${manifest#./} has no caps" >&2; exit 1; }
 done
 blood check
 blood lint
