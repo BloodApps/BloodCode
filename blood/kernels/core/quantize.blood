@@ -1,0 +1,69 @@
+namespace kernels.core
+
+/// One scale for 32 values, halves rounded away from zero. `sum` gets the sum of each block.
+pub fn quantize_blocks(x: [f32], mut q: [u8], mut d: [f32], mut sum: [i32]) {
+    for i in 0..d.len() {
+        let block = x[32 * i..][..32]
+        // The new value comes first: like this a NaN is skipped, as in the Rust engine.
+        let top = std.simd.f32x8.splat(0.0)
+        for k in 0..4u64 { top = std.simd.f32x8.max(std.simd.f32x8.abs(std.simd.f32x8.load_slice(block, 8 * k)), top) }
+        d[i] = largest(top) / 127.0
+        sum[i] = away32(block, inverse(d[i]), mut q[32 * i..][..32])
+    }
+}
+
+/// Writes 32 values and returns their sum.
+@inline(always)
+priv fn away32(x: [f32], inv: f32, mut q: [u8]) -> i32 {
+    // The largest number below a half: with a real half, 0.49999997 would become 1.
+    let (up, down) = (std.simd.f32x8.splat(0.49999997), std.simd.f32x8.splat(-0.49999997))
+    let v32 = std.simd.f32x8.splat(inv)
+    let total = std.simd.i32x8.splat(0)
+    for k in 0..4u64 {
+        let v = std.simd.f32x8.load_slice(x, 8 * k) * v32
+        let r = std.simd.f32x8.to_i32(v + std.simd.f32x8.select(v < std.simd.f32x8.splat(0.0), down, up))
+        let r = std.simd.i32x8.clamp(r, -127, 127)
+        total = std.simd.i32x8.wrapping_add(total, r)
+        let a: [i32; 8] = std.simd.i32x8.to_array(r)
+        for l in 0..8u64 { q[8 * k + l] = a[l].to_u8() }
+    }
+    std.simd.i32x8.reduce_add(total)
+}
+
+/// One scale for 256 values, halves rounded to even. `bsum` gets the sum of every 32 values.
+/// A NaN or a value too small for a scale becomes 0. The Rust engine makes -128 of them on x86-64 and 0 or 127 on ARM.
+pub fn quantize_superblocks(x: [f32], mut q: [u8], mut d: [f32], mut bsum: [i16]) {
+    for i in 0..d.len() {
+        let block = x[256 * i..][..256]
+        let top = std.simd.f32x8.splat(0.0)
+        for k in 0..32u64 { top = std.simd.f32x8.max(top, std.simd.f32x8.abs(std.simd.f32x8.load_slice(block, 8 * k))) }
+        d[i] = largest(top) / 127.0
+        let inv = inverse(d[i])
+        for j in 0..8u64 {
+            bsum[8 * i + j] = even32(block[32 * j..][..32], inv, mut q[256 * i + 32 * j..][..32])
+        }
+    }
+}
+
+/// Writes 32 values and returns their sum.
+@inline(always)
+priv fn even32(x: [f32], inv: f32, mut q: [u8]) -> i16 {
+    // Added to 1.5 * 2^23, a number rounds to a whole one that sits in the low bits.
+    for l in 0..32u64 { q[l] = (x[l] * inv + 12582912.0).to_bits().to_u8() }
+    let s = 0i32
+    for l in 0..32u64 { s = s.wrapping_add(q[l].to_i8().to_i32()) }
+    s.to_i16()
+}
+
+@inline(always)
+priv fn largest(v: simd<f32, 8>) -> f32 {
+    let a: [f32; 8] = std.simd.f32x8.to_array(v)
+    top(top(top(a[0], a[4]), top(a[2], a[6])), top(top(a[1], a[5]), top(a[3], a[7])))
+}
+
+/// `b` if one of them is NaN.
+@inline(always)
+priv fn top(a: f32, b: f32) -> f32 { if a > b { a } else { b } }
+
+@inline(always)
+priv fn inverse(scale: f32) -> f32 { if scale > 0.0 { 1.0 / scale } else { 0.0 } }

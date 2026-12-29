@@ -1,0 +1,54 @@
+namespace quant
+
+/// How GGUF stores the values of one tensor type: in blocks of `block_len` values and `block_bytes` bytes.
+@derive(Eq, Show)
+pub struct TypeInfo { pub id: u32, pub name: str, pub block_len: u64, pub block_bytes: u64 }
+
+/// Every type a GGUF file may name. `supported` says which of them can be decoded.
+priv const TYPES: [TypeInfo; 30] = [
+    TypeInfo { id: 0, name: "F32", block_len: 1, block_bytes: 4 },
+    TypeInfo { id: 1, name: "F16", block_len: 1, block_bytes: 2 },
+    TypeInfo { id: 2, name: "Q4_0", block_len: 32, block_bytes: 18 },
+    TypeInfo { id: 3, name: "Q4_1", block_len: 32, block_bytes: 20 },
+    TypeInfo { id: 6, name: "Q5_0", block_len: 32, block_bytes: 22 },
+    TypeInfo { id: 7, name: "Q5_1", block_len: 32, block_bytes: 24 },
+    TypeInfo { id: 8, name: "Q8_0", block_len: 32, block_bytes: 34 },
+    TypeInfo { id: 9, name: "Q8_1", block_len: 32, block_bytes: 36 },
+    TypeInfo { id: 10, name: "Q2_K", block_len: 256, block_bytes: 84 },
+    TypeInfo { id: 11, name: "Q3_K", block_len: 256, block_bytes: 110 },
+    TypeInfo { id: 12, name: "Q4_K", block_len: 256, block_bytes: 144 },
+    TypeInfo { id: 13, name: "Q5_K", block_len: 256, block_bytes: 176 },
+    TypeInfo { id: 14, name: "Q6_K", block_len: 256, block_bytes: 210 },
+    TypeInfo { id: 15, name: "Q8_K", block_len: 256, block_bytes: 292 },
+    TypeInfo { id: 16, name: "IQ2_XXS", block_len: 256, block_bytes: 66 },
+    TypeInfo { id: 17, name: "IQ2_XS", block_len: 256, block_bytes: 74 },
+    TypeInfo { id: 18, name: "IQ3_XXS", block_len: 256, block_bytes: 98 },
+    TypeInfo { id: 19, name: "IQ1_S", block_len: 256, block_bytes: 50 },
+    TypeInfo { id: 20, name: "IQ4_NL", block_len: 32, block_bytes: 18 },
+    TypeInfo { id: 21, name: "IQ3_S", block_len: 256, block_bytes: 110 },
+    TypeInfo { id: 22, name: "IQ2_S", block_len: 256, block_bytes: 82 },
+    TypeInfo { id: 23, name: "IQ4_XS", block_len: 256, block_bytes: 136 },
+    TypeInfo { id: 24, name: "I8", block_len: 1, block_bytes: 1 },
+    TypeInfo { id: 25, name: "I16", block_len: 1, block_bytes: 2 },
+    TypeInfo { id: 26, name: "I32", block_len: 1, block_bytes: 4 },
+    TypeInfo { id: 27, name: "I64", block_len: 1, block_bytes: 8 },
+    TypeInfo { id: 28, name: "F64", block_len: 1, block_bytes: 8 },
+    TypeInfo { id: 29, name: "IQ1_M", block_len: 256, block_bytes: 56 },
+    TypeInfo { id: 30, name: "BF16", block_len: 1, block_bytes: 2 },
+    TypeInfo { id: 39, name: "MXFP4", block_len: 32, block_bytes: 17 },
+]
+
+pub fn type_info(id: u32) -> Option<TypeInfo> {
+    for t in TYPES {
+        if t.id == id { return .Some(t.clone()) }
+    }
+    .None
+}
+
+/// Whether `dequantize` can decode the type.
+pub fn supported(id: u32) -> bool {
+    match id {
+        0 | 1 | 30 | 2 | 3 | 6 | 7 | 8 | 10 | 11 | 12 | 13 | 14 | 16 | 17 | 18 | 19 | 20 | 21 | 22 | 23 | 29 | 39 => true,
+        _ => false,
+    }
+}

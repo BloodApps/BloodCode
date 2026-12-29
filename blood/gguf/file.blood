@@ -284,7 +284,7 @@ priv fn read_tensor(mut r: std.bytes.Reader, alignment: u64) -> Tensor fails { E
     if dims.contains(0) { fail invalid("tensor $name: a dimension is zero") }
     let ggml_type = read_u32(mut r)?
     let offset = read_u64(mut r)?
-    let .Some(kind) = type_info(ggml_type) else { fail invalid("tensor $name: unknown type $ggml_type") }
+    let .Some(kind) = quant.type_info(ggml_type) else { fail invalid("tensor $name: unknown type $ggml_type") }
 
     let n_elements: u64 = 1
     for d in dims {
@@ -292,10 +292,10 @@ priv fn read_tensor(mut r: std.bytes.Reader, alignment: u64) -> Tensor fails { E
             std.Overflow { .. } => fail invalid("tensor $name: element count overflows"),
         }
     }
-    if dims[0] % kind.block != 0 {
-        fail invalid("tensor $name: row of ${dims[0]} not a multiple of ${kind.name} block ${kind.block}")
+    if dims[0] % kind.block_len != 0 {
+        fail invalid("tensor $name: row of ${dims[0]} not a multiple of ${kind.name} block ${kind.block_len}")
     }
-    let n_bytes = (n_elements / kind.block).checked_mul(kind.bytes) catch {
+    let n_bytes = (n_elements / kind.block_len).checked_mul(kind.block_bytes) catch {
         std.Overflow { .. } => fail invalid("tensor $name: size overflows"),
     }
     if offset % alignment != 0 { fail invalid("tensor $name: misaligned offset $offset") }

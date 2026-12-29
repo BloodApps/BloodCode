@@ -20,6 +20,7 @@ if grep -rl --include='*.blood' --exclude-dir=build --exclude-dir=vulkan 'std\.U
 fi
 blood check
 blood lint
+kernels/avx512/build.sh
 
 # The device tests of blood/sound need a sound server. With `pulseaudio` installed they get
 # private, throwaway ones that no real speaker or microphone is part of.
@@ -98,6 +99,11 @@ for program in $programs; do
   blood build "$program.main" -o "build/bin/$program$exe"
   "build/bin/$program$exe" </dev/null
 done
+# The same program must start on a CPU without AVX-512. `qemu-user` can pretend to be one.
+if [ "$(uname -s)" = Linux ]; then
+  if command -v qemu-x86_64 >/dev/null; then qemu-x86_64 -cpu Haswell build/bin/kernels.bench
+  else echo "Skipped the run without AVX-512, because qemu-x86_64 is not installed"; fi
+fi
 ./compare-files.sh
 
 rust="${BLOOD_RUST_ENGINE:-$PWD/../engine/target/debug/blood-engine$exe}"

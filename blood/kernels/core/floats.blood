@@ -1,0 +1,68 @@
+/// Kernels without a quantized vector. AVX-512 gains nothing here, because the order of the additions is fixed to eight lanes.
+namespace kernels.core
+
+/// A row of F32 values times `x`.
+pub fn dot_f32(row: [u8], x: [f32]) -> f32 {
+    let acc = std.simd.f32x8.splat(0.0)
+    let full = x.len() / 8 * 8
+    let i = 0u64
+    while i < full {
+        acc = std.simd.f32x8.fma(std.simd.f32x8.load(row, 4 * i), std.simd.f32x8.load_slice(x, i), acc)
+        i += 8
+    }
+    let s = hsum(acc)
+    for i in full..x.len() { s += std.f32.from_bits(std.bytes.load_u32_le(row, 4 * i)) * x[i] }
+    s
+}
+
+/// A row of BF16 values times `x`.
+pub fn dot_bf16(row: [u8], x: [f32]) -> f32 {
+    let acc = std.simd.f32x8.splat(0.0)
+    let full = x.len() / 8 * 8
+    let i = 0u64
+    while i < full {
+        let h = row[2 * i..][..16]
+        let w = std.simd.f32x8.from_array([bf16(h, 0), bf16(h, 1), bf16(h, 2), bf16(h, 3), bf16(h, 4), bf16(h, 5), bf16(h, 6), bf16(h, 7)])
+        acc = std.simd.f32x8.fma(w, std.simd.f32x8.load_slice(x, i), acc)
+        i += 8
+    }
+    let s = hsum(acc)
+    for i in full..x.len() { s += bf16(row, i) * x[i] }
+    s
+}
+
+@inline(always)
+priv fn bf16(b: [u8], i: u64) -> f32 { quant.bf16_to_f32(std.bytes.load_u16_le(b, 2 * i)) }
+
+pub fn dot_ff(a: [f32], b: [f32]) -> f32 {
+    let n = std.num.min(a.len(), b.len())
+    let full = n / 32 * 32
+    let zero = std.simd.f32x8.splat(0.0)
+    let (s0, s1, s2, s3) = (zero, zero, zero, zero)
+    let i = 0u64
+    while i < full {
+        let (p, q) = (a[i..][..32], b[i..][..32])
+        s0 = std.simd.f32x8.fma(std.simd.f32x8.load_slice(p, 0), std.simd.f32x8.load_slice(q, 0), s0)
+        s1 = std.simd.f32x8.fma(std.simd.f32x8.load_slice(p, 8), std.simd.f32x8.load_slice(q, 8), s1)
+        s2 = std.simd.f32x8.fma(std.simd.f32x8.load_slice(p, 16), std.simd.f32x8.load_slice(q, 16), s2)
+        s3 = std.simd.f32x8.fma(std.simd.f32x8.load_slice(p, 24), std.simd.f32x8.load_slice(q, 24), s3)
+        i += 32
+    }
+    let r = hsum(s0 + s1 + (s2 + s3))
+    for i in full..n { r += a[i] * b[i] }
+    r
+}
+
+/// Adds `a * x` to `y`.
+pub fn axpy(a: f32, x: [f32], mut y: [f32]) {
+    let n = std.num.min(x.len(), y.len())
+    let full = n / 8 * 8
+    let v = std.simd.f32x8.splat(a)
+    let i = 0u64
+    while i < full {
+        std.simd.f32x8.store_slice(std.simd.f32x8.fma(v, std.simd.f32x8.load_slice(x, i), std.simd.f32x8.load_slice(y, i)), mut y, i)
+        i += 8
+    }
+    // The last values are rounded twice, as in the Rust engine.
+    for i in full..n { y[i] += a * x[i] }
+}

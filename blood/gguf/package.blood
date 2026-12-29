@@ -1,4 +1,5 @@
 Package {
     name: "gguf"
+    deps: [Dep { name: "quant" }]
     caps: [.Fs]
 }
