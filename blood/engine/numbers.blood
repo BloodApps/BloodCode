@@ -1,7 +1,7 @@
 namespace engine
 
-/// A JSON number as the app reads and writes it: whole numbers have no `.0`, there is never an
-/// exponent, and NaN and infinity are `null`.
+/// A JSON number, written like the app does it: whole numbers have no `.0`, there is never an
+/// exponent, and NaN and infinity are `null`. Reading `null` needs an `Option<Num>`.
 @derive(Copy, Eq, Show)
 pub struct Num {
     pub value: f64
@@ -20,10 +20,10 @@ impl std.Json for Num {
         std.Json.from_json_at<Num>(bytes, mut at, 0)?
     }
     fn from_json_at(bytes: [u8], mut at: u64, depth: u64) -> Num fails { std.json.Bad } {
-        Num { value: std.Json.from_json_at<Option<f64>>(bytes, mut at, depth)? ?? std.f64.NAN }
+        Num { value: std.Json.from_json_at<f64>(bytes, mut at, depth)? }
     }
     fn absent() -> Num fails { std.json.Bad } {
-        Num { value: 0.0 }
+        fail std.json.Bad { at: 0, expected: "Num", found: .Missing }
     }
 }
 

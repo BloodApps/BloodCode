@@ -59,8 +59,8 @@ test "generate from the chat" {
 test "generate with defaults and with an agent for the PC" {
     let rest = r#""context":32768,"turbo":true,"messages":[],"prompt":null,"effort":"off","max_tokens":null,"think_limit":null,"summary":null,"fold":null,"plain":null,"name":null,"#
     assert seen(r#"{"type":"generate"}"#)? == "{\"type\":\"generate\",\"model\":null,\"variant\":null,${rest}\"agent\":null}"
-    assert seen(r#"{"type":"generate","agent":{"pc":true,"bypass":true,"session":"s"}}"#)?
-        == "{\"type\":\"generate\",\"model\":null,\"variant\":null,${rest}\"agent\":{\"workspace\":null,\"allow\":null,\"bypass\":true,\"video\":null,\"pc\":true,\"used\":null,\"session\":\"s\",\"skills\":null,\"research\":null}}"
+    assert seen(r#"{"type":"generate","agent":{"pc":true,"bypass":true,"session":"s","research":{}}}"#)?
+        == "{\"type\":\"generate\",\"model\":null,\"variant\":null,${rest}\"agent\":{\"workspace\":null,\"allow\":null,\"bypass\":true,\"video\":null,\"pc\":true,\"used\":null,\"session\":\"s\",\"skills\":null,\"research\":{\"lookups\":8,\"secs\":240}}}"
 }
 
 test "null in every optional field of generate" {

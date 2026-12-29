@@ -1,6 +1,6 @@
 namespace engine
 
-/// Checks that a message of the Rust engine is read and written again as the same bytes.
+/// Checks that a message as the Rust engine writes it is read and written again as the same bytes.
 fn check_same(text: str) fails { std.json.Bad } {
     assert std.json.encode(std.json.decode<Outgoing>(text)?) == text
 }
@@ -51,7 +51,7 @@ test "an answer" {
     check_same(r#"{"type":"turn_end","id":"g","step":1,"calls":0,"retry":true,"note":"again"}"#)?
     check_same(r#"{"type":"skill","id":"g","name":"pc","label":"PC Runner"}"#)?
     check_same(r#"{"type":"done","id":"g","cancelled":false,"stats":{"tokens":9,"context_full":false,"context_used":120,"ttft_ms":85.5,"tok_s":0,"prompt_tokens":100,"prefilled_tokens":40,"parts":{"system":1,"tools":2,"calls":3,"chat":4}}}"#)?
-    check_same(r#"{"type":"done","id":"g","cancelled":true,"stats":{"tokens":9,"context_full":true,"context_used":120,"ttft_ms":null,"tok_s":31.7,"prompt_tokens":100,"prefilled_tokens":40,"parts":{"system":1,"tools":2,"calls":3,"chat":4},"actions":3,"files_changed":1,"lines_added":10,"lines_removed":0}}"#)?
+    check_same(r#"{"type":"done","id":"g","cancelled":true,"stats":{"tokens":9,"context_full":true,"context_used":120,"ttft_ms":12,"tok_s":31.7,"prompt_tokens":100,"prefilled_tokens":40,"parts":{"system":1,"tools":2,"calls":3,"chat":4},"actions":3,"files_changed":1,"lines_added":10,"lines_removed":0}}"#)?
 }
 
 test "tool calls" {

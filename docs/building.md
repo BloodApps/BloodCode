@@ -168,6 +168,8 @@ blood/check.sh
 
 To use another Rust engine, set `BLOOD_RUST_ENGINE` to its full path. Without any, `blood/check.sh` says that it skipped the comparison. In CI it fails instead. The comparison needs no model and no graphics card, and ignores the models on your PC.
 
+The Blood engine is stricter with input that the app never sends, and the comparison leaves that out: it answers a field with the wrong type with an error, where Rust uses the default, and refuses numbers like `01`.
+
 When the Blood engine learns a message, move it from `questions` to `cases` in `compare.blood`. Leave it in `questions` if the answer changes from run to run, such as the free memory.
 
 ### Start the app with the Blood engine
@@ -178,7 +180,7 @@ When the Blood engine learns a message, move it from `questions` to `cases` in `
 BLOOD_ENGINE="$PWD/blood/build/bin/engine" BLOOD_PROFILE=/tmp/bloodrunner-dev bloodrunner
 ```
 
-`BLOOD_PROFILE` keeps your real settings out of it. The Blood engine can only greet the app and set the idle time so far. It answers requests for anything else with an error.
+`BLOOD_PROFILE` keeps your real settings out of it. The Blood engine can only greet the app and set the idle time so far. It answers requests for anything else with an error. The first start measures your PC, which it cannot do, so finish the first start once without `BLOOD_ENGINE` and with the same `BLOOD_PROFILE`.
 
 ### Packages
 

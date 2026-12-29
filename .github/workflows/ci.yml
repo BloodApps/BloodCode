@@ -88,6 +88,8 @@ jobs:
   blood:
     name: blood (${{ matrix.os }})
     needs: engine
+    # One failed engine build must not hide the results of the other systems.
+    if: ${{ !cancelled() }}
     strategy:
       fail-fast: false
       matrix:

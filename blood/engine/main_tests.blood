@@ -1,6 +1,9 @@
 namespace engine
 
-const STARTUP: str = r#"{"type":"hello","engine":"blood-engine","version":"0.3.0","protocol":1,"phase":1,"inference":true}"#
+/// A hello with `more` after the keys that are always there.
+fn greeting(more: str) -> str {
+    "{\"type\":\"hello\",\"engine\":\"blood-engine\",\"version\":\"$VERSION\",\"protocol\":1,\"phase\":1,\"inference\":true$more}"
+}
 
 struct Session {
     answers: Vec<str>
@@ -33,8 +36,8 @@ fn answers(messages: Vec<str>) -> Vec<str> fails { std.sys.IoError, std.Malforme
     let input = std.bytes.Bytes.new()
     for m in messages { input.push_bytes(frame(m)) }
     let s = session(input)?
-    assert s.answers[0] == STARTUP
-    assert s.log == "[info] blood-engine 0.3.0 serving\n"
+    assert s.answers[0] == greeting("")
+    assert s.log == "[info] blood-engine $VERSION serving\n"
     s.answers.slice(1, s.answers.len())
 }
 
@@ -48,9 +51,9 @@ test "without input there is only the hello at the start" {
 
 test "hello is answered with hello and the state" {
     assert answers([r#"{"type":"hello","id":"a"}"#, r#"{"type":"hello"}"#])? == [
-        r#"{"type":"hello","engine":"blood-engine","version":"0.3.0","protocol":1,"phase":1,"inference":true,"id":"a","downloaded":[]}"#,
+        greeting(r#","id":"a","downloaded":[]"#),
         state("0", "status"),
-        r#"{"type":"hello","engine":"blood-engine","version":"0.3.0","protocol":1,"phase":1,"inference":true,"id":null,"downloaded":[]}"#,
+        greeting(r#","id":null,"downloaded":[]"#),
         state("0", "status"),
     ]
 }
@@ -101,7 +104,7 @@ test "a bad frame ends the engine and is logged" {
     ]
     for c in cases {
         let s = session(c.0)?
-        assert s.answers == [STARTUP]
+        assert s.answers == [greeting("")]
         assert s.log.contains("\n[error] bad frame from app: ${c.1}")
     }
 }

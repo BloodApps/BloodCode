@@ -20,7 +20,8 @@ test "numbers are read with and without a fraction" {
     assert std.json.decode<Num>("4096")?.value == 4096.0
     assert std.json.decode<Num>("4096.0")?.value == 4096.0
     assert std.json.decode<Num>(" 1e-7")?.value == 0.0000001
-    assert std.f64.is_nan(std.json.decode<Num>("null")?.value)
+    assert std.json.decode<Option<Num>>("null")? == .None
+    assert (try std.json.decode<Num>("null")).is_err()
     assert (try std.json.decode<Num>("\"1\"")).is_err()
 }
 
