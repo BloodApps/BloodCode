@@ -1,0 +1,5 @@
+namespace window
+
+pub fn title() -> str {
+    "BloodRunner"
+}

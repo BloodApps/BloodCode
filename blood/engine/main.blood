@@ -1,0 +1,17 @@
+namespace engine
+
+/// Our C functions. C gets a `[u8]` as pointer and length.
+extern service Native {
+    fn byte_sum(data: [u8]) -> u64 = "br_byte_sum"
+}
+
+pub fn byte_sum(data: [u8]) -> u64 needs { Native } {
+    Native.byte_sum(data)
+}
+
+pub fn main() needs { std.sys.Stdio } fails { std.sys.IoError } {
+    provide { Native } {
+        let sum = byte_sum(std.bytes.of_str("BloodRunner"))
+        std.sys.Stdio.write_out("C says the bytes of BloodRunner add up to $sum\n")?
+    }
+}

@@ -1,0 +1,5 @@
+namespace window
+
+test "the title is the name of the app" {
+    assert title() == "BloodRunner"
+}
