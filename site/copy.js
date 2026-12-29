@@ -5,6 +5,7 @@ if (navigator.clipboard) {
     box.className = 'code';
     const button = document.createElement('button');
     button.type = 'button';
+    button.className = 'bleeds';
     button.textContent = 'Copy';
     const label = pre.getAttribute('aria-label') || document.getElementById(pre.getAttribute('aria-labelledby'))?.textContent;
     const say = document.createElement('span');
