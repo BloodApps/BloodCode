@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Runs every check of the Blood code, the same way in CI and by hand.
 # Needs Clang with lld: 19 or newer on Linux (or set BLOOD_WINDOW_CC), 16 or newer elsewhere (or set BLOOD_CC).
+# The comparison with the engine needs Rust.
 set -euo pipefail
 cd "$(dirname "$0")"
 PATH="$(./setup.sh):$PATH"
@@ -138,6 +139,7 @@ for program in $programs; do
   elif [ "$(uname -s)" = Linux ] && [ -n "${CI:-}" -o -z "${DISPLAY:-}${WAYLAND_DISPLAY:-}" ]; then echo "Cannot test the window: install xvfb, weston, xdotool and xclip, or run this on a desktop" >&2; exit 1
   else limited "$out" --check; fi
 done
+./compare-files.sh
 
 rust="${BLOOD_RUST_ENGINE:-$PWD/../engine/target/debug/blood-engine$exe}"
 if [ -n "${BLOOD_RUST_ENGINE:-}" ] || [ -f "$rust" ]; then

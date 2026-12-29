@@ -1,0 +1,55 @@
+namespace tokenizer
+
+/// The combining characters that the splitting rules know, as first and last code point.
+/// The list of `is_mark` in `engine/src/posix.rs`.
+priv const MARKS: [(u32, u32); 55] = [
+    (0x0300, 0x036F), (0x0483, 0x0489), (0x0591, 0x05BD), (0x05BF, 0x05BF), (0x05C1, 0x05C2),
+    (0x05C4, 0x05C5), (0x05C7, 0x05C7), (0x0610, 0x061A), (0x064B, 0x065F), (0x0670, 0x0670),
+    (0x06D6, 0x06DC), (0x06DF, 0x06E4), (0x06E7, 0x06E8), (0x06EA, 0x06ED), (0x0900, 0x0903),
+    (0x093A, 0x094F), (0x0951, 0x0957), (0x0962, 0x0963), (0x0981, 0x0983), (0x09BC, 0x09BC),
+    (0x09BE, 0x09CD), (0x0A01, 0x0A03), (0x0A3C, 0x0A51), (0x0A81, 0x0A83), (0x0ABC, 0x0ACD),
+    (0x0B01, 0x0B03), (0x0B3C, 0x0B57), (0x0B82, 0x0B82), (0x0BBE, 0x0BCD), (0x0C00, 0x0C04),
+    (0x0C3E, 0x0C56), (0x0C81, 0x0C83), (0x0CBC, 0x0CD6), (0x0D00, 0x0D03), (0x0D3B, 0x0D4D),
+    (0x0D57, 0x0D57), (0x0E31, 0x0E31), (0x0E34, 0x0E3A), (0x0E47, 0x0E4E), (0x0EB1, 0x0EB1),
+    (0x0EB4, 0x0EBC), (0x0EC8, 0x0ECD), (0x0F18, 0x0F19), (0x0F35, 0x0F35), (0x0F37, 0x0F37),
+    (0x0F39, 0x0F39), (0x0F71, 0x0F84), (0x102B, 0x103E), (0x1AB0, 0x1AFF), (0x1DC0, 0x1DFF),
+    (0x20D0, 0x20FF), (0x302A, 0x302F), (0x3099, 0x309A), (0xFE00, 0xFE0F), (0xFE20, 0xFE2F),
+]
+
+/// The general category of `c` by the numbers of ICU, as far as the splitting rules need it:
+/// 1 upper case, 2 lower case, 5 other letter, 6 mark, 9 ASCII digit, 11 other number, 12 space,
+/// 0 anything else. This is `unicode_category` of `engine/src/posix.rs`, here also for Windows.
+// Punctuation, 19 to 29 in ICU, is also 0. See #71.
+pub fn unicode_category(c: std.text.Char) -> u8 {
+    if is_mark(c) {
+        6
+    } else if std.text.is_alphabetic(c) {
+        letter_case(c)
+    } else if std.text.is_alphanumeric(c) {
+        if c < 128 { 9 } else { 11 }
+    } else if std.text.is_whitespace(c) {
+        12
+    } else {
+        0
+    }
+}
+
+priv fn is_mark(c: u32) -> bool {
+    if c < MARKS[0].0 { return false }
+    let i = MARKS.partition_point { m => m.0 <= c }
+    c <= MARKS[i - 1].1
+}
+
+/// Whether the letter `c` is upper case (1), lower case (2) or neither (5). The case mappings of
+/// `std.text` cannot tell: many letters have a case but no counterpart, such as `ª`.
+priv fn letter_case(c: u32) -> u8 {
+    if c < 128 { return if c < 'a' { 1 } else { 2 } }
+    let i = LETTER_CASES.partition_point { run => run >> 4 <= c }
+    let run = LETTER_CASES[i - 1]
+    match run & 15 {
+        0 => 5,
+        1 => 1,
+        2 => 2,
+        _ => if (c - (run >> 4)) % 2 == 0 { 1 } else { 2 },
+    }
+}

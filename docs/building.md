@@ -138,6 +138,8 @@ On Linux, the window needs these packages. The names for Arch were checked on Ca
 
 If one of the development packages is missing, the scripts print the command and stop. Only `xcb-imdkit` may be missing: then the window has no input methods on X11. Only in CI (`CI=true`) do they install packages themselves. To see all languages and emoji you also need fonts, on Ubuntu `fonts-noto-core`, `fonts-noto-cjk` and `fonts-noto-color-emoji`.
 
+You also need the [Rust](https://rustup.rs/) toolchain, because the checks compare the Blood code with the Rust engine.
+
 Blood finds Clang itself. To use another one, set `BLOOD_CC` to its path. On Linux, set `BLOOD_WINDOW_CC` instead, because `blood/check.sh` sets `BLOOD_CC` itself. On Windows, run all commands of this section in Git Bash, and keep the path of your clone short: some files of the compiler have long paths.
 
 Run all checks, the same ones as in CI:
@@ -148,7 +150,7 @@ blood/check.sh
 
 It also opens the [window](window.md), types and sends a text, and closes it. On Linux with `xvfb`, `weston`, `xdotool` and `xclip` installed, this happens on two hidden desktops, X11 and Wayland, and the script also types, copies and pastes in the window. Otherwise the window shows up on your desktop for a moment.
 
-The first run downloads the compiler to `blood/build/` and checks its SHA-256. It also downloads Blood's window library `ui` at a fixed commit and applies our [patch](window.md#the-patch), and on Linux the library `wgpu-native`, with a checksum. Blood also keeps a cache outside the repository, in `~/.cache/blood` or on Windows in `%LOCALAPPDATA%\blood\cache`.
+The first run downloads the compiler and, for the comparison, about 30 MB of vocabulary files of real models to `blood/build/`, and checks their SHA-256. It also downloads Blood's window library `ui` at a fixed commit and applies our [patch](window.md#the-patch), and on Linux the library `wgpu-native`, with a checksum. Blood also keeps a cache outside the repository, in `~/.cache/blood` or on Windows in `%LOCALAPPDATA%\blood\cache`.
 
 To call `blood` yourself, add it to the `PATH` of your terminal and go to the `blood/` folder:
 
@@ -156,17 +158,17 @@ To call `blood` yourself, add it to the `PATH` of your terminal and go to the `b
 export PATH="$(blood/setup.sh):$PATH"
 cd blood
 export BLOOD_CC="$PWD/build/cc/clang"   # only on Linux
-blood check engine cli window sound
-blood test engine cli window sound
+blood check engine
+blood test engine
 blood test -k "adds up"
 blood run cli.main
 ```
 
-On Linux, `blood/setup.sh` writes `build/cc/clang`. It calls Clang and tells it where `wgpu-native` is. Name our packages as above: without names, Blood also looks at `ui`.
+On Linux, `blood/setup.sh` writes `build/cc/clang`. It calls Clang and tells it where `wgpu-native` is. Name the packages you work on, as above. Without names, Blood also looks at `ui`.
 
 `-k` runs only the tests with this text in their name. `blood test --list` shows all names, and `blood guide` explains the language.
 
-### Compare with the Rust engine
+### Compare the messages with the Rust engine
 
 The Blood engine must answer the app like the Rust engine does. `engine.compare` in `blood/engine/compare.blood` checks two things:
 
@@ -186,6 +188,18 @@ The Blood engine is stricter with input that the app never sends, and the compar
 
 When the Blood engine learns a message, move it from `questions` to `cases` in `compare.blood`. Leave it in `questions` if the answer changes from run to run, such as the free memory.
 
+### Compare how files and texts are read
+
+`blood/compare-files.sh`, which `blood/check.sh` also runs, gives the same files to the Rust code of the engine and to the Blood code. Both must print the same. `blood/compare_files/reference/main.rs` includes the original Rust files and writes the test files, thousands of damaged ones among them. `blood/compare_files` is the Blood side. The texts for the tokenizers are in `blood/compare_files/reference/texts.rs`.
+
+To compare something new, add a command with the same output to both programs, and call it at the end of `blood/compare-files.sh`.
+
+`characters` tests every Unicode character. That needs the same version of Unicode on both sides, so the script skips it with a message if your Rust has another one. When Blood moves to a new version of Unicode, write `blood/tokenizer/letter_cases.blood` again: use a Rust with the same version, and run this in the folder `blood/` after `compare-files.sh` has built the program:
+
+```sh
+build/bin/reference cases > tokenizer/letter_cases.blood
+```
+
 ### Start the app with the Blood engine
 
 `blood/check.sh` builds the engine to `blood/build/bin/engine`, on Windows `engine.exe`. Set `BLOOD_ENGINE` to its full path before you start the app or `bloodrunner`:
@@ -203,6 +217,9 @@ BLOOD_ENGINE="$PWD/blood/build/bin/engine" BLOOD_PROFILE=/tmp/bloodrunner-dev bl
 | `blood/engine` | The engine. Speaks the messages of the app, but cannot run a model yet. Has an example that calls C | `[.Env, .Process, .Stdio]` |
 | `blood/cli` | The command | `[.Stdio]` |
 | `blood/window` | The window, a [test](window.md) so far | `[.Env, .Stdio]` |
+| `blood/gguf` | Reads GGUF model files | `[.Fs]` |
+| `blood/tokenizer` | Turns text into the tokens of a model and back | `[.Fs, .Random]` |
+| `blood/compare_files` | Prints what the Blood code reads, for the comparison with the engine | `[.Fs, .Stdio, .Env, .Random]` |
 
 `caps` in `package.blood` lists what a package may access, such as files (`.Fs`), the network (`.Net`), the arguments of the program (`.Env`) or the terminal (`.Stdio`). `[]` means nothing. `caps` does not limit C code, or access that a caller passes in. Every package must state its own `caps`: without the line it may access everything, and `blood/check.sh` fails.
 

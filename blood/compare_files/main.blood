@@ -1,0 +1,121 @@
+/// Prints what the Blood code reads from files, so that `blood/compare-files.sh` can compare it with
+/// `blood/compare_files/reference/main.rs`. Both print the same text for the same file.
+namespace compare_files
+
+priv const USAGE: str = "Usage: compare_files dump|describe|check|characters|tokens LIST, where LIST is a file with one path per line\n"
+
+pub fn main() -> u8 needs { std.sys.Fs, std.sys.Stdio, std.sys.Env, std.sys.Random } fails { std.sys.IoError, std.Malformed } {
+    let args = std.os.args()
+    // blood/check.sh runs every program without arguments.
+    if args.is_empty() {
+        std.sys.Stdio.write_out(USAGE)?
+        return 0
+    }
+    if args.len() != 2 {
+        std.sys.Stdio.eprintln(USAGE)
+        return 2
+    }
+    for path in std.sys.Fs.read_text(args[1])?.lines() {
+        let out = std.bytes.Bytes.new()
+        out.push_str("== $path\n")
+        match args[0] {
+            "dump" => dump(mut out, path),
+            "describe" => describe(mut out, path),
+            "check" => check(mut out, path),
+            "characters" => characters(mut out, path),
+            "tokens" => tokens(mut out, path),
+            _ => {
+                std.sys.Stdio.eprintln(USAGE)
+                return 2
+            },
+        }
+        // One write per file: after a crash, the output ends with the file before it.
+        std.sys.Stdio.write_out(out)?
+    }
+    0
+}
+
+priv fn describe(mut out: std.bytes.Bytes, path: str) needs { std.sys.Fs } {
+    try {
+        let model = gguf.Model.open(path)?
+        out.push_str(gguf.describe(model))
+        model.close()
+    } catch {
+        e => put_error(mut out, path, e),
+    }
+}
+
+priv fn check(mut out: std.bytes.Bytes, path: str) needs { std.sys.Fs } {
+    try {
+        gguf.check(path)?.close()
+        out.push_str("ok\n")
+    } catch {
+        e => put_error(mut out, path, e),
+    }
+}
+
+/// Everything the reader knows about one file. No two different files give the same text.
+priv fn dump(mut out: std.bytes.Bytes, path: str) needs { std.sys.Fs } {
+    try {
+        let f = gguf.File.open(path)?
+        out.push_str("version ${f.version}\ndata_offset ${f.data_offset}\nfile_len ${f.len()}\ncomplete ${f.complete}\n")
+        for e in f.kv {
+            out.push_str("kv ")
+            put_text(mut out, e.key)
+            put_value(mut out, f, e.value)
+        }
+        for t in f.tensors {
+            out.push_str("tensor ")
+            put_text(mut out, t.name)
+            for d in t.dims { out.push_str(" $d") }
+            out.push_str(" type ${t.ggml_type} ${t.type_name()} offset ${t.offset} elements ${t.n_elements} bytes ${t.n_bytes}\n")
+        }
+        f.close()
+    } catch {
+        e => put_error(mut out, path, e),
+    }
+}
+
+/// Each element of an array gets its own line.
+priv fn put_value(mut out: std.bytes.Bytes, f: gguf.File, v: gguf.Value) {
+    out.push_str(" ${v.type_name()}")
+    match v {
+        .Arr(a) => {
+            out.push_str(" ${a.len}\n")
+            let items = f.items(a)
+            while items.next() is .Some(item) { put_value(mut out, f, item) }
+        },
+        .Str(s) => {
+            out.push_str(" ")
+            put_text(mut out, s)
+            out.push_str("\n")
+        },
+        _ => {
+            if v is .F32(x) { out.push_str(" bits=${x.to_bits()}") }
+            if v.as_u64() is .Some(n) { out.push_str(" u64=$n") }
+            if v.as_i64() is .Some(n) { out.push_str(" i64=$n") }
+            if v.as_f64() is .Some(x) { out.push_str(" f64=${x.to_bits()}") }
+            out.push_str("\n")
+        },
+    }
+}
+
+/// Writes every byte that is not a plain letter, digit or sign as `\xNN`.
+priv fn put_text(mut out: std.bytes.Bytes, bytes: [u8]) {
+    out.push_byte('"')
+    for b in bytes {
+        if b < ' ' || b > '~' || b == '"' || b == '\\' {
+            out.push_str("\\x")
+            out.push_hex(b.to_u64(), 2, .Lower)
+        } else {
+            out.push_byte(b)
+        }
+    }
+    out.push_byte('"')
+}
+
+/// The reason why the system cannot open a file has another text in Rust, so it is left out.
+priv fn put_error(mut out: std.bytes.Bytes, path: str, e: gguf.Error) {
+    let message = if e.kind == .Open && e.message.starts_with("open ") { "open $path" } else { e.message }
+    out.push_str("error: $message\n")
+}
