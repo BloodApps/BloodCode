@@ -9,6 +9,10 @@
 </p>
 
 <p align="center">
+  <strong>BloodRunner grew out of <a href="https://github.com/LocalMaxxer/LocalMaxxer">LocalMaxxer</a>.</strong> <a href="#where-bloodrunner-comes-from">More about its origin</a>
+</p>
+
+<p align="center">
   <a href="https://github.com/jonathansigg/BloodRunner/actions/workflows/ci.yml"><img src="https://github.com/jonathansigg/BloodRunner/actions/workflows/ci.yml/badge.svg?branch=main" alt="CI status"></a>
 </p>
 
@@ -21,7 +25,11 @@
 
 ![The chat in BloodRunner](assets/screens/chat.png)
 
-BloodRunner is an independent project based on [LocalMaxxer](https://github.com/LocalMaxxer/LocalMaxxer) 0.3.0. It adds a local API for other programs, a terminal command and support for your own model files.
+## Where BloodRunner comes from
+
+BloodRunner started as a copy of [LocalMaxxer](https://github.com/LocalMaxxer/LocalMaxxer) 0.3.0. The engine, the app and most features come from that project. Thank you to its author.
+
+BloodRunner adds a local API for other programs, a terminal command and support for your own model files. It also has its own name, look and vocabulary. It is now an independent project and is not affiliated with LocalMaxxer, so please report BloodRunner problems here and not there.
 
 ## Project status
 
@@ -185,7 +193,7 @@ Bug reports, tests on real hardware, documentation and code are all welcome. Ple
 
 ## Credits
 
-BloodRunner is built on [LocalMaxxer](https://github.com/LocalMaxxer/LocalMaxxer) 0.3.0, released under the MIT license. The engine, the app and most features come from that project. Thank you to its author. BloodRunner is not affiliated with LocalMaxxer, so please report BloodRunner problems here and not there.
+BloodRunner is built on [LocalMaxxer](https://github.com/LocalMaxxer/LocalMaxxer) 0.3.0, released under the MIT license. See [Where BloodRunner comes from](#where-bloodrunner-comes-from).
 
 Thanks also to the people who make and publish the models: Qwen, DeepSeek, Liquid AI, ggml-org, Unsloth, RadixArk, SC117, Abiray, whisper.cpp and Kokoro. Each model has its own license.
 
