@@ -58,7 +58,7 @@
     <div class="hero-text">
       <h1 id="title"><span class="l1">Run large </span><span class="l2">AI models on </span><span class="l3">the PC </span><span class="l4">you have</span></h1>
       <p>BloodRunner is an open source desktop app for Mixture-of-Experts models such as Qwen 4 and DeepSeek. The model runs on your own computer.</p>
-      <p class="next"><a href="#blood">Next, we rewrite it in Blood</a>, the programming language. <span data-rewrite>2.5%</span> is done.</p>
+      <p class="next"><a href="#blood">Next, we rewrite it in Blood</a>, the programming language. <span data-rewrite>5%</span> is done.</p>
       <p>It grew out of <a href="https://github.com/LocalMaxxer/LocalMaxxer">LocalMaxxer</a>. <a href="#origin">More about its origin</a></p>
       <div class="actions">
         <a class="btn btn-dark" href="https://github.com/BloodApps/BloodRunner">View on GitHub</a>
@@ -102,7 +102,7 @@
         <p>Tell Qwen 4 what you want, by text or by voice. It opens apps, clicks and types while you watch.</p>
         <p>It takes no screenshots. The engine reads the window as a list of buttons, fields and text, and Qwen 4 picks the next step from that list. Press Esc to stop it at any time.</p>
       </div>
-      <div class="clip"><img src="img/3d/runner.webp" width="960" height="720" loading="lazy" decoding="async" alt="A clear pointer filled with blood presses a pale button."></div>
+      <div class="clip" data-depth="0.36"><img src="img/3d/runner.webp" width="1440" height="1080" loading="lazy" decoding="async" alt="A clear pointer filled with blood presses a pale button."></div>
     </div>
     <div class="feature">
       <div>
@@ -110,7 +110,7 @@
         <p>Describe a video of up to 5 minutes. Qwen 4 writes it as a program, and the app draws every frame. It adds music, sound effects and a narrator, then saves an MP4.</p>
         <p>Change it by asking, for example for slow motion or a shorter ending.</p>
       </div>
-      <div class="clip"><img src="img/3d/video.webp" width="960" height="720" loading="lazy" decoding="async" alt="A clear play button filled with blood between two curly brackets."></div>
+      <div class="clip" data-depth="0.36"><img src="img/3d/video.webp" width="1440" height="1080" loading="lazy" decoding="async" alt="A clear play button filled with blood between two curly brackets."></div>
     </div>
     <div class="feature">
       <div>
@@ -118,7 +118,7 @@
         <p>Describe a picture, and Qwen-Image-2.1 Turbo draws it on your graphics card. Then say what should be different. BloodRunner keeps the picture close to the last one, or starts again if you want a new take.</p>
         <p>Pictures can be square, wide or tall.</p>
       </div>
-      <div class="clip"><img src="img/3d/pictures.webp" width="960" height="720" loading="lazy" decoding="async" alt="A clear speech bubble. The blood in it forms mountains below a red blood cell as the sun."></div>
+      <div class="clip" data-depth="0.36"><img src="img/3d/pictures.webp" width="1440" height="1080" loading="lazy" decoding="async" alt="A clear speech bubble. The blood in it forms mountains below a red blood cell as the sun."></div>
     </div>
     <div class="feature">
       <div>
@@ -126,14 +126,14 @@
         <p>Turn on tools and choose a folder. The model reads and writes files, runs commands, searches the web and uses a browser. If a test fails, it can read the error and try again.</p>
         <p>By default it acts without asking. Choose Ask first if you want to approve each change.</p>
       </div>
-      <div class="clip"><img src="img/3d/agent.webp" width="960" height="720" loading="lazy" decoding="async" alt="A clear check mark full of blood."></div>
+      <div class="clip" data-depth="0.36"><img src="img/3d/agent.webp" width="1440" height="1080" loading="lazy" decoding="async" alt="A clear check mark full of blood."></div>
     </div>
     <div class="feature pulse">
       <div>
         <h3>A pulse does your tasks on time</h3>
         <p>Give BloodRunner a prompt and a schedule. It researches, writes, or makes a picture or a video while the app is running.</p>
       </div>
-      <div class="clip"><img src="img/3d/pulse.webp" width="1600" height="666" loading="lazy" decoding="async" alt="The line of a heartbeat as a clear tube. A beat pushes blood through it."></div>
+      <div class="clip" data-depth="0.16"><img src="img/3d/pulse.webp" width="2240" height="932" loading="lazy" decoding="async" alt="The line of a heartbeat as a clear tube. A beat pushes blood through it."></div>
       <ul class="beats">
         <li><b>Weekdays at 8:00</b> Summarize the new files in my Downloads folder</li>
         <li><b>Every day at 18:00</b> Write a changelog from today's notes</li>
@@ -227,29 +227,43 @@
         <div>
           <p class="lead">All apps of BloodApps are meant to be written in Blood, a programming language with a fitting name. BloodRunner began in TypeScript and Rust, so we plan to rewrite it part by part.</p>
           <p>Blood compiles to native code. It checks the use of memory before the program runs and needs no garbage collector. Each function lists the services it uses, such as files or the clock, so a test can replace them.</p>
-          <p>It also has its own library for windows, buttons and text, drawn by the graphics card. The code here is part of an example from Blood, and the window in front is a drawing of what it makes.</p>
+          <p>It also has its own library for windows, buttons and text, drawn by the graphics card. The code here is part of <a href="https://github.com/anomalyco/blood/blob/dev/pkg/ui/examples/checklist.blood">an example from Blood</a>. The window in front of it is a copy for this page that works like the real one.<span class="try"></span></p>
           <p><a href="https://blood-lang.org/">Website of Blood</a><br><a href="https://github.com/anomalyco/blood">Blood on GitHub</a></p>
         </div>
-        <div class="lifted">
-          <div class="pane source">
-            <pre class="excerpt" tabindex="0" aria-label="Parts of an example program in Blood"><code>v.row("head", ui.Box { align: .Center }) { mut v =&gt;
-    v.text("title", "Release checklist", title)
+        <div class="example">
+          <pre class="source excerpt" data-depth="-0.12" tabindex="0" role="group" aria-label="Parts of an example program in Blood"><code>v.row(<q>"head"</q>, ui.Box { align: .Center }) { <i>mut</i> v =&gt;
+    v.text(<q>"title"</q>, <q>"Release checklist"</q>, title)
     v.space()
-    v.text("count", "${done} of 4", muted)
+    v.text(<q>"count"</q>, <q>"${done} of 4"</q>, muted)
 }
-ui.kit.progress_bar(mut v, "bar", progress, 0.0, .Dark)
+ui.kit.progress_bar(<i>mut</i> v, <q>"bar"</q>, progress, 0.0, .Dark)
 
-ui.kit.button(mut v, "publish", label, btn, .Dark, .Publish)</code></pre>
-            <div class="window" aria-hidden="true"><span><b>Release checklist</b> 4 of 4</span><i></i><em>Publish</em></div>
+<i>for</i> i <i>in</i> 0..4u64 {
+    ui.kit.switch(<i>mut</i> v, ITEMS[i], ITEMS[i], s.done[i], .Toggle(i), .Dark)
+}
+ui.kit.button(<i>mut</i> v, <q>"publish"</q>, label, btn, .Dark, .Publish)</code></pre>
+          <div class="window" data-depth="0.3" role="group" aria-labelledby="window-title" style="--ready: 0.75">
+            <div class="titlebar" aria-hidden="true">Release checklist<svg viewBox="0 0 60 12" width="60" height="12"><path d="M1 6h10M25.500 1.500h9v9h-9zM49.500 1.500l9 9m0-9l-9 9"/></svg></div>
+            <div class="inside-window">
+              <p class="count"><b id="window-title">Release checklist</b><output>3 of 4</output></p>
+              <div class="ready" aria-hidden="true"><i></i></div>
+              <ul>
+                <li><label>Tests pass<input type="checkbox" role="switch" checked disabled></label></li>
+                <li><label>Changelog written<input type="checkbox" role="switch" checked disabled></label></li>
+                <li><label>Version updated<input type="checkbox" role="switch" checked disabled></label></li>
+                <li><label>Docs reviewed<input type="checkbox" role="switch" disabled></label></li>
+              </ul>
+              <button type="button" disabled><span>Publish</span></button>
+            </div>
           </div>
         </div>
       </div>
       <!-- rewrite: written by scripts/rewrite-progress.mjs -->
       <div class="rewrite">
         <h3 id="rewrite-title">How much of the rewrite is done</h3>
-        <p class="share">2.5%</p>
-        <div class="tube" role="progressbar" aria-labelledby="rewrite-title" aria-valuemin="0" aria-valuemax="40" aria-valuenow="1" aria-valuetext="2.5%, 1 of 40 tasks" style="--done: 2.5%"><i></i></div>
-        <p>1 of 40 tasks is done. The number follows <a href="https://github.com/BloodApps/BloodRunner/issues/21">the plan on GitHub</a>.</p>
+        <p class="share">5%</p>
+        <div class="tube" role="progressbar" aria-labelledby="rewrite-title" aria-valuemin="0" aria-valuemax="40" aria-valuenow="2" aria-valuetext="5%, 2 of 40 tasks" style="--done: 5%; --all: 40"><i></i></div>
+        <p>2 of 40 tasks are done. The number follows <a href="https://github.com/BloodApps/BloodRunner/issues/21">the plan on GitHub</a>.</p>
       </div>
       <!-- /rewrite -->
       <div class="scroll"><table class="plan">
@@ -294,7 +308,7 @@ ui.kit.button(mut v, "publish", label, btn, .Dark, .Publish)</code></pre>
         <p class="note">8787 is the default port. <code>bloodrunner launch --status</code> shows the address in use.</p>
       </div>
     </div>
-    <a class="shot-link tilt" href="img/settings-api.webp"><img class="shot" src="img/settings-api.webp" width="1920" height="1200" loading="lazy" decoding="async" alt="BloodRunner settings with the local API switched on. It runs at 127.0.0.1, port 8787."></a>
+    <a class="shot-link tilt" data-depth="0.2" href="img/settings-api.webp"><img class="shot" src="img/settings-api.webp" width="1920" height="1200" loading="lazy" decoding="async" alt="BloodRunner settings with the local API switched on. It runs at 127.0.0.1, port 8787."></a>
     </div>
   </section>
 
@@ -378,6 +392,9 @@ ui.kit.button(mut v, "publish", label, btn, .Dark, .Publish)</code></pre>
 <script src="blood.js" type="module"></script>
 <script src="buttons.js" type="module"></script>
 <script src="motion.js" type="module"></script>
+<script src="checklist.js" defer></script>
+<script src="depth.js" type="module"></script>
+<script src="pool.js" type="module"></script>
 <script src="scene.js" type="module"></script>
 </body>
 </html>
