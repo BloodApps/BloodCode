@@ -1,6 +1,6 @@
-// Adds a copy button to each code example. The page works without it.
+// Adds a copy button to each code example that can be run as it is. The page works without it.
 if (navigator.clipboard) {
-  for (const pre of document.querySelectorAll('pre')) {
+  for (const pre of document.querySelectorAll('pre:not(.excerpt)')) {
     const box = document.createElement('div');
     box.className = 'code';
     const button = document.createElement('button');
