@@ -1,0 +1,9 @@
+// Puts the folder site/ online at https://bloodrunner.bloodapps.org/. Every push to main does that through Workers Builds.
+{
+  "$schema": "https://unpkg.com/wrangler/config-schema.json",
+  "name": "bloodrunner",
+  "compatibility_date": "2026-12-17",
+  "assets": { "directory": "./site", "not_found_handling": "404-page" },
+  "previews": {},
+  "routes": [{ "pattern": "bloodrunner.bloodapps.org", "custom_domain": true }]
+}

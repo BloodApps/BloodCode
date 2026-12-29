@@ -117,6 +117,81 @@ In a checkout, `bloodrunner` uses the engine in `engine/target/release/` and the
 
 Electron is not an npm dependency. The packaging scripts download a pinned version and check its checksum. To see a change in the real app, build a package and install it.
 
+## Blood code
+
+BloodRunner will be rewritten step by step in [Blood](https://blood-lang.org/) ([source](https://github.com/anomalyco/blood)). The folder `blood/` is the start of that. The app and the engine do not use it yet, and you do not need it to build BloodRunner. Another language is also called Blood (`jkindrix/blood`), and its documentation does not apply here.
+
+Install this first:
+
+| System | What you need |
+|---|---|
+| Linux x64 | A CPU with AVX2, `curl`, and Clang 16 or newer with lld. Ubuntu 24.04: `sudo apt install curl clang lld` |
+| macOS 15 or newer, Apple Silicon | Apple's command line tools (`xcode-select --install`) with Clang 16 or newer |
+| Windows x64, experimental | A CPU with AVX2, [Git for Windows](https://git-scm.com/downloads/win), [LLVM](https://github.com/llvm/llvm-project/releases) 16 or newer, and the [Visual Studio Build Tools](https://visualstudio.microsoft.com/downloads/) with the C++ desktop workload and a Windows SDK |
+
+Blood finds Clang itself. To use another one, set `BLOOD_CC` to its path. On Windows, run all commands of this section in Git Bash, and keep the path of your clone short: some files of the compiler have long paths.
+
+Run all checks, the same ones as in CI:
+
+```sh
+blood/check.sh
+```
+
+The first run downloads the compiler to `blood/build/` and checks its SHA-256. Blood also keeps a cache outside the repository, in `~/.cache/blood` or on Windows in `%LOCALAPPDATA%\blood\cache`.
+
+To call `blood` yourself, add it to the `PATH` of your terminal and go to the `blood/` folder:
+
+```sh
+export PATH="$(blood/setup.sh):$PATH"
+cd blood
+blood check
+blood test
+blood test -k "adds up"
+blood run cli.main
+```
+
+`-k` runs only the tests with this text in their name. `blood test --list` shows all names, and `blood guide` explains the language.
+
+### Packages
+
+| Package | What it is for | `caps` |
+|---|---|---|
+| `blood/engine` | The engine. Has an example that calls C | `[.Stdio]` |
+| `blood/cli` | The command | `[.Stdio]` |
+| `blood/window` | The window | `[]` |
+
+`caps` in `package.blood` lists what a package may access, such as files (`.Fs`), the network (`.Net`) or the terminal (`.Stdio`). `[]` means nothing. `caps` does not limit C code, or access that a caller passes in. Every package must state its own `caps`: without the line it may access everything, and `blood/check.sh` fails.
+
+Add each new package to `members` in `blood/workspace.blood`. Otherwise `blood check` and `blood test` skip it without a message. `blood/check.sh` fails in that case, and also for a Blood file outside any package.
+
+To call C, declare the functions in an `extern service`, and list the C files and the allowed function names under `ffi` in `package.blood`. `blood/engine` shows how, and `blood guide ffi` has the details.
+
+### Move to a new Blood release
+
+The version is pinned because new releases come often and can break our code. Blood refuses to run in this workspace with another version.
+
+Do these steps on Linux or macOS, because `blood rewrite --to` does not work on Windows. The example moves from 0.0.25 to 0.0.26.
+
+1. Set `toolchain` in `blood/workspace.blood` to the new version. Replace the three checksums in `blood/setup.sh` with the ones from `SHA256SUMS.txt` in the [release](https://github.com/anomalyco/blood/releases).
+2. Commit this. `blood rewrite --apply` needs a clean Git tree.
+3. Install the new version and preview the changes to our code. If `blood/package.lock` exists, run `blood pkg update` before `blood rewrite` and commit the result:
+
+   ```sh
+   export PATH="$(blood/setup.sh):$PATH"
+   cd blood
+   blood rewrite --to 0.0.26 --from 0.0.25
+   ```
+
+   Always pass the old version with `--from`. The pin already names the new one, so without `--from` the command finds nothing to change and reports no error.
+4. Write the changes:
+
+   ```sh
+   blood rewrite --to 0.0.26 --from 0.0.25 --apply
+   ```
+
+5. Read `blood/build/0.0.26/share/migrations/UPGRADE.md`. `blood rewrite` cannot make every change, so do the rest by hand.
+6. Run `blood/check.sh` from the root of the repository and commit.
+
 ## Script options
 
 These environment variables change what the scripts do:

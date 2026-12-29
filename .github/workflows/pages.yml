@@ -1,10 +1,12 @@
+# The website itself is online at Cloudflare, see wrangler.jsonc. GitHub Pages only forwards from the old address.
 name: Pages
 
 on:
   push:
     branches: [main]
     paths:
-      - "site/**"
+      - "site-old/**"
+      - ".github/workflows/pages.yml"
   workflow_dispatch:
 
 permissions:
@@ -26,9 +28,13 @@ jobs:
       url: ${{ steps.deployment.outputs.page_url }}
     steps:
       - uses: actions/checkout@v7
+      - name: Wait for the new address
+        run: curl --fail --silent --show-error --output /dev/null --retry 20 --retry-delay 15 --retry-all-errors https://bloodrunner.bloodapps.org/
+      # GitHub shows 404.html for every other path
+      - run: cp site-old/index.html site-old/404.html
       - uses: actions/configure-pages@v6
       - uses: actions/upload-pages-artifact@v5
         with:
-          path: site
+          path: site-old
       - id: deployment
         uses: actions/deploy-pages@v5
