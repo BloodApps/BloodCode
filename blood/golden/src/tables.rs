@@ -1,8 +1,8 @@
-use crate::{iq1grid::IQ1_PACKED, iqgrid::*, NOTE};
+use crate::{iq1grid::IQ1_PACKED, iqgrid::*};
 use std::fmt::Write;
 
 pub fn file() -> String {
-    let mut s = NOTE.to_string();
+    let mut s = crate::note("quant");
     let wide: [(&str, &[u64]); 3] = [("IQ2XXS_GRID", &IQ2XXS_GRID), ("IQ2XS_GRID", &IQ2XS_GRID), ("IQ2S_GRID", &IQ2S_GRID)];
     for (name, t) in wide {
         table(&mut s, name, "u64", t.iter().map(|v| format!("{v:#018x}")), 6);

@@ -1,13 +1,13 @@
 //! What dequantize and its helpers must return, for quant_tests.blood. The tests build the same inputs.
 
-use crate::{gguf, quant, NOTE};
+use crate::{gguf, quant};
 use std::fmt::Write;
 
 /// Random blocks per type: enough to use nearly every entry of the largest grid.
 const BLOCKS: usize = 512;
 
 pub fn file() -> String {
-    let mut s = NOTE.to_string();
+    let mut s = crate::note("quant");
     types(&mut s);
     conversions(&mut s);
     dequantize(&mut s);
@@ -111,7 +111,7 @@ fn blocks(seed: u64, bytes: usize) -> Vec<u8> {
 }
 
 /// Xorshift. quant_tests.blood has the same.
-fn random(seed: u64, n: usize) -> Vec<u8> {
+pub fn random(seed: u64, n: usize) -> Vec<u8> {
     let mut x = seed;
     let next = |_| {
         x ^= x << 13;
@@ -124,12 +124,12 @@ fn random(seed: u64, n: usize) -> Vec<u8> {
 }
 
 /// The bits of a calculated value. Which NaN a calculation returns depends on the CPU, so all become one.
-fn calculated(v: f32) -> u32 {
+pub fn calculated(v: f32) -> u32 {
     if v.is_nan() { 0x7FC0_0000 } else { v.to_bits() }
 }
 
-const FNV: u64 = 0xcbf2_9ce4_8422_2325;
+pub const FNV: u64 = 0xcbf2_9ce4_8422_2325;
 
-fn fnv(h: u64, bits: u32) -> u64 {
+pub fn fnv(h: u64, bits: u32) -> u64 {
     (h ^ bits as u64).wrapping_mul(0x100_0000_01b3)
 }

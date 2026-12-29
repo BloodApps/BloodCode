@@ -1,0 +1,153 @@
+/// Kernels for a vector quantized in blocks of 32: Q4_0, Q8_0, Q4_K and MXFP4.
+namespace kernels.core
+
+/// The dot products of each row with the quantized vectors number `at`: `out` has a place for each vector of the first row,
+/// then of the second one. All vectors lie one after the other in `q`, `d` and `sum`.
+/// This one is for Q4_K. `wide` must be a literal: it picks the instructions for AVX-512.
+@inline(always)
+pub fn dot_q4_k(rows: [u8], q: [u8], d: [f32], sum: [i32], at: [u64], mut out: [f32], wide: bool) {
+    let count = out.len() / at.len()
+    let size = rows.len() / count
+    for r in 0..count { q4_k_row(rows[r * size..][..size], q, d, sum, at, mut out[r * at.len()..][..at.len()], wide) }
+}
+
+@inline(always)
+priv fn q4_k_row(row: [u8], q: [u8], d: [f32], sum: [i32], at: [u64], mut out: [f32], wide: bool) {
+    let i = 0u64
+    while i < at.len() {
+        // One fixed number of vectors at a time, because a count known to the compiler unrolls the loops.
+        let n = std.num.min(at.len() - i, 4)
+        match n {
+            1 => q4_k(1, row, q, d, sum, at[i..][..1], mut out[i..][..1], wide),
+            2 => q4_k(2, row, q, d, sum, at[i..][..2], mut out[i..][..2], wide),
+            3 => q4_k(3, row, q, d, sum, at[i..][..3], mut out[i..][..3], wide),
+            _ => q4_k(4, row, q, d, sum, at[i..][..4], mut out[i..][..4], wide),
+        }
+        i += n
+    }
+}
+
+/// Like `dot_q4_k` for Q4_0, Q8_0 and MXFP4, where AVX-512 is not faster.
+pub fn dot_blocks(id: u32, rows: [u8], q: [u8], d: [f32], at: [u64], mut out: [f32]) {
+    let size = rows.len() / (out.len() / at.len())
+    for i in 0..out.len() {
+        let (row, t) = (rows[i / at.len() * size..][..size], at[i % at.len()])
+        out[i] = match id {
+            2 => symmetric(2, 18, row, q, d, t),
+            8 => symmetric(8, 34, row, q, d, t),
+            _ => symmetric(39, 17, row, q, d, t),
+        }
+    }
+}
+
+/// Eight sums of four products `w * x`. No sum can overflow: a weight is at most 128, a value at most 127.
+@inline(always)
+priv fn dot4(w: simd<u8, 32>, x: simd<i8, 32>, wide: bool) -> simd<i32, 8> {
+    if wide { return std.simd.u8x32.usdot(std.simd.i32x8.splat(0), w, x) }
+    std.simd.i16x16.madd(maddubs(w, x), std.simd.i16x16.splat(1))
+}
+
+/// The formats with one scale for 32 values and no minimum.
+@inline(always)
+priv fn symmetric(id: u32, size: u64, row: [u8], q: [u8], d: [f32], at: u64) -> f32 {
+    let n = row.len() / size
+    let (x, dx) = (q[at * n * 32..][..n * 32], d[at * n..][..n])
+    let acc = std.simd.f32x8.splat(0.0)
+    let zero = std.simd.i8x32.splat(0)
+    for i in 0..n {
+        let b = row[i * size..][..size]
+        let scale = if id == 39 { E8M0_HALVES[b[0].to_u64()] } else { half(b, 0) }
+        let w = match id {
+            2 => std.simd.i8x32.wrapping_sub(signed(halves(b, 2)), std.simd.i8x32.splat(8)),
+            8 => std.simd.i8x32.load(b, 2),
+            _ => signed(std.simd.u8x32.swizzle(twice(quant.KVALUES_MXFP4), halves(b, 1))),
+        }
+        let m = std.simd.i8x32.select(w < zero, std.simd.i8x32.splat(-1), zero)
+        let s = dot4(bytes_of(negate(w, m)), negate(std.simd.i8x32.load(x, 32 * i), m), false)
+        acc = std.simd.f32x8.fma(std.simd.f32x8.splat(scale * dx[i]), std.simd.i32x8.to_f32(s), acc)
+    }
+    hsum(acc)
+}
+
+/// 32 numbers of four bits: first the low halves of 16 bytes, then the high ones.
+@inline(always)
+fn halves(b: [u8], at: u64) -> simd<u8, 32> {
+    let t = [0u8; 32]
+    std.simd.u8x32.store(both(b, at), mut t, 0)
+    std.simd.u64x4.store(std.simd.u64x4.load(t, 0) >> std.simd.u64x4.from_array([0, 0, 4, 4]), mut t, 0)
+    std.simd.u8x32.load(t, 0) & std.simd.u8x32.splat(15)
+}
+
+/// A table of 16 for `u8x32.swizzle`, which looks up each half on its own.
+@inline(always)
+fn twice(v: [i8; 16]) -> simd<u8, 32> {
+    let t = [0u8; 32]
+    std.simd.i8x16.store(std.simd.i8x16.from_array(v), mut t, 0)
+    std.simd.i8x16.store(std.simd.i8x16.from_array(v), mut t, 16)
+    std.simd.u8x32.load(t, 0)
+}
+
+@inline(always)
+priv fn q4_k(n: u64, row: [u8], q: [u8], d: [f32], sum: [i32], at: [u64], mut out: [f32], wide: bool) {
+    let blocks = row.len() / 144
+    let acc = [std.simd.f32x8.splat(0.0); 4]
+    let mins = [0.0f32; 4]
+    let zero = hidden_zero()
+    let xs: [[u8]; 4] = [vector(q, at, 0, 256 * blocks), vector(q, at, 1, 256 * blocks), vector(q, at, 2, 256 * blocks), vector(q, at, 3, 256 * blocks)]
+    let ds: [[f32]; 4] = [vector(d, at, 0, 8 * blocks), vector(d, at, 1, 8 * blocks), vector(d, at, 2, 8 * blocks), vector(d, at, 3, 8 * blocks)]
+    let ss: [[i32]; 4] = [vector(sum, at, 0, 8 * blocks), vector(sum, at, 1, 8 * blocks), vector(sum, at, 2, 8 * blocks), vector(sum, at, 3, 8 * blocks)]
+    for sb in 0..blocks {
+        // Before the weights: a check between them and the products would keep Clang from finding the fast instruction.
+        let x: [[u8]; 4] = [part(xs, 0, sb), part(xs, 1, sb), part(xs, 2, sb), part(xs, 3, sb)]
+        let b = row[sb * 144..][..144]
+        // Written out, because Clang does not unroll this loop, and only constant offsets need no checks.
+        let p = [std.simd.i32x8.splat(0); 32]
+        products(n, b, 0, x, zero, wide, mut p)
+        products(n, b, 1, x, zero, wide, mut p)
+        products(n, b, 2, x, zero, wide, mut p)
+        products(n, b, 3, x, zero, wide, mut p)
+        let (sc, mn) = scales_k4(b)
+        let (sc, mn) = (floats(sc), floats(mn))
+        let (scale, dmin) = (std.simd.f32x8.splat(half(b, 0)), std.simd.f32x8.splat(half(b, 2)))
+        for t in 0..n {
+            let dx = std.simd.f32x8.load_slice(ds[t], 8 * sb)
+            let factors: [f32; 8] = std.simd.f32x8.to_array(scale * sc * dx)
+            for ib in 0..8u64 {
+                acc[t] = std.simd.f32x8.fma(std.simd.f32x8.splat(factors[ib]), std.simd.i32x8.to_f32(p[8 * t + ib]), acc[t])
+            }
+            // The Rust engine rounds in another order for a single vector.
+            let sx = std.simd.i32x8.to_f32(std.simd.i32x8.load_slice(ss[t], 8 * sb))
+            let m: [f32; 8] = std.simd.f32x8.to_array(if n == 1 { mn * dx * sx } else { dmin * mn * dx * sx })
+            for j in 0..4u64 {
+                let pair = m[2 * j] + m[2 * j + 1]
+                mins[t] += if n == 1 { half(b, 2) * pair } else { pair }
+            }
+        }
+    }
+    for t in 0..n { out[t] = hsum(acc[t]) - mins[t] }
+}
+
+/// The eight bytes of `v` as floats.
+@inline(always)
+priv fn floats(v: u64) -> simd<f32, 8> { std.simd.i32x8.to_f32(std.simd.i32x8.widen_i16(widened(v))) }
+
+/// The sums for part `j` of the four in a block, eight places apart for each vector.
+@inline(always)
+priv fn products(n: u64, b: [u8], j: u64, x: [[u8]; 4], zero: simd<u8, 32>, wide: bool, mut p: [simd<i32, 8>; 32]) {
+    let (lo, hi) = nibbles(std.simd.u8x32.load(b, 16 + 32 * j))
+    let (lo, hi) = (lo ^ zero, hi ^ zero)
+    for t in 0..n {
+        p[8 * t + 2 * j] = dot4(lo, std.simd.i8x32.load(x[t], 64 * j), wide)
+        p[8 * t + 2 * j + 1] = dot4(hi, std.simd.i8x32.load(x[t], 64 * j + 32), wide)
+    }
+}
+
+/// The eight scales and the eight minima of a Q4_K or Q5_K block, one per byte.
+@inline(always)
+fn scales_k4(b: [u8]) -> (u64, u64) {
+    let (u0, u1, u2) = (std.bytes.load_u32_le(b, 4), std.bytes.load_u32_le(b, 8), std.bytes.load_u32_le(b, 12))
+    let (low6, low4, low2) = (0x3F3F_3F3Fu32, 0x0F0F_0F0Fu32, 0x0303_0303u32)
+    let sc = u2 & low4 | (u0 >> 6 & low2) << 4
+    let mn = u2 >> 4 & low4 | (u1 >> 6 & low2) << 4
+    ((u0 & low6).to_u64() | sc.to_u64() << 32, (u1 & low6).to_u64() | mn.to_u64() << 32)
+}

@@ -1,0 +1,88 @@
+/// Vector operations that `std.simd` does not have. They compile to the instructions named here.
+namespace kernels.core
+
+/// Adds the lanes in the order of the Rust engine. `f32x8.reduce_add` has another one, and the order changes the last bits.
+@inline(always)
+fn hsum(v: simd<f32, 8>) -> f32 {
+    let a: [f32; 8] = std.simd.f32x8.to_array(v)
+    a[0] + a[4] + (a[2] + a[6]) + (a[1] + a[5] + (a[3] + a[7]))
+}
+
+@inline(always)
+fn hsum4(v: simd<f32, 4>) -> f32 {
+    let a: [f32; 4] = std.simd.f32x4.to_array(v)
+    a[0] + a[2] + (a[1] + a[3])
+}
+
+/// The scale of a block. Only the bits of a NaN can differ from `quant.f16_to_f32`.
+@inline(always)
+fn half(b: [u8], at: u64) -> f32 {
+    std.f16.from_bits(std.bytes.load_u16_le(b, at)).to_f32()
+}
+
+@inline(always)
+fn bytes_of(v: simd<i8, 32>) -> simd<u8, 32> {
+    let t = [0u8; 32]
+    std.simd.i8x32.store(v, mut t, 0)
+    std.simd.u8x32.load(t, 0)
+}
+
+@inline(always)
+fn signed(v: simd<u8, 32>) -> simd<i8, 32> {
+    let t = [0u8; 32]
+    std.simd.u8x32.store(v, mut t, 0)
+    std.simd.i8x32.load(t, 0)
+}
+
+/// `-v` where `m` is -1 and `v` where it is 0.
+@inline(always)
+fn negate(v: simd<i8, 32>, m: simd<i8, 32>) -> simd<i8, 32> {
+    std.simd.i8x32.wrapping_sub(v ^ m, m)
+}
+
+/// The low and the high four bits of 32 bytes.
+@inline(always)
+fn nibbles(q: simd<u8, 32>) -> (simd<u8, 32>, simd<u8, 32>) {
+    (q & std.simd.u8x32.splat(15), q >> std.simd.u8x32.splat(4))
+}
+
+@inline(always) @overflow(wrap)
+priv fn pair(a: [u8; 32], b: [i8; 32], i: u64) -> i16 {
+    let s = a[i].to_i32() * b[i].to_i32() + a[i + 1].to_i32() * b[i + 1].to_i32()
+    let s = if s > -32768 { s } else { -32768 }
+    (if s < 32767 { s } else { 32767 }).to_i16()
+}
+
+/// Zeros of which Clang does not know that they are zeros. `w ^ hidden_zero()` hides where the weights come from:
+/// what Clang knows about them would lead it away from the shape that `maddubs` needs.
+@inline(always)
+fn hidden_zero() -> simd<u8, 32> {
+    std.simd.u8x32.splat(0u8.black_box())
+}
+
+/// Sixteen sums of two products `w * x`, limited to 16 bits.
+/// Clang turns exactly this shape into one `vpmaddubsw`, and any other shape into about twelve instructions.
+@inline(always)
+fn maddubs(w: simd<u8, 32>, x: simd<i8, 32>) -> simd<i16, 16> {
+    if std.os.target() is .MacOs { return maddubs_neon(w, x) }
+    let (a, b): ([u8; 32], [i8; 32]) = (std.simd.u8x32.to_array(w), std.simd.i8x32.to_array(x))
+    std.simd.i16x16.from_array([pair(a, b, 0), pair(a, b, 2), pair(a, b, 4), pair(a, b, 6), pair(a, b, 8), pair(a, b, 10), pair(a, b, 12), pair(a, b, 14), pair(a, b, 16), pair(a, b, 18), pair(a, b, 20), pair(a, b, 22), pair(a, b, 24), pair(a, b, 26), pair(a, b, 28), pair(a, b, 30)])
+}
+
+/// The same for a Mac, whose CPU has no such instruction. A single product always fits.
+@inline(always) @overflow(wrap)
+priv fn maddubs_neon(w: simd<u8, 32>, x: simd<i8, 32>) -> simd<i16, 16> {
+    let (a, b) = ([0u8; 32], [0u8; 32])
+    std.simd.u8x32.store(w, mut a, 0)
+    std.simd.i8x32.store(x, mut b, 0)
+    let lo: [i16; 16] = std.simd.i16x16.to_array(std.simd.i16x16.widen_u8(std.simd.u8x16.load(a, 0)) * std.simd.i16x16.widen_i8(std.simd.i8x16.load(b, 0)))
+    let hi: [i16; 16] = std.simd.i16x16.to_array(std.simd.i16x16.widen_u8(std.simd.u8x16.load(a, 16)) * std.simd.i16x16.widen_i8(std.simd.i8x16.load(b, 16)))
+    let (even, odd) = ([0i16; 16], [0i16; 16])
+    for i in 0..8u64 {
+        even[i] = lo[2 * i]
+        even[i + 8] = hi[2 * i]
+        odd[i] = lo[2 * i + 1]
+        odd[i + 8] = hi[2 * i + 1]
+    }
+    std.simd.i16x16.sat_add(std.simd.i16x16.from_array(even), std.simd.i16x16.from_array(odd))
+}

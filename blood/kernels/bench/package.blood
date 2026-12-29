@@ -1,0 +1,5 @@
+Package {
+    name: "kernels.bench"
+    deps: [Dep { name: "kernels", allow_ffi: true }, Dep { name: "kernels.core" }, Dep { name: "quant" }]
+    caps: [.Stdio, .Scheduler, .Env]
+}

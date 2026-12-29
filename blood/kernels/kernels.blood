@@ -1,0 +1,167 @@
+/// The dot products of the engine, bit for bit like the Rust engine.
+namespace kernels
+
+/// The kernels compiled for AVX-512, see avx512/build.sh. Only Linux has them, so every call must ask for Linux first:
+/// like this the compiler leaves it out elsewhere, and nothing is missing when a program is linked.
+pub shareable extern service Avx512 {
+    fn dot_q4_k(rows: [u8], q: [u8], d: [f32], sum: [i32], at: [u64], mut out: [f32]) -> bool = "br_dot_q4_k_avx512"
+    fn dot_superblocks(id: u32, row: [u8], q: [u8], d: [f32], bsum: [i16], at: [u64], mut out: [f32]) -> bool = "br_dot_superblocks_avx512"
+}
+
+/// Whether this program has the AVX-512 kernels and this CPU can run them.
+pub fn has_avx512() -> bool {
+    std.os.target() is .Linux && std.cpu.has_avx512_vnni()
+}
+
+/// Vectors of one length in blocks of 32 values, one after the other.
+/// `wide` picks the AVX-512 kernels. Set it to false to compare them with the others.
+pub struct Q8 { priv q: Vec<u8>, priv d: Vec<f32>, priv sum: Vec<i32>, pub wide: bool }
+
+/// Vectors of one length in blocks of 256 values, one after the other.
+pub struct Q8K { priv q: Vec<u8>, priv d: Vec<f32>, priv bsum: Vec<i16>, pub wide: bool }
+
+/// `x` holds the values of one or more vectors. Every vector must have a multiple of 32 values.
+pub fn quantize(x: [f32]) -> Q8 {
+    let n = x.len() / 32
+    let v = Q8 { q: Vec.filled<u8>(32 * n, 0), d: Vec.filled<f32>(n, 0.0), sum: Vec.filled<i32>(n, 0), wide: has_avx512() }
+    kernels.core.quantize_blocks(x, mut v.q, mut v.d, mut v.sum)
+    v
+}
+
+/// `x` holds the values of one or more vectors. Every vector must have a multiple of 256 values.
+pub fn quantize_k(x: [f32]) -> Q8K {
+    let n = x.len() / 256
+    let v = Q8K { q: Vec.filled<u8>(256 * n, 0), d: Vec.filled<f32>(n, 0.0), bsum: Vec.filled<i16>(8 * n, 0), wide: has_avx512() }
+    kernels.core.quantize_superblocks(x, mut v.q, mut v.d, mut v.bsum)
+    v
+}
+
+/// Whether `dot_k` can multiply rows of this type. `exact` asks for the plain decoding instead, as BLOOD_EXACT does.
+pub fn k_path(id: u32, cols: u64, exact: bool) -> bool {
+    let known = match id { 12 | 13 | 14 | 16 | 17 | 18 | 19 | 21 | 22 | 23 | 29 => true, _ => false }
+    known && cols % 256 == 0 && !exact
+}
+
+/// Whether `dot_row` uses a vector from `quantize` for this type.
+pub fn needs_q8(id: u32, exact: bool) -> bool {
+    match id { 2 | 8 | 12 | 39 => !exact, _ => false }
+}
+
+/// `row` times each of the vectors number `at` in `x`, for the types of `k_path`.
+/// The numbers do not depend on how many vectors there are, but several at once are faster.
+pub fn dot_k_multi(id: u32, row: [u8], x: Q8K, at: [u64], mut out: [f32]) needs { Avx512 } {
+    check_sizes(id, row, 1, 1, x.d.len(), at)
+    assert out.len() == at.len()
+    // The call into the library costs 20 ns, more than AVX-512 gains with a single vector.
+    if std.os.target() is .Linux && x.wide && at.len() > 1 {
+        assert Avx512.dot_superblocks(id, row, x.q, x.d, x.bsum, at, mut out)
+    } else {
+        kernels.core.dot_superblocks(id, row, x.q, x.d, x.bsum, at, mut out)
+    }
+}
+
+/// `row` times the vector number `at` in `x`, for the types of `k_path`.
+pub fn dot_k(id: u32, row: [u8], x: Q8K, at: u64) -> f32 needs { Avx512 } {
+    let out = [0.0f32]
+    dot_k_multi(id, row, x, [at], mut out)
+    out[0]
+}
+
+/// `row` times `x`. `q` is `x` from `quantize`, for the types of `needs_q8`: then its vector number `at` is used.
+/// Types without a kernel are decoded into `scratch`.
+pub fn dot_row(id: u32, row: [u8], x: [f32], q: Option<Q8>, at: u64, mut scratch: Vec<f32>) -> f32 needs { Avx512 } {
+    match id {
+        0 => return kernels.core.dot_f32(row, x),
+        30 => return kernels.core.dot_bf16(row, x),
+        2 | 8 | 12 | 39 => if q is .Some(quantized) {
+            let out = [0.0f32]
+            dot_blocks(id, row, quantized, [at], mut out)
+            return out[0]
+        },
+        _ => {},
+    }
+    if scratch.len() < x.len() { scratch = Vec.filled<f32>(x.len(), 0.0) }
+    let decoded = try { quant.dequantize(id, row, x.len(), mut scratch)?; true } catch { quant.DequantizeError { .. } => false }
+    assert decoded
+    let s = 0.0f32
+    for i in 0..x.len() { s += scratch[i] * x[i] }
+    s
+}
+
+/// `row` times each of the vectors number `at` in `x`, which has `cols` values for each vector.
+/// Two or more vectors round Q4_K in another way than `dot_row`, as in the Rust engine.
+pub fn dot_rows_multi(id: u32, row: [u8], cols: u64, x: [f32], q: Option<Q8>, at: [u64], mut out: [f32], mut scratch: Vec<f32>) needs { Avx512 } {
+    assert out.len() == at.len()
+    if at.len() == 0 { return }
+    if id == 12 && q is .Some(quantized) { return dot_blocks(id, row, quantized, at, mut out) }
+    for i in 0..at.len() { out[i] = dot_row(id, row, x[at[i] * cols..][..cols], q, at[i], mut scratch) }
+}
+
+/// The rows of a matrix times `x`, one result for each place in `out`. `q` is as for `dot_row`, with one vector.
+/// With `parallel`, all threads share the work, except for matrices so small that this would take longer.
+pub fn mv_rows(id: u32, rows: [u8], x: [f32], q: Option<Q8>, parallel: bool, mut out: [f32]) needs { Avx512, std.tasks.Tasks } {
+    let n = out.len()
+    if n == 0 { return }
+    assert rows.len() % n == 0
+    let size = rows.len() / n
+    // Waking the threads costs about 30 us, as long as one thread needs for this many values of Q4_K or F32.
+    if !parallel || n * x.len() < 524288 { return some_rows(id, rows, x, q, mut out) }
+    // Four parts for each thread, so that a slow core does not hold up the others for long.
+    let tasks = std.num.min(4 * std.tasks.Tasks.width(), n)
+    let chunk = (n + tasks - 1) / tasks
+    std.tasks.par_for_chunks_mut(mut out, chunk) { i, mut part =>
+        some_rows(id, rows[i * chunk * size..][..part.len() * size], x, q, mut part)
+    }
+}
+
+priv fn some_rows(id: u32, rows: [u8], x: [f32], q: Option<Q8>, mut out: [f32]) needs { Avx512 } {
+    if needs_q8(id, false) && q is .Some(quantized) { return dot_blocks(id, rows, quantized, [0], mut out) }
+    let size = rows.len() / out.len()
+    let scratch: Vec<f32> = []
+    for i in 0..out.len() { out[i] = dot_row(id, rows[i * size..][..size], x, .None, 0, mut scratch) }
+}
+
+/// One or more rows, see `kernels.core.dot_q4_k`.
+priv fn dot_blocks(id: u32, rows: [u8], x: Q8, at: [u64], mut out: [f32]) needs { Avx512 } {
+    assert out.len() % at.len() == 0
+    check_sizes(id, rows, out.len() / at.len(), if id == 12 { 8 } else { 1 }, x.d.len(), at)
+    if id != 12 {
+        kernels.core.dot_blocks(id, rows, x.q, x.d, at, mut out)
+    } else if std.os.target() is .Linux && x.wide {
+        assert Avx512.dot_q4_k(rows, x.q, x.d, x.sum, at, mut out)
+    } else {
+        kernels.core.dot_q4_k(rows, x.q, x.d, x.sum, at, mut out, false)
+    }
+}
+
+/// Stops the program here if a size is wrong, because the AVX-512 library cannot say what went wrong.
+/// A block of weights needs `scales` scales of a vector, and there are `have` for all vectors.
+priv fn check_sizes(id: u32, rows: [u8], count: u64, scales: u64, have: u64, at: [u64]) {
+    let blocks = rows.len() / count / block_bytes(id)
+    assert rows.len() == count * blocks * block_bytes(id)
+    for i in at { assert (i + 1) * blocks * scales <= have }
+}
+
+@inline
+priv fn block_bytes(id: u32) -> u64 {
+    match id {
+        2 => 18,
+        8 => 34,
+        12 => 144,
+        13 => 176,
+        14 => 210,
+        16 => 66,
+        17 => 74,
+        18 => 98,
+        19 => 50,
+        21 => 110,
+        22 => 82,
+        23 => 136,
+        29 => 56,
+        _ => 17,
+    }
+}
+
+pub fn dot_ff(a: [f32], b: [f32]) -> f32 { kernels.core.dot_ff(a, b) }
+
+pub fn axpy(a: f32, x: [f32], mut y: [f32]) { kernels.core.axpy(a, x, mut y) }

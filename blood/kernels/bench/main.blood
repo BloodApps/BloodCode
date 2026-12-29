@@ -1,0 +1,115 @@
+/// Without arguments: a short check that the kernels of this CPU agree.
+/// With `kernels` or `products`: the same measurements as blood/golden, see run.sh.
+namespace kernels.bench
+
+const COLS: u64 = 4096
+const ROW_TYPES: [u32; 6] = [0, 30, 2, 8, 39, 12]
+const K_TYPES: [u32; 11] = [12, 13, 14, 16, 17, 18, 19, 21, 22, 23, 29]
+
+pub fn main() needs { std.sys.Stdio, std.sys.Env } fails { std.sys.IoError, std.NotFound } {
+    let args = std.os.args()
+    provide { kernels.Avx512, std.tasks.PoolTasks } {
+        if args.len() == 0 { return agree()? }
+        for wide in paths() {
+            if args[0] == "products" { products(wide)? } else { measure(wide)? }
+        }
+    }
+}
+
+/// AVX2 or NEON, then AVX-512 where this program and this CPU have it.
+fn paths() -> Vec<bool> { if kernels.has_avx512() { [false, true] } else { [false] } }
+
+/// One result of each kernel, with the bits of all of them in a hash.
+fn agree() needs { std.sys.Stdio, kernels.Avx512, std.tasks.Tasks } fails { std.sys.IoError } {
+    let hashes: Vec<u64> = []
+    for wide in paths() {
+        let x = values(1, 4 * COLS)
+        let (q, k) = (kernels.quantize(x), kernels.quantize_k(x))
+        q.wide = wide
+        k.wide = wide
+        let q: Option<kernels.Q8> = .Some(q)
+        let scratch: Vec<f32> = []
+        let (out, h) = ([0.0f32; 4], FNV)
+        for id in ROW_TYPES {
+            kernels.dot_rows_multi(id, matrix(id, 7, COLS, 1), COLS, x, q, [0, 1, 2, 3], mut out, mut scratch)
+            h = fnv(h, hash(out).to_u32())
+        }
+        for id in K_TYPES {
+            kernels.dot_k_multi(id, matrix(id, 7, COLS, 1), k, [0, 1, 2, 3], mut out)
+            h = fnv(h, hash(out).to_u32())
+        }
+        let many = Vec.filled<f32>(64, 0.0)
+        kernels.mv_rows(12, matrix(12, 7, COLS, 64), x[..COLS], q, true, mut many)
+        hashes.push(fnv(h, hash(many).to_u32()))
+    }
+    let names = if hashes.len() == 2 { "AVX2 and AVX-512" } else { "AVX2 or NEON, no AVX-512" }
+    std.sys.Stdio.write_out("Kernels: $names, ${std.tasks.Tasks.width()} threads, hash ${hashes[0]}\n")?
+    for h in hashes { assert h == hashes[0] }
+}
+
+/// Best time of one call in nanoseconds.
+fn best(calls: u64, f: () -> f32) -> f64 {
+    let ns = std.u64.MAX
+    for _ in 0..15u64 {
+        let t = std.perf.now_ns()
+        for _ in 0..calls { let _ = f().black_box() }
+        ns = std.num.min(ns, std.perf.now_ns() - t)
+    }
+    ns.to_f64() / calls.to_f64()
+}
+
+/// Prints the time for one of `n` vectors.
+fn line(name: str, n: u64, ns: f64) needs { std.sys.Stdio } fails { std.sys.IoError } {
+    let tenths = (10.0 * ns / n.to_f64()).to_u64()
+    std.sys.Stdio.write_out("$name/$n ${tenths / 10}.${tenths % 10}\n")?
+}
+
+fn measure(wide: bool) needs { std.sys.Stdio, kernels.Avx512 } fails { std.sys.IoError, std.NotFound } {
+    let x = values(1, 4 * COLS)
+    let (q, k) = (kernels.quantize(x), kernels.quantize_k(x))
+    q.wide = wide
+    k.wide = wide
+    let q: Option<kernels.Q8> = .Some(q)
+    let suffix = if wide { "_avx512" } else { "" }
+    let at = [0u64, 1, 2, 3]
+    let out = [0.0f32; 4]
+    let scratch: Vec<f32> = []
+    for id in ROW_TYPES {
+        let name = quant.type_info(id).get()?.name
+        let row = matrix(id, 7, COLS, 1)
+        line("$name$suffix", 1, best(500, { => kernels.dot_row(id, row, x[..COLS], q, 0, mut scratch) }))?
+        if id == 12 {
+            line("$name$suffix", 4, best(500, { => kernels.dot_rows_multi(id, row, COLS, x, q, at, mut out, mut scratch); out[0] }))?
+        }
+    }
+    for id in K_TYPES {
+        let name = quant.type_info(id).get()?.name
+        let row = matrix(id, 7, COLS, 1)
+        for n in [1u64, 4] {
+            line("${name}_k$suffix", n, best(500, { => kernels.dot_k_multi(id, row, k, at[..n], mut out[..n]); out[0] }))?
+        }
+    }
+    if wide { return }
+    let y = values(2, COLS)
+    line("dot_ff", 1, best(500, { => kernels.dot_ff(x[..COLS], x[COLS..2 * COLS]) }))?
+    line("axpy", 1, best(500, { => kernels.axpy(0.001, x[..COLS], mut y); y[0] }))?
+    line("quantize", 1, best(500, { => if kernels.quantize(x[..COLS]).wide { 1.0 } else { 0.0 } }))?
+    line("quantize_k", 1, best(500, { => if kernels.quantize_k(x[..COLS]).wide { 1.0 } else { 0.0 } }))?
+}
+
+/// Matrix-vector products on as many threads as BLOOD_THREADS says.
+fn products(wide: bool) needs { std.sys.Stdio, kernels.Avx512, std.tasks.Tasks } fails { std.sys.IoError, std.NotFound } {
+    let x = values(1, COLS)
+    for (id, n) in [(12u32, 4096u64), (12, 512), (12, 64), (0, 1024)] {
+        let m = matrix(id, 7, COLS, n)
+        let ns = best(if n > 512 { 5 } else { 50 }, { =>
+            let q = kernels.quantize(x)
+            q.wide = wide
+            let out = Vec.filled<f32>(n, 0.0)
+            kernels.mv_rows(id, m, x, .Some(q), true, mut out)
+            out[0]
+        })
+        let name = quant.type_info(id).get()?.name
+        line("mv_${name}_${n}x${COLS}_t${std.tasks.Tasks.width()}${if wide { "_avx512" } else { "" }}", 1, ns)?
+    }
+}

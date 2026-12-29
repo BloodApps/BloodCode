@@ -159,10 +159,25 @@ blood run cli.main
 | `blood/engine` | The engine. Has an example that calls C | `[.Stdio]` |
 | `blood/cli` | The command | `[.Stdio]` |
 | `blood/window` | The window | `[]` |
+| `blood/quant` | The number formats of the models | `[]` |
+| `blood/kernels` | The math on the CPU | `[]` |
+| `blood/kernels/bench` | Tests and speed measurements for it | `[.Stdio, .Scheduler, .Env]` |
 
 `caps` in `package.blood` lists what a package may access, such as files (`.Fs`), the network (`.Net`) or the terminal (`.Stdio`). `[]` means nothing. `caps` does not limit C code, or access that a caller passes in. Every package must state its own `caps`: without the line it may access everything, and `blood/check.sh` fails.
 
 Add each new package to `members` in `blood/workspace.blood`. Otherwise `blood check` and `blood test` skip it without a message. `blood/check.sh` fails in that case, and also for a Blood file outside any package.
+
+### CPU math
+
+On Linux, `blood/kernels` is compiled twice: as part of the program for CPUs with AVX2, and as a library for CPUs with AVX-512 and VNNI. The program picks one when it runs. `blood/kernels/avx512/build.sh` makes the library. Run it before you build or test something that uses the kernels, and again after a change in `blood/kernels/core`. On Windows and Mac there is no second library.
+
+`blood/golden` is a small Rust program that writes the tables and the expected test results from the code in `engine/`. Run it after you change it:
+
+```sh
+cargo run --release --locked --manifest-path blood/golden/Cargo.toml
+```
+
+`blood/kernels/bench/run.sh` compares the speed with the Rust engine. This takes some minutes.
 
 To call C, declare the functions in an `extern service`, and list the C files and the allowed function names under `ffi` in `package.blood`. `blood/engine` shows how, and `blood guide ffi` has the details.
 

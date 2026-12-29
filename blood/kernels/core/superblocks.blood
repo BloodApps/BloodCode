@@ -1,0 +1,397 @@
+/// Kernels for a vector quantized in blocks of 256: the other K formats and the grid formats.
+namespace kernels.core
+
+/// The dot products of `row` with the quantized vectors number `at`, which lie one after the other in `q`, `d` and `bsum`.
+/// `bsum` holds the sum of every 32 values.
+@inline(always)
+pub fn dot_superblocks(id: u32, row: [u8], q: [u8], d: [f32], bsum: [i16], at: [u64], mut out: [f32]) {
+    match id {
+        12 => groups(12, 144, row, q, d, bsum, at, mut out),
+        13 => groups(13, 176, row, q, d, bsum, at, mut out),
+        14 => groups(14, 210, row, q, d, bsum, at, mut out),
+        16 => groups(16, 66, row, q, d, bsum, at, mut out),
+        17 => groups(17, 74, row, q, d, bsum, at, mut out),
+        18 => groups(18, 98, row, q, d, bsum, at, mut out),
+        19 => groups(19, 50, row, q, d, bsum, at, mut out),
+        21 => groups(21, 110, row, q, d, bsum, at, mut out),
+        22 => groups(22, 82, row, q, d, bsum, at, mut out),
+        23 => groups(23, 136, row, q, d, bsum, at, mut out),
+        _ => groups(29, 56, row, q, d, bsum, at, mut out),
+    }
+}
+
+/// Up to four vectors at a time, so that the weights are unpacked once for all of them.
+@inline(always)
+priv fn groups(id: u32, size: u64, row: [u8], q: [u8], d: [f32], bsum: [i16], at: [u64], mut out: [f32]) {
+    let i = 0u64
+    while i < at.len() {
+        let n = std.num.min(at.len() - i, 4)
+        match n {
+            1 => superblocks(id, size, 1, row, q, d, bsum, at[i..][..1], mut out[i..][..1]),
+            2 => superblocks(id, size, 2, row, q, d, bsum, at[i..][..2], mut out[i..][..2]),
+            3 => superblocks(id, size, 3, row, q, d, bsum, at[i..][..3], mut out[i..][..3]),
+            _ => superblocks(id, size, 4, row, q, d, bsum, at[i..][..4], mut out[i..][..4]),
+        }
+        i += n
+    }
+}
+
+@inline(always)
+priv fn superblocks(id: u32, size: u64, n: u64, row: [u8], q: [u8], d: [f32], bsum: [i16], at: [u64], mut out: [f32]) {
+    let blocks = row.len() / size
+    let zero = hidden_zero()
+    let acc = [std.simd.f32x8.splat(0.0); 4]
+    // Q4_K and Q5_K have minima, IQ1_S has a shift. Both are the same for 32 values.
+    let offsets = [std.simd.f32x4.splat(0.0); 4]
+    let xs: [[u8]; 4] = [vector(q, at, 0, 256 * blocks), vector(q, at, 1, 256 * blocks), vector(q, at, 2, 256 * blocks), vector(q, at, 3, 256 * blocks)]
+    let ds: [[f32]; 4] = [vector(d, at, 0, blocks), vector(d, at, 1, blocks), vector(d, at, 2, blocks), vector(d, at, 3, blocks)]
+    let bs: [[i16]; 4] = [vector(bsum, at, 0, 8 * blocks), vector(bsum, at, 1, 8 * blocks), vector(bsum, at, 2, 8 * blocks), vector(bsum, at, 3, 8 * blocks)]
+    for sb in 0..blocks {
+        // First of all, because a check between a weight and its products would keep Clang from finding the fast instruction.
+        let x: [[u8]; 4] = [part(xs, 0, sb), part(xs, 1, sb), part(xs, 2, sb), part(xs, 3, sb)]
+        let dx = [ds[0][sb], ds[1][sb], ds[2][sb], ds[3][sb]]
+        let bx = [std.simd.i16x8.load_slice(bs[0], 8 * sb), std.simd.i16x8.load_slice(bs[1], 8 * sb), std.simd.i16x8.load_slice(bs[2], 8 * sb), std.simd.i16x8.load_slice(bs[3], 8 * sb)]
+        let b = row[sb * size..][..size]
+        let scale = scale_of(id, b)
+        let s = scales(id, b)
+        let idx = indices(id, b)
+        let sums = [std.simd.i32x8.splat(0); 4]
+        // Written out, because Clang does not unroll these loops, and only constant offsets need no checks.
+        add(id, n, b, 0, x, s, idx, zero, mut sums)
+        add(id, n, b, 1, x, s, idx, zero, mut sums)
+        add(id, n, b, 2, x, s, idx, zero, mut sums)
+        add(id, n, b, 3, x, s, idx, zero, mut sums)
+        add(id, n, b, 4, x, s, idx, zero, mut sums)
+        add(id, n, b, 5, x, s, idx, zero, mut sums)
+        add(id, n, b, 6, x, s, idx, zero, mut sums)
+        add(id, n, b, 7, x, s, idx, zero, mut sums)
+        for t in 0..n {
+            acc[t] = std.simd.f32x8.fma(std.simd.f32x8.splat(scale * dx[t]), std.simd.i32x8.to_f32(sums[t]), acc[t])
+            if id == 12 || id == 13 || id == 19 {
+                let factor = if id == 19 { 0.125 * (scale * dx[t]) } else { half(b, 2) * dx[t] }
+                let s = std.simd.i16x8.madd(shifts(id, b), bx[t])
+                offsets[t] = std.simd.f32x4.fma(std.simd.f32x4.splat(factor), std.simd.i32x4.to_f32(s), offsets[t])
+            }
+        }
+    }
+    for t in 0..n {
+        out[t] = match id {
+            12 | 13 => hsum(acc[t]) - hsum4(offsets[t]),
+            19 => hsum(acc[t]) + hsum4(offsets[t]),
+            _ => hsum(acc[t]),
+        }
+    }
+}
+
+/// The vector number `at[t]`, or the last one if there are fewer.
+@inline(always)
+fn vector<T>(all: [T], at: [u64], t: u64, len: u64) -> [T] { all[at[std.num.min(t, at.len() - 1)] * len..][..len] }
+
+@inline(always)
+fn part(q: [[u8]; 4], t: u64, sb: u64) -> [u8] { q[t][256 * sb..][..256] }
+
+/// Adds the products of part `ib` of the eight in a block.
+@inline(always)
+priv fn add(id: u32, n: u64, b: [u8], ib: u64, x: [[u8]; 4], s: (simd<u8, 32>, simd<u8, 32>), idx: [u64; 8], zero: simd<u8, 32>, mut sums: [simd<i32, 8>; 4]) {
+    let (w, m) = weights(id, b, ib, idx)
+    let factors = scale(id, b, ib, s)
+    // `positive` already hides the weights of the other types.
+    let w = match id { 14 | 23 | 29 => w, _ => w ^ zero }
+    for t in 0..n {
+        let p = product(id, w, m, factors, std.simd.i8x32.load(x[t], 32 * ib))
+        sums[t] = std.simd.i32x8.wrapping_add(sums[t], p)
+    }
+}
+
+@inline(always)
+priv fn scale_of(id: u32, b: [u8]) -> f32 {
+    match id {
+        14 => half(b, 208),
+        16 | 17 | 22 => half(b, 0) * 0.125,
+        18 => half(b, 0) * 0.25,
+        29 => 0.125 * quant.iq1m_scale(b),
+        _ => half(b, 0),
+    }
+}
+
+/// 32 weights without their signs, and -1 where a sign is negative.
+@inline(always)
+priv fn weights(id: u32, b: [u8], ib: u64, idx: [u64; 8]) -> (simd<u8, 32>, simd<i8, 32>) {
+    let zero = std.simd.i8x32.splat(0)
+    match id {
+        12 => (nibble(b, 16 + 32 * (ib / 2), ib % 2), zero),
+        13 => {
+            let high = std.simd.u8x32.load(b, 16) >> std.simd.u8x32.splat(ib.to_u8()) & std.simd.u8x32.splat(1)
+            (nibble(b, 48 + 32 * (ib / 2), ib % 2) | high << std.simd.u8x32.splat(4), zero)
+        },
+        14 => {
+            let (part, k) = (ib / 4, ib % 4)
+            let high = std.simd.u8x32.load(b, 128 + 32 * part) >> std.simd.u8x32.splat((2 * k).to_u8()) & std.simd.u8x32.splat(3)
+            let q = nibble(b, 64 * part + 32 * (k % 2), k / 2) | high << std.simd.u8x32.splat(4)
+            positive(std.simd.i8x32.wrapping_sub(signed(q), std.simd.i8x32.splat(32)))
+        },
+        23 => positive(signed(std.simd.u8x32.swizzle(twice(quant.KVALUES_IQ4NL), halves(b, 8 + 16 * ib)))),
+        29 => positive(signed(grid(29, b, ib, idx))),
+        19 => (grid(19, b, ib, idx), zero),
+        _ => (grid(id, b, ib, idx), signed(quad(sign(id, b, ib, 0), sign(id, b, ib, 1), sign(id, b, ib, 2), sign(id, b, ib, 3)))),
+    }
+}
+
+@inline(always)
+priv fn nibble(b: [u8], at: u64, high: u64) -> simd<u8, 32> {
+    let (lo, hi) = nibbles(std.simd.u8x32.load(b, at))
+    if high == 0 { lo } else { hi }
+}
+
+@inline(always)
+priv fn positive(v: simd<i8, 32>) -> (simd<u8, 32>, simd<i8, 32>) {
+    let zero = std.simd.i8x32.splat(0)
+    let m = std.simd.i8x32.select(v < zero, std.simd.i8x32.splat(-1), zero)
+    (bytes_of(negate(v, m)), m)
+}
+
+@inline(always)
+priv fn grid(id: u32, b: [u8], ib: u64, idx: [u64; 8]) -> simd<u8, 32> {
+    if id == 18 || id == 21 {
+        return eight(fours(id, b, ib, 0), fours(id, b, ib, 1), fours(id, b, ib, 2), fours(id, b, ib, 3), fours(id, b, ib, 4), fours(id, b, ib, 5), fours(id, b, ib, 6), fours(id, b, ib, 7))
+    }
+    quad(entry(id, b, ib, 0, idx), entry(id, b, ib, 1, idx), entry(id, b, ib, 2, idx), entry(id, b, ib, 3, idx))
+}
+
+@inline(always)
+priv fn quad(a: u64, b: u64, c: u64, d: u64) -> simd<u8, 32> {
+    let t = [0u8; 32]
+    std.simd.u64x4.store(std.simd.u64x4.from_array([a, b, c, d]), mut t, 0)
+    std.simd.u8x32.load(t, 0)
+}
+
+/// Four weights from the grid of IQ3_XXS or IQ3_S.
+@inline(always)
+priv fn fours(id: u32, b: [u8], ib: u64, l: u64) -> u32 {
+    let i = b[2 + 8 * ib + l].to_u64()
+    if id == 18 { return quant.IQ3XXS_GRID[i] }
+    quant.IQ3S_GRID[i | b[66 + ib].to_u64() << (8 - l) & 256]
+}
+
+@inline(always)
+priv fn eight(a: u32, b: u32, c: u32, d: u32, e: u32, f: u32, g: u32, h: u32) -> simd<u8, 32> {
+    let t = [0u8; 32]
+    std.simd.u32x8.store(std.simd.u32x8.from_array([a, b, c, d, e, f, g, h]), mut t, 0)
+    std.simd.u8x32.load(t, 0)
+}
+
+/// Eight weights from the grid of the format, for group `l` of the 32 values `ib`.
+@inline(always)
+priv fn entry(id: u32, b: [u8], ib: u64, l: u64, idx: [u64; 8]) -> u64 {
+    match id {
+        16 => quant.IQ2XXS_GRID[b[2 + 8 * ib + l].to_u64()],
+        17 => quant.IQ2XS_GRID[std.bytes.load_u64_le(b, 2 + 8 * ib) >> (16 * l) & 511],
+        19 => IQ1_CODES[idx[ib] >> (16 * l) & 0x7FF],
+        22 => quant.IQ2S_GRID[b[2 + 4 * ib + l].to_u64() | b[66 + ib].to_u64() << (8 - 2 * l) & 0x300],
+        _ => IQ1M_CODES[idx[ib] >> (16 * l) & 0xFFF],
+    }
+}
+
+/// -1 in the bytes of the entry that are negative.
+@inline(always)
+priv fn sign(id: u32, b: [u8], ib: u64, l: u64) -> u64 {
+    match id {
+        16 => NEGATIVE_K[(rd32(b, 6 + 8 * ib) >> (7 * l).to_u32() & 127).to_u64()],
+        17 => NEGATIVE_K[std.bytes.load_u64_le(b, 2 + 8 * ib) >> (16 * l + 9) & 127],
+        18 => NEGATIVE_K[(rd32(b, 66 + 4 * ib) >> (7 * l).to_u32() & 127).to_u64()],
+        21 => NEGATIVE[b[74 + 4 * ib + l].to_u64()],
+        _ => NEGATIVE[b[34 + 4 * ib + l].to_u64()],
+    }
+}
+
+/// The indices of IQ1_S and IQ1_M: eight bits from a byte each, the higher ones from other bytes. Four in each number.
+@inline(always) @overflow(wrap)
+priv fn indices(id: u32, b: [u8]) -> [u64; 8] {
+    let t = [0u8; 64]
+    if id == 19 || id == 29 {
+        for h in 0..2u64 {
+            let low = std.simd.i16x16.widen_u8(std.simd.u8x16.load(b, 16 * h + if id == 19 { 2 } else { 0 }))
+            let high = if id == 19 { eleven(b, 4 * h) } else { twelve(b, 32 + 8 * h) }
+            std.simd.i16x16.store(low | high, mut t, 32 * h)
+        }
+    }
+    let v = [0u64; 8]
+    for i in 0..8u64 { v[i] = std.bytes.load_u64_le(t, 8 * i) }
+    v
+}
+
+/// The bits 8 to 10 of 16 indices, from the lowest twelve bits of the four numbers from number `first` on.
+@inline(always) @overflow(wrap)
+priv fn eleven(b: [u8], first: u64) -> simd<i16, 16> {
+    let (pick, t) = ([0u8; 32], [0u8; 32])
+    for i in 0..32u64 { pick[i] = (2 * first + i / 8 * 2 + i % 2).to_u8() }
+    std.simd.u8x32.store(std.simd.u8x32.swizzle(both(b, 34), std.simd.u8x32.load(pick, 0)), mut t, 0)
+    let v = std.simd.i16x16.load(t, 0)
+    let last = std.simd.i16x16.from_array([0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1]) > std.simd.i16x16.splat(0)
+    let up = v * std.simd.i16x16.from_array([256, 32, 4, 1, 256, 32, 4, 1, 256, 32, 4, 1, 256, 32, 4, 1])
+    std.simd.i16x16.select(last, v >> std.simd.i16x16.splat(1), up) & std.simd.i16x16.splat(0x700)
+}
+
+/// The bits 8 to 11 of 16 indices, from half a byte each.
+@inline(always) @overflow(wrap)
+priv fn twelve(b: [u8], at: u64) -> simd<i16, 16> {
+    let t = [0u8; 32]
+    for i in 0..16u64 { t[2 * i] = b[at + i / 2] }
+    let v = std.simd.i16x16.load(t, 0)
+    v * std.simd.i16x16.from_array([256, 16, 256, 16, 256, 16, 256, 16, 256, 16, 256, 16, 256, 16, 256, 16]) & std.simd.i16x16.splat(0xF00)
+}
+
+/// The scales of a block as numbers of 16 bits: one for each part, or two if the format has a scale for 16 values.
+/// The first result has those of the parts 0 to 3, the second one those of the parts 4 to 7, both in each half.
+@inline(always)
+priv fn scales(id: u32, b: [u8]) -> (simd<u8, 32>, simd<u8, 32>) {
+    match id {
+        14 => {
+            let t = [0u8; 32]
+            std.simd.i16x16.store(std.simd.i16x16.widen_i8(std.simd.i8x16.load(b, 192)), mut t, 0)
+            (both(t, 0), both(t, 16))
+        },
+        17 => odd2(b, 66),
+        22 => odd2(b, 74),
+        29 => {
+            let h = std.bytes.load_u64_le(b, 48)
+            let t = [0u64; 4]
+            for j in 0..4u64 {
+                let v = h >> (16 * j)
+                let v = v & 0x3F | (v & 0xFC0) << 26
+                let v = v | v << 13
+                t[j] = (v & 0x0007_0007_0007_0007) << 1 | 0x0001_0001_0001_0001
+            }
+            pairs(t)
+        },
+        _ => {
+            let t = [0u8; 16]
+            std.simd.i16x8.store(single(id, b), mut t, 0)
+            (both(t, 0), both(t, 0))
+        },
+    }
+}
+
+/// `2 * k + 1` for the sixteen numbers `k` of four bits at `at`.
+@inline(always)
+priv fn odd2(b: [u8], at: u64) -> (simd<u8, 32>, simd<u8, 32>) {
+    let t = [0u64; 4]
+    for j in 0..4u64 {
+        let v = rd16(b, at + 2 * j).to_u64()
+        let v = v & 0xFF | (v & 0xFF00) << 24
+        let v = v | v << 12
+        t[j] = (v & 0x000F_000F_000F_000F) << 1 | 0x0001_0001_0001_0001
+    }
+    pairs(t)
+}
+
+@inline(always)
+priv fn pairs(v: [u64; 4]) -> (simd<u8, 32>, simd<u8, 32>) {
+    let t = [0u8; 32]
+    std.simd.u64x4.store(std.simd.u64x4.from_array(v), mut t, 0)
+    (both(t, 0), both(t, 16))
+}
+
+/// One scale for each part.
+@inline(always) @overflow(wrap)
+priv fn single(id: u32, b: [u8]) -> simd<i16, 8> {
+    let one = std.simd.i16x8.splat(1)
+    let (sc, _) = scales_k4(b)
+    match id {
+        12 | 13 => widened(sc),
+        19 => (std.simd.i16x8.load(b, 34) >> std.simd.i16x8.splat(11) & std.simd.i16x8.splat(14)) | one,
+        21 => nibbles8(b, 106) << one | one,
+        23 => {
+            let high = std.simd.i16x8.splat(rd16(b, 2).to_i16()) * std.simd.i16x8.from_array([16384, 4096, 1024, 256, 64, 16, 4, 1])
+            nibbles8(b, 4) + (high >> std.simd.i16x8.splat(10) & std.simd.i16x8.splat(48)) - std.simd.i16x8.splat(32)
+        },
+        _ => one,
+    }
+}
+
+/// The eight numbers of four bits at `at`.
+@inline(always) @overflow(wrap)
+priv fn nibbles8(b: [u8], at: u64) -> simd<i16, 8> {
+    let t = [0u8; 16]
+    for j in 0..8u64 {
+        t[2 * j] = b[at + j / 4 * 2]
+        t[2 * j + 1] = b[at + j / 4 * 2 + 1]
+    }
+    let v = std.simd.i16x8.load(t, 0) * std.simd.i16x8.from_array([4096, 256, 16, 1, 4096, 256, 16, 1])
+    v >> std.simd.i16x8.splat(12) & std.simd.i16x8.splat(15)
+}
+
+/// The 16 bytes at `at`, twice.
+@inline(always)
+fn both(b: [u8], at: u64) -> simd<u8, 32> {
+    let (v, t) = (std.simd.u8x16.load(b, at), [0u8; 32])
+    std.simd.u8x16.store(v, mut t, 0)
+    std.simd.u8x16.store(v, mut t, 16)
+    std.simd.u8x32.load(t, 0)
+}
+
+/// The scales of part `ib` for 32 values.
+@inline(always)
+priv fn scale(id: u32, b: [u8], ib: u64, s: (simd<u8, 32>, simd<u8, 32>)) -> simd<i16, 16> {
+    // The four highest bits of two bytes, as an odd number.
+    if id == 16 { return top4(b, 8 + 8 * ib) }
+    if id == 18 { return top4(b, 68 + 4 * ib) }
+    let two = id == 14 || id == 17 || id == 22 || id == 29
+    let first = if two { ib % 4 * 4 } else { 2 * ib }
+    let pick = [0u8; 32]
+    for i in 0..32u64 { pick[i] = (first + i % 2 + if two { i / 16 * 2 } else { 0 }).to_u8() }
+    let (s0, s1) = s
+    let v = std.simd.u8x32.swizzle(if ib < 4 { s0 } else { s1 }, std.simd.u8x32.load(pick, 0))
+    let t = [0u8; 32]
+    std.simd.u8x32.store(v, mut t, 0)
+    std.simd.i16x16.load(t, 0)
+}
+
+@inline(always)
+priv fn top4(b: [u8], at: u64) -> simd<i16, 16> {
+    std.simd.i16x16.splat((rd16(b, at) >> 11 | 1).to_i16())
+}
+
+/// Eight sums of four products of weight, sign, scale and value.
+@inline(always)
+priv fn product(id: u32, w: simd<u8, 32>, m: simd<i8, 32>, s: simd<i16, 16>, x: simd<i8, 32>) -> simd<i32, 8> {
+    let p = match id {
+        12 | 13 | 19 => maddubs(w, x),
+        _ => maddubs(w, negate(x, m)),
+    }
+    std.simd.i16x16.madd(p, s)
+}
+
+/// What is the same for each 32 values, to multiply with `bsum`: a minimum, or eight times the shift of IQ1_S.
+@inline(always) @overflow(wrap)
+priv fn shifts(id: u32, b: [u8]) -> simd<i16, 8> {
+    if id == 19 {
+        let q = std.simd.i16x8.load(b, 34)
+        let (one, three) = (std.simd.i16x8.splat(1), std.simd.i16x8.splat(3))
+        let s = (q >> std.simd.i16x8.splat(12) & std.simd.i16x8.splat(7)) << one | one
+        let m = q >> std.simd.i16x8.splat(15)
+        return (s ^ m) - m - (s << three)
+    }
+    let (_, mn) = scales_k4(b)
+    widened(mn)
+}
+
+@inline(always)
+fn widened(v: u64) -> simd<i16, 8> {
+    let t = [0u8; 32]
+    std.simd.i16x16.store(std.simd.i16x16.widen_u8(first8(v)), mut t, 0)
+    std.simd.i16x8.load(t, 0)
+}
+
+@inline(always)
+priv fn first8(v: u64) -> simd<u8, 16> {
+    let t = [0u8; 16]
+    std.simd.u64x2.store(std.simd.u64x2.from_array([v, 0]), mut t, 0)
+    std.simd.u8x16.load(t, 0)
+}
+
+@inline(always)
+priv fn rd16(b: [u8], at: u64) -> u16 { std.bytes.load_u16_le(b, at) }
+
+@inline(always)
+priv fn rd32(b: [u8], at: u64) -> u32 { std.bytes.load_u32_le(b, at) }

@@ -15,6 +15,7 @@ for manifest in $(find . -path ./build -prune -o -name package.blood -print); do
 done
 blood check
 blood lint
+kernels/avx512/build.sh
 blood test
 
 # Only a build compiles the C code and links, so build and run every `main`.
@@ -27,4 +28,6 @@ for program in $programs; do
   blood build "$program.main" -o "build/bin/$program$exe"
   "build/bin/$program$exe"
 done
+# The same program must start on a CPU without AVX-512. `qemu-user` can pretend to be one.
+if [ "$(uname -s)" = Linux ] && command -v qemu-x86_64 >/dev/null; then qemu-x86_64 -cpu Haswell build/bin/kernels.bench; fi
 echo "All Blood checks passed"

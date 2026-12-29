@@ -1,0 +1,5 @@
+Package {
+    name: "kernels.core"
+    deps: [Dep { name: "quant" }]
+    caps: []
+}
