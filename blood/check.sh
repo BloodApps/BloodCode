@@ -67,9 +67,19 @@ on_both_desktops() {
 for program in $programs; do
   out="build/bin/$program$exe"
   blood build "$program.main" -o "$out"
-  if [ "$program" != window ]; then limited "$out"
+  if [ "$program" != window ]; then limited "$out" </dev/null
   elif has xvfb-run weston xdotool xclip; then on_both_desktops "$out"
   elif [ "$(uname -s)" = Linux ] && [ -n "${CI:-}" -o -z "${DISPLAY:-}${WAYLAND_DISPLAY:-}" ]; then echo "Cannot test the window: install xvfb, weston, xdotool and xclip, or run this on a desktop" >&2; exit 1
   else limited "$out" --check; fi
 done
+
+rust="${BLOOD_RUST_ENGINE:-$PWD/../engine/target/debug/blood-engine$exe}"
+if [ -n "${BLOOD_RUST_ENGINE:-}" ] || [ -f "$rust" ]; then
+  # A folder that does not exist, so that models on this PC change nothing.
+  BLOOD_MODELS=no-models "build/bin/engine.compare$exe" "$rust" "$PWD/build/bin/engine$exe"
+elif [ -n "${CI:-}" ]; then
+  echo "BLOOD_RUST_ENGINE is not set" >&2; exit 1
+else
+  echo "Skipped the comparison with the Rust engine: build it with cargo build in engine/, or set BLOOD_RUST_ENGINE"
+fi
 echo "All Blood checks passed"
