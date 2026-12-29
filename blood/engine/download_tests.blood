@@ -17,6 +17,9 @@ struct Web {
     how: std.sync.Atomic<u8>
     /// The `Range` of each request, empty without one.
     asked: std.sync.Mutex<Vec<str>>
+    /// Held while waiting for a request. On Windows, std wakes every worker that waits, and the ones
+    /// that find the connection taken stay in `accept`, where no cancel reaches them.
+    turn: std.sync.Mutex<()>
     open: std.sync.Atomic<u64>
     most: std.sync.Atomic<u64>
 }
@@ -25,12 +28,13 @@ priv fn web(size: u64, how: u8) -> Web {
     let data = std.bytes.Bytes.zeroed(size)
     let bytes = data.slice_mut(0, size)
     for i in 0..size { bytes[i] = ((i * 7 + i / 4093) % 251).to_u8() }
-    Web { data, how: std.sync.Atomic.new(how), asked: std.sync.Mutex.new([]), open: std.sync.Atomic.new(0u64), most: std.sync.Atomic.new(0u64) }
+    Web { data, how: std.sync.Atomic.new(how), asked: std.sync.Mutex.new([]), turn: std.sync.Mutex.new(()), open: std.sync.Atomic.new(0u64), most: std.sync.Atomic.new(0u64) }
 }
 
 priv fn end_web(move w: Web) {
-    let Web { data, how, asked, open, most } = move w
+    let Web { data, how, asked, turn, open, most } = move w
     let _ = std.sync.Mutex.into_inner(move asked)
+    std.sync.Mutex.into_inner(move turn)
 }
 
 priv fn asked_of(w: Web) -> Vec<str> {
@@ -81,7 +85,7 @@ priv fn answer(conn: std.os.Fd, w: Web) needs { std.sys.Net, std.tasks.Tasks } f
 /// Answers one request after the other until the task is cancelled.
 priv fn worker(listener: std.os.Fd, w: Web) needs { std.sys.Net, std.sys.Stdio, std.tasks.Tasks } {
     while true {
-        let conn = try { std.sys.Net.accept(listener)? } catch { std.sys.IoError { .. } => return }
+        let conn = try { w.turn.with { mut _ => try std.sys.Net.accept(listener) }? } catch { std.sys.IoError { .. } => return }
         let now = w.open.fetch_add(1, .AcqRel) + 1
         if now > w.most.load(.Acquire) { w.most.store(now, .Release) }
         // The downloader may hang up before it has all of it.
@@ -698,3 +702,47 @@ test "room is kept for the last status and nothing is left behind" {
         assert std.sys.Fs.list(temp.path())?.is_empty()
     }
 }
+
+// DIAGNOSTIC, to be removed.
+priv fn old_worker(id: u64, listener: std.os.Fd) needs { std.sys.Net, std.sys.Stdio } {
+    while true {
+        let conn = try { std.sys.Net.accept(listener)? } catch { std.sys.IoError { .. } => { std.sys.Stdio.eprintln("DIAG worker $id cancelled"); return } }
+        std.sys.Stdio.eprintln("DIAG worker $id accepted")
+        std.sys.Net.close_quiet(move conn)
+    }
+}
+
+priv fn old_workers(n: u64, listener: std.os.Fd) needs { std.sys.Net, std.sys.Stdio, std.tasks.Tasks } {
+    if n == 0 { return }
+    scope {
+        let one = fork { old_worker(n, listener) }
+        old_workers(n - 1, listener)
+        std.tasks.Task.join_ok(move one)
+    }
+}
+
+priv fn diag(how: u8, connect: bool) needs { std.sys.Net, std.sys.Stdio, std.tasks.Tasks } fails { std.sys.IoError } {
+    let listener = listen()?
+    defer std.sys.Net.close_quiet(move listener)
+    let port = std.sys.Net.local_port(listener)?
+    let w = web(1, REFUSES)
+    defer end_web(move w)
+    scope {
+        let server = fork { if how == 0 { old_workers(6, listener) } else { workers(6, listener, w) } }
+        nap(500)
+        if connect {
+            try {
+                let c = std.sys.Net.connect(std.sys.SocketAddr.v4(std.sys.Ipv4Addr.LOCALHOST, port), .None)?
+                nap(500)
+                std.sys.Net.close_quiet(move c)
+            } catch { std.sys.IoError { .. } => std.sys.Stdio.eprintln("DIAG no connection") }
+        }
+        std.sys.Stdio.eprintln("DIAG how=$how connect=$connect cancel now")
+        std.tasks.Task.cancel(move server)
+    }
+    std.sys.Stdio.eprintln("DIAG how=$how connect=$connect scope ended")
+}
+
+test "diag old no connection" { provide { std.sys.Host, std.tasks.PoolTasks } { diag(0, false)? } }
+test "diag old one connection" { provide { std.sys.Host, std.tasks.PoolTasks } { diag(0, true)? } }
+test "diag turn one connection" { provide { std.sys.Host, std.tasks.PoolTasks } { diag(1, true)? } }
