@@ -1,0 +1,126 @@
+# Architecture
+
+This page is for contributors. It explains how the parts fit together and which rules a change must not break.
+
+## Overview
+
+BloodRunner has two programs and one command:
+
+- **The app** (`app/`): an Electron app in TypeScript. It has the window, the chats, settings, downloads, jobs and the agent's browser.
+- **The engine** (`engine/`): `lmx-engine`, a Rust program that loads the models and computes the answers on the GPU and CPU.
+- **`lmx`**: a command line that runs the app's code without a window.
+
+```
+ window (renderer) <-- IPC --> app (main process) <-- frames on stdin/stdout --> lmx-engine serve
+                                      |
+                                      |-- starts --> lmx-engine api        <-- HTTP -- other programs
+                                      |-- starts --> lmx-engine download
+                                      |
+                                control socket
+                                      |
+                                     lmx  (without the app, it does the work and starts the engine itself)
+```
+
+## Folders
+
+| Path | What is in it |
+|---|---|
+| `app/src/main/` | Electron main process and `lmx` |
+| `app/src/renderer/` | The window: chat, settings, jobs, images, video |
+| `app/ui/` | HTML, CSS and the logo |
+| `app/test/` | Tests for `lmx`, the control socket and the opencode config |
+| `engine/src/` | The engine |
+| `engine/shaders/` | Vulkan compute shaders, compiled by `engine/build.rs` |
+| `scripts/` | Packaging for each system |
+| `install.*`, `uninstall*` | Installers and uninstallers |
+| `assets/` | Pictures for the README and the docs |
+| `site/` | The website |
+| `.github/` | CI, release builds, labels, issue forms, branch rules |
+
+### Important files in the app
+
+| File | Job |
+|---|---|
+| `main.ts` | Starts everything and answers the window |
+| `control.ts` | The operations that change settings, models and the API, and the control socket |
+| `controlTypes.ts` | The list of operations, their arguments and results |
+| `settings.ts` | All settings with types, limits and defaults, and the folders |
+| `downloads.ts` | The model list with pinned files, and the downloads |
+| `knownBuilds.ts` | The uncensored builds |
+| `localModels.ts`, `gguf.ts` | Import of GGUF files |
+| `engine.ts` | The engine process for the chat |
+| `apiServer.ts` | The engine process for the local API |
+| `cli.ts`, `cli*.ts` | `lmx` |
+| `opencode.ts` | Changes the opencode config |
+| `vault.ts` | PIN and encryption |
+| `agentBrowser.ts` | The browser the AI uses |
+| `pcOverlay.ts` | The floating window of PC Runner |
+
+### Important files in the engine
+
+| File | Job |
+|---|---|
+| `main.rs` | Commands of the engine and the messages of `serve` |
+| `api.rs` | The local HTTP API |
+| `ipc.rs` | Frames on stdin and stdout |
+| `runtime.rs`, `model.rs`, `gmodel.rs` | Loading models and writing answers |
+| `deepseek/` | DeepSeek V4.1 Flash |
+| `gpu.rs`, `kernels.rs` | Vulkan, and the math on the CPU |
+| `gguf.rs`, `quant.rs`, `local.rs` | GGUF files, number formats, checks for imported files |
+| `tools.rs` | The agent's tools and when they need approval |
+| `desktop*.rs` | PC Runner on each system |
+| `fetch.rs` | Downloads |
+| `image.rs`, `whisper.rs`, `tts.rs` | Images, speech to text, text to speech |
+
+## How the parts talk
+
+### App and engine
+
+The app starts `lmx-engine serve` and exchanges JSON messages with it over stdin and stdout. Each message is a frame: 4 bytes with the length (little endian), then the JSON as UTF-8, at most 16 MB. If the engine ends unexpectedly, the app starts it again, up to five times.
+
+### Local API
+
+The API is a second engine process, `lmx-engine api`, with its own copy of the model. It listens on `127.0.0.1` only. If the app starts it, it ends with the app. If `lmx` starts it, it runs on its own, and `api.json` in the settings folder records it so that the app and later `lmx` calls find it.
+
+### Downloads
+
+Each download is its own process, `lmx-engine download`, with a job file in the folder `downloader` of the settings folder. It goes on when the app closes.
+
+### App and lmx
+
+`lmx` connects to the control socket: `control.sock` in the settings folder, or a named pipe on Windows. Messages are JSON, one per line.
+
+- **The app is running:** it answers, and does the work itself.
+- **The app is not running:** `lmx` does the work with the same code. It holds the socket only while it changes something.
+
+Both sides build the same objects with `createCore()` and run the same operations in the class `Control`.
+
+## Rules to keep
+
+These rules prevent lost settings, broken downloads and security problems. A pull request that breaks one of them will not be merged.
+
+1. **One writer.** `settings.json`, `catalog.json`, `local-models.json` and the download jobs have exactly one writer: the process that holds the control socket in `control.ts`. Do not write these files from anywhere else. Add an operation to `Control` instead.
+2. **`lmx` must not change the agent's permission mode or its folder.** Any program can run `lmx`, so it must not be able to give the AI more rights. That is why `agentWorkspace` is read-only in `settings.ts` and the permission mode is not a setting there.
+3. **The API stays local.** It listens on `127.0.0.1` and refuses requests from web pages. The engine never runs the tool calls that it returns.
+4. **The control socket stays private.** Only the user's own account may open it. See `readyFolder` and `mustBePrivate` in `control.ts`.
+5. **Built-in downloads are pinned.** Each file has an exact revision, its size and its SHA-256.
+6. **Names that stay.** `lmx`, `lmx-engine` and the `LMX_*` environment variables keep their names, because scripts of users depend on them.
+
+## Adding things
+
+**A setting:** add it to `SPECS` in `settings.ts` with a type, limits, a default and a help text. `lmx settings` then shows it. Add the control in the window and a row in [lmx.md](lmx.md#settings).
+
+**An operation for `lmx`:** add it to `Ops` in `controlTypes.ts`, to `SHAPES` and `Control` in `control.ts`, then call it in `cli.ts`. Add a test in `app/test/`.
+
+**A download of a supported model:** add the version to `downloads.ts` or `knownBuilds.ts` with its revision, sizes and checksums, and to the table in [models.md](models.md).
+
+**A new model architecture:** this needs work in the engine. Open a model support request first, so that we can talk about it.
+
+## Tests
+
+| Command | Folder | What it covers |
+|---|---|---|
+| `npm test` | `app/` | Type check, build, `lmx`, control socket, opencode config |
+| `cargo test --locked` | `engine/` | API, GGUF import, number formats and more |
+
+They run without a model. They do not show whether a real model gives good answers, so say in your pull request what you tried on real hardware. [Building](building.md#development-setup) explains the setup.

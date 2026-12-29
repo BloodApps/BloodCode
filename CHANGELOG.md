@@ -1,0 +1,45 @@
+# Changelog
+
+All notable changes to BloodRunner are listed here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and versions follow [Semantic Versioning](https://semver.org/).
+
+## [Unreleased]
+
+The first BloodRunner release will be 0.4.0. It is based on LocalMaxxer 0.3.0.
+
+### Added
+
+- An OpenAI-compatible API for programs on the same computer, with streaming, token counts and tool calls. Turn it on with "Allow local API" in Settings.
+- `lmx`, a terminal command for models, settings and the local API.
+- An "Add to opencode" button and `lmx connect opencode`, which add your models to the opencode coding agent.
+- Import of Qwen 4 GGUF files that are already on your disk. You manage them under Settings > Models.
+- Downloads for uncensored Qwen 4 builds, pinned to a version and checked with SHA-256.
+- Support for the expert formats IQ1_S and IQ1_M on the GPU, which some of these builds use.
+
+### Changed
+
+- **Breaking:** the project is now called BloodRunner. It has its own folders, app ID, icon and red theme, and can be installed next to LocalMaxxer. Settings, chats and models of LocalMaxxer are not picked up by themselves. To keep your models, choose the old folder in Settings.
+- "PC Maxxer" is now called "PC Runner".
+- Installers and updates come from the BloodRunner repository.
+- If the port of the local API is busy, the app picks a free one.
+
+## Before BloodRunner
+
+The versions below are releases of [LocalMaxxer](https://github.com/LocalMaxxer/LocalMaxxer), the project that BloodRunner is based on. They are listed for history only. They are not BloodRunner releases, and their speed numbers were measured by LocalMaxxer.
+
+### LocalMaxxer 0.3.0 - 2026-12-26
+
+- Added: DeepSeek V4.1 Flash on an 8 GB graphics card.
+- Added: Mac support on Apple Silicon, including PC Maxxer.
+- Changed: Qwen 4 is faster, with up to 100 tokens per second on an 8 GB graphics card.
+
+### LocalMaxxer 0.2.0 - 2026-12-20
+
+- Added: PC Maxxer, with which Qwen 4 can use your computer.
+- Added: an Image tab that runs Qwen-Image-2.1 Turbo on your GPU.
+- Added: a Video tab, where Qwen 4 writes an animation and the app renders an MP4.
+
+### LocalMaxxer 0.1.0 - 2026-12-15
+
+- Added: first public release for Windows and Linux.
+
+[Unreleased]: https://github.com/jonathansigg/BloodRunner/commits/main
