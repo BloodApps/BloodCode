@@ -4,7 +4,7 @@
 set -euo pipefail
 cd "$(dirname "$0")"
 [ -x "${BLOOD_GLSLANG:-}" ] || { echo "Set BLOOD_GLSLANG to the full path of glslang 16.6.0" >&2; exit 1; }
-PATH="$(./setup.sh):$PATH"
+PATH="$(BLOOD_NO_WINDOW=1 ./setup.sh):$PATH"
 
 # Nothing of an earlier run may be left if Rust fails.
 folder=build/compare

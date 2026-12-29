@@ -48,17 +48,20 @@ END
   rm -rf build/ui-src
   echo "$want" > build/deps/.installed
 fi
-[ "$(uname -s)" = Linux ] || exit 0
+# compare.sh needs `ui` in place, because workspace.blood lists it, but no window.
+[ "$(uname -s)" = Linux ] && [ -z "${BLOOD_NO_WINDOW:-}" ] || exit 0
 
 packages="libwayland-dev libxcb1-dev libxcb-randr0-dev libxcb-imdkit-dev libxkbcommon-dev libfreetype-dev libharfbuzz-dev libfontconfig-dev libfribidi-dev"
 missing() { ! pkg-config --exists wayland-client xcb xcb-randr xkbcommon freetype2 harfbuzz fontconfig fribidi 2>/dev/null; }
 if missing || { [ "${CI:-}" = true ] && ! pkg-config --exists xcb-imdkit; }; then
   # GitHub sets CI. Nobody else gets packages installed without asking.
   if [ "${CI:-}" = true ]; then
-    # A download that hangs must not keep the job waiting for hours. -q leaves a trace in the log.
-    apt() { sudo timeout 300 apt-get -q -o Acquire::Retries=3 "$@" >&2; }
+    # The mirror is sometimes very slow. A new connection helps, and apt continues where it stopped.
+    apt() { sudo timeout 180 apt-get -q "$@" >&2; }
     apt update || apt update
-    apt install -y $packages clang-19 lld-19 unzip pkg-config xvfb weston xdotool xclip mesa-vulkan-drivers fonts-inter fonts-noto-core fonts-noto-cjk fonts-noto-color-emoji
+    ci="$packages clang-19 lld-19 unzip pkg-config xvfb weston xdotool xclip mesa-vulkan-drivers fonts-inter fonts-noto-core fonts-wqy-microhei fonts-noto-color-emoji"
+    for _ in 1 2 3; do apt install -y --no-install-recommends --download-only $ci && break; done
+    apt install -y --no-install-recommends $ci
   else
     echo "The window needs development packages:
   Ubuntu, Debian: sudo apt install $packages clang-19 lld-19 unzip pkg-config
