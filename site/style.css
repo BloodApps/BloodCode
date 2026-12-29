@@ -25,6 +25,7 @@
 }
 * { box-sizing: border-box; }
 html { scroll-behavior: smooth; -webkit-text-size-adjust: 100%; background: var(--plasma); }
+main { overflow-x: clip; }
 body { margin: 0; color: var(--text); font: 1.0625rem/1.6 var(--sans); overflow-x: clip; }
 .wrap { width: min(100% - 2.5rem, 74rem); margin-inline: auto; }
 a { color: inherit; text-underline-offset: 0.18em; text-decoration-thickness: 0.08em; }
@@ -51,6 +52,11 @@ code, pre { font-family: var(--mono); font-size: 0.9em; }
 .cells { --text: #fff; --soft: #ffe3d8; --line: #fff6; --shadow: #3a020ab0; --accent: var(--plasma); color: var(--text); background: linear-gradient(var(--blood), var(--blood) 24%, var(--deep) 72%, #5c0916); padding-bottom: clamp(4rem, 8vw, 7rem); }
 /* Where plasma and red cells meet lies a thin pale coat. */
 main > #pc { padding-bottom: clamp(6rem, 10vw, 9rem); }
+/* pool.js puts liquid blood over the drawn surface. */
+.shore { position: relative; z-index: 1; }
+.pool { position: absolute; left: 0; width: 100%; pointer-events: none; }
+.liquid > .surface .below { visibility: hidden; }
+.cells.liquid > .blood { padding-top: clamp(11rem, 23vw, 23rem); }
 .cells > .surface { display: block; top: -39px; width: 100%; height: 40px; margin-bottom: -40px; }
 .coat { fill: var(--coat); }
 .below { fill: var(--blood); }
@@ -120,8 +126,6 @@ tbody th { font-size: 1.1875rem; }
 /* Features, each with a picture of how it works. */
 .feature { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.5fr); align-items: center; gap: 2rem 4rem; padding-block: clamp(2.5rem, 6vw, 5rem); }
 .feature h3, .sides h3 { font: 800 clamp(1.5rem, 2.6vw, 2.1rem)/1.08 var(--display); margin-bottom: 1rem; text-wrap: balance; }
-.lifted { display: grid; place-items: center; height: clamp(17rem, 34vw, 27rem); perspective: 70rem; }
-.pane { --up: 1; position: relative; width: min(82%, 30rem); aspect-ratio: 1.5; border-radius: 0.8rem; background: #4b0d1a; box-shadow: 0.9rem 0.9rem 0 #1a0308; transform: rotateX(52deg) rotateZ(-32deg); transform-style: preserve-3d; }
 .pulse { grid-template-columns: minmax(0, 1fr); gap: 1.5rem; }
 /* A ray traced clip on the color of the page. The still picture stays below it until it plays. */
 .clip { position: relative; }
@@ -133,13 +137,6 @@ tbody th { font-size: 1.1875rem; }
 .pulse .clip img, .pulse .clip video { height: clamp(17rem, 41.6vw, 50rem); object-fit: cover; mask: linear-gradient(#0000, #000 8% 88%, #0000); }
 .beats { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1rem 4rem; margin: 0; padding: 0; list-style: none; }
 .beats b { display: block; color: var(--accent); }
-@supports (animation-timeline: view()) {
-  @media (prefers-reduced-motion: no-preference) {
-    .pane { animation: lift linear both; animation-timeline: view(); animation-range: entry 40% cover 50%; }
-  }
-}
-@property --up { syntax: "<number>"; inherits: true; initial-value: 1; }
-@keyframes lift { from { --up: 0; } }
 
 /* Choose the hardware. The cells of the scene show the speed. */
 .picker { display: flex; flex-wrap: wrap; gap: 1.5rem 3rem; margin-bottom: 2rem; }
@@ -166,25 +163,48 @@ select { display: block; width: 100%; min-width: min(18rem, 100%); height: 3rem;
 .tables { margin-block: 1.5rem; }
 caption { padding: 1.5rem 0 0.25rem; text-align: left; font-weight: 700; }
 
-/* The planned rewrite in the language Blood. The window shows what the code behind it draws. */
+/* The planned rewrite in the language Blood */
 .cells > .blood { padding-block: clamp(3.5rem, 7vw, 6rem); }
 .blood h2 { font-size: clamp(min(2.6rem, 11vw), 8vw, 6.5rem); line-height: 0.94; }
 .move { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr); align-items: center; gap: 1rem 4rem; }
-.move .lifted { height: auto; padding-block: 2rem 4rem; }
-.source { width: min(86%, 33rem); aspect-ratio: 1.35; background: var(--dark); box-shadow: 0.9rem 0.9rem 0 #6d0716; transform: rotateX(28deg) rotateY(-10deg) rotateZ(-8deg); }
-.source pre { margin: 0; padding: 6% 5%; background: none; font-size: clamp(0.57rem, 1.12vw, 0.87rem); color: #fff; }
-.window { --z: 4rem; position: absolute; right: 4%; bottom: -12%; display: grid; align-content: center; gap: 0.9em; width: 52%; aspect-ratio: 1.9; padding: 0 1.3em; border-radius: 0.6rem; background: #2c2a29; color: #fff; font-size: clamp(0.68rem, 1.1vw, 0.9rem); line-height: 1.2; white-space: nowrap; box-shadow: -1.5rem 1.5rem 1.4rem #0007; transform: translateZ(calc(var(--z) * var(--up))); }
-.window span { display: flex; justify-content: space-between; }
-.window i { height: 0.4em; border-radius: 1em; background: var(--blood); }
-.window em { padding: 0.65em; border-radius: 0.6em; background: #fff; color: #141413; font-style: normal; font-weight: 650; text-align: center; }
+/* An example program: its code, and in front of it the window that it opens. */
+.example { position: relative; padding-block: 1rem 2rem; }
+.example .source { margin: 0; padding: 1.6rem 1.6rem 11rem; border-radius: 0.9rem; background: #1b0209d9; box-shadow: inset 0 0 0 1px #ffffff1f, 0 2rem 3.5rem -1.5rem #1a0106; color: #ffe9e2; font-size: clamp(0.62rem, 0.98vw, 0.82rem); line-height: 1.75; }
+.source i { color: #ff8f8f; font-style: normal; }
+.source q { color: var(--plasma); quotes: none; }
+.window { position: relative; width: min(25rem, 88%); margin: -9.5rem -1rem 0 auto; overflow: hidden; border-radius: 0.8rem; background: linear-gradient(#211d1d, #171414); box-shadow: 0 0 0 1px #0a0203, inset 0 0 0 1px #ffffff1c, inset 0 1px #ffffff3d, 0 0.6rem 1rem -0.4rem #14000580, 0 3rem 4rem -1.2rem #140005e6; color: #f5f0ee; font-size: 0.9375rem; line-height: 1.3; }
+.titlebar { display: flex; align-items: center; justify-content: space-between; padding: 0.6rem 1rem; background: #ffffff0a; border-bottom: 1px solid #ffffff14; color: #b9adab; font-size: 0.8125rem; }
+.titlebar path { fill: none; stroke: currentColor; stroke-width: 1.1; }
+.inside-window { display: grid; gap: 1.1rem; padding: 1.4rem; }
+.count { display: flex; align-items: baseline; justify-content: space-between; margin: 0; }
+.count b { font-size: 1.25rem; font-weight: 650; }
+.count output { color: #b9adab; font-variant-numeric: tabular-nums; }
+.ready { height: 0.5rem; margin-top: -0.45rem; border-radius: 1rem; background: #ffffff1a; }
+.ready i { display: block; width: calc(var(--ready) * 100%); height: 100%; border-radius: inherit; background: linear-gradient(#ff6a78, #e0152f 45%, #b00c22); box-shadow: 0 0 1rem #e0152f80; transition: width 0.7s cubic-bezier(0.3, 1.5, 0.5, 1); }
+.window ul { margin: 0; padding: 0; overflow: hidden; list-style: none; border-radius: 0.75rem; background: #ffffff0d; box-shadow: inset 0 0 0 1px #ffffff17; }
+.window li + li { border-top: 1px solid #ffffff14; }
+.window label { display: flex; align-items: center; justify-content: space-between; padding: 0.7rem 1rem; cursor: pointer; }
+.window input { appearance: none; position: relative; width: 2.4rem; height: 1.4rem; margin: 0; border-radius: 1rem; background: #ffffff2e; cursor: pointer; transition: background 0.2s; }
+.window input::before { content: ""; position: absolute; inset: 0.17rem auto auto 0.17rem; width: 1.06rem; height: 1.06rem; border-radius: 50%; background: #fff; box-shadow: 0 1px 3px #0008; transition: translate 0.25s cubic-bezier(0.3, 1.4, 0.5, 1); }
+.window input:checked { background: #e0152f; }
+.window input:checked::before { translate: 1rem; }
+.window button { padding: 0.75rem; border: 0; border-radius: 0.65rem; background: #fff; color: #141413; font: 650 1rem var(--sans); cursor: pointer; }
+.window button:disabled { background: #ffffff24; color: #c9bfbd; cursor: default; }
+/* Drops of blood at their own depth, see depth.js */
+.feature { position: relative; }
+.float { position: absolute; height: auto; translate: 0 0; pointer-events: none; }
 .scroll { margin-top: 2rem; overflow-x: auto; }
 /* How much of the rewrite is done: a clear tube with blood in it. scripts/rewrite-progress.mjs writes the number. */
 .rewrite { margin: 1rem 0 4rem; }
 .rewrite h3 { font-size: 1.25rem; margin: 0; }
 .share { margin: 0 0 0.75rem; font: 800 clamp(3.2rem, 9vw, 6rem)/1 var(--display); }
-.tube { position: relative; height: 3.2rem; margin-bottom: 1.25rem; padding: 0.4rem; border-radius: 2rem; background: linear-gradient(#fff, #fbeed3 30%, #f3dcb4 75%, #fff4df); box-shadow: inset 0 0 0 2px #fff, 0 1.2rem 2rem -0.8rem var(--shadow); }
-.tube i { display: block; width: max(var(--done), 1.3rem); height: 100%; border-radius: 1.2rem; background: var(--wave) var(--flow) 0.15rem, var(--wave-behind) calc(var(--flow) * -2 + 50px) -0.05rem; box-shadow: inset 0 -0.3rem 0.5rem #4a041080; }
-.tube::after { content: ""; position: absolute; inset: 0.55rem 1.4rem auto; height: 0.3rem; border-radius: 1rem; background: #fff; opacity: 0.75; }
+.tube { position: relative; overflow: hidden; height: clamp(3.6rem, 6vw, 5rem); margin-bottom: 1.25rem; padding: 0.4rem; border-radius: 3rem; background: linear-gradient(#fff, #fbeed3 30%, #f3dcb4 75%, #fff4df); box-shadow: inset 0 0 0 2px #fff, 0 1.2rem 2rem -0.8rem var(--shadow); }
+.tube i { display: block; width: max(var(--done), 2.6rem); height: 100%; border-radius: 2.5rem; background: var(--wave) var(--flow) 0.15rem, var(--wave-behind) calc(var(--flow) * -2 + 50px) -0.05rem; box-shadow: inset 0 -0.3rem 0.5rem #4a041080; }
+.tube::after { content: ""; position: absolute; inset: 0.55rem 1.8rem auto; height: 0.35rem; border-radius: 1rem; background: linear-gradient(90deg, #fff0, #fff 4% 96%, #fff0); opacity: 0.75; }
+/* One mark for each task */
+.tube::before { content: ""; position: absolute; inset: auto 0 0; height: 32%; background: repeating-linear-gradient(90deg, #0000 0 calc(100% / var(--all, 40) - 1px), #7a3a1066 0 calc(100% / var(--all, 40))); }
+.inside { position: absolute; inset: 0; width: 100%; height: 100%; }
+.liquid.tube i { display: none; }
 /* motion.js sets .runs when the tube comes into view. */
 .runs i { animation: runs-in 2s cubic-bezier(0.25, 0.8, 0.3, 1), blood-flow 2.4s 2 ease-out; }
 @keyframes runs-in { from { width: 0; } }
@@ -244,7 +264,9 @@ footer p:first-child a { display: inline; margin: 0; }
   nav { gap: 0 0.95rem; font-size: 0.9375rem; }
   .feature, .sides, .beats { grid-template-columns: minmax(0, 1fr); }
   .move { grid-template-columns: minmax(0, 1fr); }
-  .source { width: 94%; }
+  .example .source { font-size: 0.68rem; }
+  .float.between { display: none; }
+  .window { margin-right: 0; }
   th, td { padding-right: 0.75rem; }
   tbody th { font-size: 1rem; }
 }
@@ -255,8 +277,11 @@ footer p:first-child a { display: inline; margin: 0; }
 }
 @media (forced-colors: active) {
   .choices input:checked + span { forced-color-adjust: none; border-color: Highlight; background: Highlight; color: HighlightText; }
-  .pane, .window { border: 1px solid CanvasText; }
-  .surface { display: none; }
+  .window, .window ul { border: 1px solid CanvasText; }
+  .window input { appearance: auto; }
+  .float { display: none; }
+  .surface, .shore { display: none; }
+  .cells.liquid > .blood { padding-top: 3rem; }
   .tube { border: 1px solid CanvasText; }
   .tube i { forced-color-adjust: none; }
 }
@@ -265,14 +290,16 @@ footer p:first-child a { display: inline; margin: 0; }
   html, .plasma, .cells, footer { background: none; }
   .cells, footer { --text: #141413; --soft: #48171d; --line: #0006; --accent: #8a0c1f; color: var(--text); }
   .btn, .plan thead th { color: #141413; }
-  .scene, .flood, .surface, .pause, .skip, .flow, .flow-note, .vessel, .code button { display: none; }
+  .scene, .flood, .surface, .pool, .inside, .float, .pause, .skip, .flow, .flow-note, .vessel, .code button { display: none; }
   .has-3d .drop img, .has-3d .tier-stage:not(.plain) img { opacity: 1; }
   .how-intro, .tier { min-height: 0; }
   h2, h3 { break-after: avoid; }
   select, .choices input:checked + span { background: none; color: var(--text); }
-    .tilt .shot, .pane { animation: none; }
+    .tilt .shot { animation: none; }
   .clip video { display: none; }
   .plays img { opacity: 1; }
-  .pane, .window, pre, .code { background: none; border: 1px solid; box-shadow: none; }
-  .source pre, .window { color: inherit; }
+  .window, pre, .code { background: none; border: 1px solid; box-shadow: none; }
+  .example .source, .window { color: inherit; }
+  .liquid.tube i { display: block; }
+  .cells.liquid > .blood { padding-top: 3rem; }
 }

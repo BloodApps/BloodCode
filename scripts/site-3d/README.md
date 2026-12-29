@@ -6,7 +6,7 @@ The style: one clear plastic body per topic with glossy, liquid blood in it, on 
 
 | File | Contents |
 |---|---|
-| `models.py` | The hardware (`gpu`, `ram`, `ssd`) and the features (`runner`, `video`, `pictures`, `agent`, `pulse`) |
+| `models.py` | The hardware (`gpu`, `ram`, `ssd`) and the features (`runner`, `video`, `pictures`, `agent`, `pulse`), and drops of blood (`bead`, `tear`, `twin`) |
 | `cell_sheets.py` | The red blood cell for the live scene |
 | `kit.py` | Materials, light, camera and shapes that the scripts share |
 | `encode.py` | Turns the rendered pictures into the files in `site/img/3d` |
@@ -27,12 +27,13 @@ Look at one picture first. `--at` is the place in the animation, from 0 to 1.
 python models.py --name agent --at 0.4 --width 560 --samples 20 --out test
 ```
 
-Then render everything. This takes a few hours on four processor cores. Pictures that exist already are skipped, so you can stop and continue. Git ignores what is written here.
+Then render everything. This takes several hours on four processor cores. Pictures that exist already are skipped, so you can stop and continue. Git ignores what is written here.
 
 ```sh
 for name in gpu ram ssd; do python models.py --name $name --width 960 --samples 28 --out out; done
-for name in runner video pictures agent; do python models.py --name $name --width 960 --samples 22 --out out; done
-python models.py --name pulse --width 1600 --samples 20 --out out
+for name in runner video pictures agent; do python models.py --name $name --width 1440 --samples 8 --out out; done
+python models.py --name pulse --width 2240 --samples 8 --out out
+for name in bead tear twin; do python models.py --name $name --width 640 --samples 40 --out out; done
 python cell_sheets.py --kind atlas --samples 64 --out atlas.png
 python cell_sheets.py --kind tumble --tile 224 --samples 48 --out tumble.png
 ```
@@ -43,12 +44,15 @@ python cell_sheets.py --kind tumble --tile 224 --samples 48 --out tumble.png
 python encode.py cells atlas.png tumble.png
 python encode.py places out
 for name in gpu ram ssd; do python encode.py hardware out $name; python encode.py still out/$name-029.png $name 960; done
+python encode.py floats out
 python encode.py clip out runner 40
 python encode.py clip out video
 python encode.py clip out pictures
 python encode.py clip out agent 60
 python encode.py clip out pulse 60
 ```
+
+The features stand in front of the yellow of the page already in Blender. So the denoiser also cleans the clear plastic, and a few samples are enough. `encode.py` adds their shadow.
 
 ## How the live scene uses them
 

@@ -156,8 +156,8 @@ To call `blood` yourself, add it to the `PATH` of your terminal and go to the `b
 export PATH="$(blood/setup.sh):$PATH"
 cd blood
 export BLOOD_CC="$PWD/build/cc/clang"   # only on Linux
-blood check engine cli window
-blood test engine cli window
+blood check engine cli window sound
+blood test engine cli window sound
 blood test -k "adds up"
 blood run cli.main
 ```
