@@ -1,0 +1,68 @@
+namespace tokenizer
+
+/// The chunks with a line between them.
+priv fn chunks(text: str, pre: Pre) -> str {
+    let out = ""
+    let start: u64 = 0
+    for end in split(text, pre) {
+        if start > 0 { out.push("|") }
+        out.push(text[start..end])
+        start = end
+    }
+    out
+}
+
+test "no text has no chunks" {
+    assert split("", .Qwen).is_empty()
+    assert split("", .DeepSeek).is_empty()
+}
+
+test "words, numbers and signs" {
+    let text = "Hello, world! 1234x (a_b)"
+    assert chunks(text, .Qwen) == "Hello|,| world|!| |1|2|3|4|x| (|a|_b|)"
+    assert chunks(text, .Llama3) == "Hello|,| world|!| |123|4|x| (|a|_b|)"
+    assert chunks(text, .O200k) == "Hello|,| world|!| |123|4|x| (|a|_b|)"
+    assert chunks(text, .DeepSeek) == "Hello|,| world|!| |123|4|x| (|a|_b|)"
+}
+
+test "white space" {
+    assert chunks("a  b \n\n c   ", .Qwen) == "a| | b| \n\n| c|   "
+    assert chunks("a  b \n\n c   ", .O200k) == "a| | b| \n\n| c|   "
+    assert chunks("a  b \n\n c   ", .DeepSeek) == "a| | b| \n\n| c|   "
+    // DeepSeek splits numbers off first, so that spaces before one are at an end.
+    assert chunks("a  1", .Qwen) == "a| | |1"
+    assert chunks("a  1", .DeepSeek) == "a|  |1"
+}
+
+test "newlines after signs" {
+    assert chunks("x;\r\n\n/y", .Qwen) == "x|;\r\n\n|/y"
+    assert chunks("x;\r\n\n/y", .O200k) == "x|;\r\n\n/|y"
+}
+
+test "contractions" {
+    assert chunks("I'm we'LL x'Re 'v", .Qwen) == "I|'m| we|'LL| x|'Re| '|v"
+    assert chunks("I'm we'LL x'Re 'v", .O200k) == "I'm| we'LL| x'Re| '|v"
+    assert chunks("I'm we'LL", .DeepSeek) == "I|'m| we|'LL"
+    assert chunks("a'", .Qwen) == "a|'"
+    assert chunks("'l", .Qwen) == "'l"
+}
+
+test "o200k splits where upper case starts" {
+    assert chunks("camelCase HTTPServer ABC", .O200k) == "camel|Case| HTTPServer| ABC"
+    // A title-case letter is no lower case and no upper case, so it goes with both.
+    assert chunks("aǅb Aǅb", .O200k) == "aǅb| Aǅb"
+}
+
+test "marks" {
+    assert chunks("e\u{301}a", .Qwen) == "e\u{301}a"
+    assert chunks("e\u{301}a", .Llama3) == "e|\u{301}a"
+    assert chunks("e\u{301}a", .O200k) == "e\u{301}a"
+    assert chunks("e\u{301}a", .DeepSeek) == "e\u{301}a"
+}
+
+test "DeepSeek splits off Chinese and keeps what it does not know together" {
+    assert chunks("ab中文かなcd", .DeepSeek) == "ab|中文かな|cd"
+    assert chunks("ab中文かなcd", .Qwen) == "ab中文かなcd"
+    assert chunks("……😀!", .DeepSeek) == "……😀|!"
+    assert chunks("한국", .DeepSeek) == "한국"
+}

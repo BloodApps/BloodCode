@@ -1,5 +1,8 @@
 Package {
     name: "compare"
     caps: [.Fs, .Stdio, .Env]
-    deps: [Dep { name: "gguf", caps: [.Fs] }]
+    deps: [
+        Dep { name: "gguf", caps: [.Fs] }
+        Dep { name: "tokenizer", caps: [.Fs] }
+    ]
 }

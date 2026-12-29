@@ -6,6 +6,7 @@ cd "$(dirname "$0")"
 
 case "$(uname -s)" in MINGW* | MSYS*) exe=.exe ;; *) exe= ;; esac
 mkdir -p build/bin build/vocab
+sed -n '/^fn is_mark/,/^}/p; /^pub fn unicode_category/,/^}/p' ../engine/src/posix.rs > build/category.rs
 rustc --edition 2021 -O reference/main.rs -o "build/bin/reference$exe"
 blood build compare.main -o "build/bin/compare$exe"
 
@@ -31,7 +32,8 @@ rm -rf build/compare
 "build/bin/reference$exe" make build/compare
 cd build/compare
 
-# compare COMMAND LIST: both programs know the command and get a file with one path per line.
+# compare COMMAND LIST: both programs know the command and get a file with one path per line, or for
+# `characters` one splitting rule per line.
 compare() {
   for program in reference compare; do
     if ! "../bin/$program$exe" "$1" "$2" > "../$program.txt"; then
@@ -44,10 +46,13 @@ compare() {
     diff -a -U 3 ../reference.txt ../compare.txt | cut -c 1-300 | head -n 40 >&2 || true
     exit 1
   fi
-  echo "Rust and Blood agree: $1, $(grep -c '' "$2") files"
+  echo "Rust and Blood agree: $1, $(grep -c '' "$2") entries of $2"
 }
 
 for command in dump describe check; do
   compare "$command" list.txt
   compare "$command" ../vocab.txt
 done
+compare characters rules.txt
+compare tokens vocabularies.txt
+compare tokens ../vocab.txt

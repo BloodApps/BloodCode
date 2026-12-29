@@ -2,7 +2,7 @@
 /// `blood/reference/main.rs`. Both print the same text for the same file.
 namespace compare
 
-priv const USAGE: str = "Usage: compare dump|describe|check LIST, where LIST is a file with one path per line\n"
+priv const USAGE: str = "Usage: compare dump|describe|check|characters|tokens LIST, where LIST is a file with one path per line\n"
 
 pub fn main() -> u8 needs { std.sys.Fs, std.sys.Stdio, std.sys.Env } fails { std.sys.IoError, std.Malformed } {
     let args = std.os.args()
@@ -22,6 +22,8 @@ pub fn main() -> u8 needs { std.sys.Fs, std.sys.Stdio, std.sys.Env } fails { std
             "dump" => dump(mut out, path),
             "describe" => describe(mut out, path),
             "check" => check(mut out, path),
+            "characters" => characters(mut out, path),
+            "tokens" => tokens(mut out, path),
             _ => {
                 std.sys.Stdio.eprintln(USAGE)
                 return 2
@@ -99,8 +101,7 @@ priv fn put_value(mut out: std.bytes.Bytes, f: gguf.File, v: gguf.Value) {
 }
 
 /// Writes every byte that is not a plain letter, digit or sign as `\xNN`.
-priv fn put_text(mut out: std.bytes.Bytes, text: str) {
-    let bytes: [u8] = text
+priv fn put_text(mut out: std.bytes.Bytes, bytes: [u8]) {
     out.push_byte('"')
     for b in bytes {
         if b < ' ' || b > '~' || b == '"' || b == '\\' {

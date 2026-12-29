@@ -1,0 +1,30 @@
+namespace tokenizer
+
+priv fn categories(text: str) -> str {
+    let out = ""
+    for c in text.chars() { out.push(" ${unicode_category(std.text.Char(c))}") }
+    out
+}
+
+test "categories of ASCII" {
+    assert categories("aZ5 \t\n!~\0") == " 2 1 9 12 12 12 0 0 0"
+}
+
+test "categories of other characters" {
+    assert categories("äÄßяЯαΩ") == " 2 1 2 2 1 2 1"
+    assert categories("一あกא") == " 5 5 5 5"
+    assert categories("٣½Ⅳ") == " 11 11 1"
+    assert categories("\u{a0}\u{3000}\u{85}\u{200b}") == " 12 12 12 0"
+    assert categories("€…«😀\u{ffff}") == " 0 0 0 0 0"
+}
+
+test "letters whose case has no counterpart" {
+    // Title case has none, ª and ʰ are lower case, and the letters of mathematics have both cases.
+    assert categories("Ǆǅǆªʰĸ\u{1d400}\u{1d41a}") == " 1 5 2 2 2 2 1 2"
+    assert categories("ĀāŹźƀ\u{10ffff}") == " 1 2 1 2 2 0"
+}
+
+test "a mark is a mark, even if it is a letter, too" {
+    assert categories("\u{301}\u{345}\u{93f}\u{94d}\u{e31}\u{fe0f}\u{fe2f}") == " 6 6 6 6 6 6 6"
+    assert categories("\u{2ff}\u{370}\u{fe30}") == " 0 1 0"
+}

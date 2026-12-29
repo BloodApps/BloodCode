@@ -1,0 +1,198 @@
+namespace tokenizer
+
+/// A token and its type.
+priv struct Token {
+    text: str
+    kind: i32 = 1
+}
+
+priv fn put_text(mut b: std.bytes.Bytes, text: str) {
+    b.push_u64_le(text.len())
+    b.push_str(text)
+}
+
+priv fn put_strings(mut b: std.bytes.Bytes, key: str, items: [str]) {
+    put_text(mut b, key)
+    b.push_u32_le(9)
+    b.push_u32_le(8)
+    b.push_u64_le(items.len())
+    for item in items { put_text(mut b, item) }
+}
+
+/// Reads a vocabulary from a file in memory. The end token is number 1.
+priv fn made(model: str, pre: str, tokens: [Token], merges: [str]) -> Tokenizer fails { Error, gguf.Error, std.sys.IoError } {
+    provide { std.sys.MemFs } {
+        let b = std.bytes.Bytes.new()
+        b.push_str("GGUF")
+        b.push_u32_le(3)
+        b.push_u64_le(0)
+        b.push_u64_le(6)
+        put_text(mut b, "tokenizer.ggml.model")
+        b.push_u32_le(8)
+        put_text(mut b, model)
+        put_text(mut b, "tokenizer.ggml.pre")
+        b.push_u32_le(8)
+        put_text(mut b, pre)
+        put_text(mut b, "tokenizer.ggml.eos_token_id")
+        b.push_u32_le(4)
+        b.push_u32_le(1)
+        put_strings(mut b, "tokenizer.ggml.tokens", [t.text.clone() for t in tokens])
+        put_strings(mut b, "tokenizer.ggml.merges", merges)
+        put_text(mut b, "tokenizer.ggml.token_type")
+        b.push_u32_le(9)
+        b.push_u32_le(5)
+        b.push_u64_le(tokens.len())
+        for t in tokens { b.push_u32_le(t.kind.to_u32()) }
+        std.sys.Fs.write("v.gguf", b.into_vec())?
+        let f = gguf.File.open("v.gguf")?
+        defer f.close()
+        Tokenizer.from_gguf(f)?
+    }
+}
+
+priv fn normal(texts: [str]) -> Vec<Token> {
+    [Token { text: t.clone() } for t in texts]
+}
+
+/// `a` to `e`, some tokens of several letters, the bytes of `ä`, and two special tokens.
+priv fn small() -> Tokenizer fails { Error, gguf.Error, std.sys.IoError } {
+    let tokens = normal(["a", "b", "c", "d", "e", "Ġ", "bc", "ab", "abcd", "de", "cde", "Ã", "¤", "Ċ"])
+    tokens.push(Token { text: "<think>", kind: 4 })
+    tokens.push(Token { text: "<|end|>", kind: 3 })
+    made("gpt2", "qwen2", tokens, [])?
+}
+
+test "the pair with the lowest number joins first, and of equal ones the first" {
+    let t = small()?
+    assert t.vocab_size() == 16
+    assert t.eos == 1
+    // "bc" is number 6 and "ab" number 7.
+    assert t.encode("abc") == [0, 6]
+    assert t.encode("aab") == [0, 7]
+    assert t.encode("bcbc") == [6, 6]
+    assert t.encode("bbcde") == [1, 6, 9]
+    // Joining would not get there, but a whole chunk that is a token wins.
+    assert t.encode("abcd") == [8]
+    assert t.encode("eabcd") == [4, 0, 6, 3]
+}
+
+test "bytes that the vocabulary does not have are left out" {
+    let t = small()?
+    assert t.encode("") == []
+    assert t.encode("xaxbz") == [0, 1]
+    assert t.encode("a ä\n") == [0, 5, 11, 12, 13]
+    assert t.encode("ö") == [11]
+}
+
+test "special tokens are text unless they are marked" {
+    let t = small()?
+    assert t.special("<think>") == .Some(14)
+    assert t.special("a").is_none()
+    assert t.encode("a<think>") == [0]
+    let ids: Vec<u32> = [7]
+    encode_marked(t, "a<think>b</think>c", mut ids)
+    assert ids == [7, 0, 14, 1, 2]
+}
+
+test "decoding" {
+    let t = small()?
+    assert t.decode([8, 5, 11, 12, 13, 15]) == "abcd ä\n<|end|>"
+    assert t.decode([0, 16, 4294967295, 1]) == "ab"
+    assert t.decode([0, 12, 1, 11]) == "a\u{fffd}b\u{fffd}"
+    assert t.piece(11).to_vec() == [0xc3]
+    assert t.piece(16).is_empty()
+}
+
+test "the stream waits for the end of a character" {
+    let t = small()?
+    let d = StreamDecoder.new()
+    let read: Vec<str> = []
+    for id in [0u32, 11, 12, 11, 0, 12, 1, 11] { read.push(d.push(t, id)) }
+    assert read == ["a", "", "ä", "", "\u{fffd}a", "\u{fffd}", "b", ""]
+}
+
+test "a stream with characters of four bytes" {
+    let t = made("gpt2", "qwen2", normal(["ð", "Ł", "ĺ", "Ģ", "a", "ðŁĺĢðŁ"]), [])?
+    let d = StreamDecoder.new()
+    let read: Vec<str> = []
+    for id in [0u32, 1, 2, 3, 5, 2, 3, 0, 1, 4, 0, 0] { read.push(d.push(t, id)) }
+    assert read == ["", "", "", "😀", "😀", "", "😀", "", "", "\u{fffd}a", "", "\u{fffd}\u{fffd}"]
+}
+
+test "a long chunk is cut after 4096 bytes" {
+    let t = small()?
+    let text = std.text.repeat("a", 4095)
+    text.push("bc")
+    let ids = t.encode(text)
+    assert ids.len() == 4096
+    // Without the cut it would be "a" and "bc".
+    assert ids[4094] == 7
+    assert ids[4095] == 2
+}
+
+test "the first of equal tokens counts for text, and the last for special ones" {
+    let tokens = normal(["a", "a"])
+    tokens.push(Token { text: "<x>", kind: 3 })
+    tokens.push(Token { text: "<x>", kind: 0 })
+    tokens.push(Token { text: "b", kind: 6 })
+    let t = made("gpt2", "qwen2", tokens, [])?
+    assert t.encode("ab") == [0, 4]
+    assert t.special("<x>") == .Some(3)
+}
+
+/// The first four are bytes.
+priv fn gemma() -> Tokenizer fails { Error, gguf.Error, std.sys.IoError } {
+    let tokens: Vec<Token> = []
+    for text in ["<0xC3>", "<0x+a4>", "<0x100>", "<0x0041>"] { tokens.push(Token { text: text.clone(), kind: 6 }) }
+    tokens.append_move(normal(["a", "b", "c", "\u{2581}", "ab", "bc", "\u{2581}ab", "\n\n", "x y"]))
+    tokens.push(Token { text: "<eos>", kind: 3 })
+    made("gemma4", "any", tokens, ["b c", "a b", "\u{2581} ab", "b c", "nospace", "\n \n"])?
+}
+
+test "gemma4 joins by its merges" {
+    let t = gemma()?
+    assert t.encode("abc") == [4, 9]
+    assert t.encode("ab ab") == [8, 10]
+    assert t.encode("a  b") == [4, 7, 7, 5]
+    assert t.encode("a\n\nb") == [4, 11, 5]
+    // Three newlines are one chunk and join from the left. A single one is no token and no byte.
+    assert t.encode("\n\n\n") == [11]
+}
+
+test "gemma4 has tokens for bytes" {
+    let t = gemma()?
+    assert t.encode("aäA") == [4, 0, 1, 3]
+    assert t.encode("ö") == [0]
+    assert t.decode([0, 1, 3, 2, 10, 12]) == "äA<0x100> abx y"
+    assert t.special("<0x100>").is_none()
+    assert t.special("<eos>") == .Some(13)
+}
+
+test "the forms of a byte token" {
+    assert byte_token("<0x0A>") == .Some(10)
+    assert byte_token("<0xff>") == .Some(255)
+    assert byte_token("<0x+F>") == .Some(15)
+    assert byte_token("<0x00041>") == .Some(65)
+    for text in ["<0x>", "<0x+>", "<0x-1>", "<0x++1>", "<0x100>", "<0xG>", "<0x1", "0x1>", "<0xä>", "<0x"] {
+        assert byte_token(text).is_none()
+    }
+}
+
+/// The error for a file with this model and this rule, or an empty text.
+priv fn refusal(model: str, pre: str) -> str fails { gguf.Error, std.sys.IoError } {
+    try {
+        let _ = made(model, pre, [], [])?
+        ""
+    } catch {
+        Error { message } => message,
+        _ => ?,
+    }
+}
+
+test "unknown models are errors" {
+    assert refusal("gpt2", "joyai-llm")? == ""
+    assert refusal("gemma4", "x")? == ""
+    assert refusal("lla\"ma", "llama3")? == "unsupported tokenizer model Some(\"lla\\\"ma\")"
+    assert refusal("gpt2", "gpt2")? == "unsupported pre-tokenizer 'gpt2'"
+    assert refusal("gpt2", "")? == "unsupported pre-tokenizer ''"
+}

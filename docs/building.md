@@ -156,9 +156,15 @@ blood run cli.main
 
 ### Comparison with the engine
 
-`blood/compare.sh`, which `blood/check.sh` also runs, gives the same files to the Rust code of the engine and to the Blood code. Both must print the same. `blood/reference/main.rs` includes the original Rust files and writes the test files, thousands of damaged ones among them. `blood/compare` is the Blood side.
+`blood/compare.sh`, which `blood/check.sh` also runs, gives the same files to the Rust code of the engine and to the Blood code. Both must print the same. `blood/reference/main.rs` includes the original Rust files and writes the test files, thousands of damaged ones among them. `blood/compare` is the Blood side. The texts for the tokenizers are in `blood/reference/texts.rs`.
 
-To compare something new, add a command with the same output to both programs, and its name to the loop at the end of `blood/compare.sh`.
+To compare something new, add a command with the same output to both programs, and call it at the end of `blood/compare.sh`.
+
+`characters` tests every Unicode character. If it differs after a new Rust or Blood release, the two may know different versions of Unicode. `blood/tokenizer/letter_cases.blood` is written by the Rust side. To write it again, run this in the folder `blood/` after `compare.sh` has built the program:
+
+```sh
+build/bin/reference cases > tokenizer/letter_cases.blood
+```
 
 ### Packages
 
@@ -168,6 +174,7 @@ To compare something new, add a command with the same output to both programs, a
 | `blood/cli` | The command | `[.Stdio]` |
 | `blood/window` | The window | `[]` |
 | `blood/gguf` | Reads GGUF model files | `[.Fs]` |
+| `blood/tokenizer` | Turns text into the tokens of a model and back | `[.Fs]` |
 | `blood/compare` | Prints what the Blood code reads, for the comparison with the engine | `[.Fs, .Stdio, .Env]` |
 
 `caps` in `package.blood` lists what a package may access, such as files (`.Fs`), the network (`.Net`) or the terminal (`.Stdio`). `[]` means nothing. `caps` does not limit C code, or access that a caller passes in. Every package must state its own `caps`: without the line it may access everything, and `blood/check.sh` fails.

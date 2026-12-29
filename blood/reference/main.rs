@@ -10,13 +10,12 @@ mod gguf;
 mod json;
 #[path = "../../engine/src/local.rs"]
 mod local;
-#[cfg_attr(windows, path = "../../engine/src/win32.rs")]
-#[cfg_attr(not(windows), path = "../../engine/src/posix.rs")]
-mod os;
 #[path = "../../engine/src/tokenizer.rs"]
 mod tokenizer;
 
 mod files;
+mod texts;
+mod tokens;
 
 // What local.rs names from the rest of the engine. The checks of a file do not use it.
 mod ipc {
@@ -33,6 +32,13 @@ mod runtime {
     }
 }
 
+/// The tokenizer needs only the category of a character from the system. On Windows the engine asks
+/// ICU, which gives other answers than posix.rs. The Blood code gives those of posix.rs on every
+/// system, so compare.sh copies the function from there to this file, for Windows, too.
+mod os {
+    include!("../build/category.rs");
+}
+
 use gguf::{Gguf, Model, Value};
 use std::fmt::Write as _;
 use std::io::Write as _;
@@ -42,8 +48,9 @@ fn main() {
     let args: Vec<&str> = args.iter().map(String::as_str).collect();
     let (command, list) = match args[..] {
         ["make", dir] => return files::make(dir),
+        ["cases"] => return tokens::print_letter_cases(),
         [command, list] => (command, std::fs::read_to_string(list).expect("the list cannot be read")),
-        _ => panic!("usage: reference dump|describe|check LIST, or reference make DIR"),
+        _ => panic!("usage: reference dump|describe|check|characters|tokens LIST, reference make DIR, or reference cases"),
     };
     let mut stdout = std::io::stdout().lock();
     for path in list.lines() {
@@ -51,6 +58,8 @@ fn main() {
             "dump" => Gguf::open(path).map(|g| dump(&g)),
             "describe" => Model::open(path).map(|m| gguf::describe(&m)),
             "check" => check(path),
+            "characters" => Ok(tokens::characters(path)),
+            "tokens" => tokens::tokens(path),
             _ => panic!("unknown command {command}"),
         };
         let text = text.unwrap_or_else(|e| format!("error: {}\n", without_reason(&e, path)));
@@ -114,13 +123,19 @@ fn put_value(out: &mut String, v: &Value) {
 }
 
 fn text(s: &str) -> String {
-    let mut out = String::from("\"");
-    for b in s.bytes() {
+    let mut out = String::new();
+    put_quoted(&mut out, s.as_bytes());
+    out
+}
+
+fn put_quoted(out: &mut String, bytes: &[u8]) {
+    out.push('"');
+    for &b in bytes {
         match b {
             b'"' | b'\\' => write!(out, "\\x{b:02x}").unwrap(),
             b' '..=b'~' => out.push(b as char),
             _ => write!(out, "\\x{b:02x}").unwrap(),
         }
     }
-    out + "\""
+    out.push('"');
 }
