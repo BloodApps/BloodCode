@@ -34,7 +34,8 @@ BloodRunner has two programs and one command:
 | `scripts/` | Packaging for each system |
 | `install.*`, `uninstall*` | Installers and uninstallers |
 | `assets/` | Pictures for the README and the docs |
-| `site/` | The website |
+| `site/` | The website, https://bloodrunner.bloodapps.org/. Cloudflare puts it online with `wrangler.jsonc` |
+| `site-old/` | The page that forwards from the old address of the website on GitHub Pages |
 | `.github/` | CI, release builds, labels, issue forms, branch rules |
 
 ### Important files in the app
