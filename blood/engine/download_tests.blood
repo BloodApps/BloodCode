@@ -1,0 +1,380 @@
+namespace engine
+
+// The downloader against a web server on this PC, with the real curl or wget.
+
+/// Three blocks, the last one short.
+const SIZE: u64 = 9_000_000
+
+const NORMAL: u8 = 0
+/// The first answer ends in the middle of the second block.
+const DROPS_ONCE: u8 = 1
+/// Every answer stops there and stays open.
+const STALLS: u8 = 2
+const REFUSES: u8 = 3
+
+struct Web {
+    data: std.bytes.Bytes
+    how: std.sync.Atomic<u8>
+    /// The `Range` of each request, empty without one.
+    asked: std.sync.Mutex<Vec<str>>
+    open: std.sync.Atomic<u64>
+    most: std.sync.Atomic<u64>
+}
+
+priv fn web(size: u64, how: u8) -> Web {
+    let data = std.bytes.Bytes.zeroed(size)
+    let bytes = data.slice_mut(0, size)
+    for i in 0..size { bytes[i] = ((i * 7 + i / 4093) % 251).to_u8() }
+    Web { data, how: std.sync.Atomic.new(how), asked: std.sync.Mutex.new([]), open: std.sync.Atomic.new(0u64), most: std.sync.Atomic.new(0u64) }
+}
+
+priv fn end_web(move w: Web) {
+    let Web { data, how, asked, open, most } = move w
+    let _ = std.sync.Mutex.into_inner(move asked)
+}
+
+priv fn asked_of(w: Web) -> Vec<str> {
+    w.asked.with { mut a => a.clone() }
+}
+
+/// Reads the request and returns its `Range`.
+priv fn range_of(conn: std.os.Fd) -> str needs { std.sys.Net } fails { std.sys.IoError } {
+    let request = std.bytes.Bytes.new()
+    while true {
+        if std.sys.Net.recv(conn, mut request)? == 0 { break }
+        if std.text.from_utf8_lossy(request.view_of()).contains("\r\n\r\n") { break }
+    }
+    for line in std.text.from_utf8_lossy(request.view_of()).lines() {
+        if line.starts_with("Range: bytes=") { return line[13..].trim().clone() }
+    }
+    ""
+}
+
+priv fn answer(conn: std.os.Fd, w: Web) needs { std.sys.Net, std.tasks.Tasks } fails { std.sys.IoError, std.Malformed, std.Overflow, std.NotFound } {
+    let range = range_of(conn)?
+    w.asked.with { mut a => a.push(range.clone()) }
+    let from = 0u64
+    let to = w.data.len()
+    if !range.is_empty() {
+        let parts = range.split("-")
+        from = std.num.parse_u64(parts.get(0)?)?
+        to = std.num.min(std.num.parse_u64(parts.get(1)?)? + 1, to)
+    }
+    if w.how.load(.Acquire) == REFUSES {
+        std.sys.Net.send(conn, "HTTP/1.1 404 Not Found\r\nContent-Length: 0\r\nConnection: close\r\n\r\n")?
+        return
+    }
+    let status = if range.is_empty() { "200 OK" } else { "206 Partial Content" }
+    std.sys.Net.send(conn, "HTTP/1.1 $status\r\nContent-Length: ${to - from}\r\nConnection: close\r\n\r\n")?
+    let how = w.how.load(.Acquire)
+    if how == NORMAL {
+        // Long enough for the other transfers to start.
+        nap(200)
+        std.sys.Net.send(conn, w.data.view_range(from, to))?
+        return
+    }
+    std.sys.Net.send(conn, w.data.view_range(from, std.num.min(from + BLOCK + BLOCK / 2, to)))?
+    if how == DROPS_ONCE { w.how.store(NORMAL, .Release) }
+    while w.how.load(.Acquire) == STALLS { std.tasks.sleep(std.time.millis(100)) catch { std.tasks.Cancelled { .. } => return } }
+}
+
+/// Answers one request after the other until the task is cancelled.
+priv fn worker(listener: std.os.Fd, w: Web) needs { std.sys.Net, std.sys.Stdio, std.tasks.Tasks } {
+    while true {
+        let conn = try { std.sys.Net.accept(listener)? } catch { std.sys.IoError { .. } => return }
+        let now = w.open.fetch_add(1, .AcqRel) + 1
+        if now > w.most.load(.Acquire) { w.most.store(now, .Release) }
+        // The downloader may hang up before it has all of it.
+        try { answer(conn, w)? } catch {
+            std.sys.IoError { .. } | std.Malformed { .. } | std.Overflow { .. } | std.NotFound { .. } => std.sys.Stdio.eprintln("web: a request was not answered"),
+        }
+        let _ = w.open.fetch_sub(1, .AcqRel)
+        std.sys.Net.close_quiet(move conn)
+    }
+}
+
+priv fn workers(n: u64, listener: std.os.Fd, w: Web) needs { std.sys.Net, std.sys.Stdio, std.tasks.Tasks } {
+    if n == 0 { return }
+    scope {
+        let one = fork { worker(listener, w) }
+        workers(n - 1, listener, w)
+        std.tasks.Task.join_ok(move one)
+    }
+}
+
+@derive(std.Json)
+priv struct Wanted {
+    name: str
+    url: str
+    bytes: u64
+    sha256: str
+}
+
+@derive(std.Json)
+priv struct JobFile {
+    dir: str
+    repo: str
+    revision: str
+    after: str
+    app: str
+    recheck: bool
+    files: Vec<Wanted>
+}
+
+struct Outcome {
+    code: u8
+    status: str
+}
+
+priv fn job_file(root: str, port: u16, sha: str, after: str) -> str needs { std.sys.Fs } fails { std.sys.IoError } {
+    let file = Wanted { name: "model.bin", url: "http://127.0.0.1:$port/model.bin", bytes: SIZE, sha256: sha.clone() }
+    let job = JobFile { dir: "$root/models", repo: "a/b", revision: "r1", after: after.clone(), app: "", recheck: false, files: [move file] }
+    let path = "$root/job.json"
+    std.sys.write_text(path, std.json.encode(job))?
+    path
+}
+
+/// The SHA-256 from std, to compare ours with.
+priv fn sha_of(data: [u8]) -> str {
+    let hex: Vec<u8> = []
+    for b in std.crypto.sha256(data) { hex.push_hex(b.to_u64(), 2, std.enc.Case.Lower) }
+    std.text.from_utf8_lossy(hex)
+}
+
+priv fn text(path: str) -> str needs { std.sys.Fs } {
+    std.sys.Fs.read_text(path) ?? ""
+}
+
+/// Asks for a pause as soon as the status holds `sign`.
+priv fn pause_at(job: str, sign: str) needs { std.sys.Fs, std.tasks.Tasks } fails { std.sys.IoError } {
+    for _ in 0..600 {
+        if text("$job.status").contains(sign) {
+            std.sys.write_text("$job.stop", "")?
+            return
+        }
+        nap(100)
+    }
+}
+
+/// Runs one download with the server `w` on `listener`.
+priv fn run_with(listener: std.os.Fd, w: Web, job: str, pause: str) -> Outcome
+    needs { Disk, std.sys.Fs, std.sys.Net, std.sys.Process, std.sys.Clock, std.sys.Stdio, std.tasks.Tasks }
+{
+    let code = 0u8
+    scope {
+        let server = fork { workers(6, listener, w) }
+        scope {
+            let pauser = fork {
+                if !pause.is_empty() {
+                    try { pause_at(job, pause)? } catch { std.sys.IoError { kind, .. } => std.sys.Stdio.eprintln("no pause: ${kind.message()}") }
+                }
+            }
+            code = download(job)
+            std.tasks.Task.cancel(move pauser)
+        }
+        std.tasks.Task.cancel(move server)
+    }
+    Outcome { code, status: text("$job.status") }
+}
+
+priv fn listen() -> std.os.Fd needs { std.sys.Net } fails { std.sys.IoError } {
+    std.sys.Net.listen(std.sys.SocketAddr.v4(std.sys.Ipv4Addr.LOCALHOST, 0), .{})?
+}
+
+test "loads with several connections what is missing and keeps what is there" {
+    provide { Disk, std.sys.Host, std.tasks.PoolTasks } {
+        let temp = std.r#test.TempDir.with_prefix("br-download")?
+        defer temp.close()?
+        let root = temp.path()
+        // Nine blocks of which four are there, so there are five runs to load.
+        let size = 8 * BLOCK + 100
+        let w = web(size, NORMAL)
+        defer end_web(move w)
+        let listener = listen()?
+        defer std.sys.Net.close_quiet(move listener)
+        let port = std.sys.Net.local_port(listener)?
+        std.sys.Fs.make_dir_all("$root/models")?
+        let part = std.bytes.Bytes.zeroed(size)
+        let sums: Vec<u64> = Vec.filled(18, 0u64)
+        for i in [1u64, 3, 5, 7] {
+            let from = i * BLOCK
+            let target = part.slice_mut(from, from + BLOCK)
+            for k in 0u64..BLOCK { target[k] = w.data.view_range(from, from + BLOCK)[k] }
+            let p = fingerprint(w.data.view_range(from, from + BLOCK))
+            sums[i * 2] = p.a
+            sums[i * 2 + 1] = p.b
+        }
+        let marks: Vec<u8> = []
+        for word in sums { marks.push_u64_le(word) }
+        std.sys.Fs.write("$root/models/model.bin.part", part.view_of().to_vec())?
+        std.sys.Fs.write("$root/models/model.bin.part.sums", marks)?
+        let file = Wanted { name: "model.bin", url: "http://127.0.0.1:$port/model.bin", bytes: size, sha256: sha_of(w.data.view_of()) }
+        let job = "$root/job.json"
+        std.sys.write_text(job, std.json.encode(JobFile { dir: "$root/models", repo: "a/b", revision: "r1", after: "", app: "", recheck: false, files: [move file] }))?
+
+        let got = run_with(listener, w, job, "")
+        assert got.code == 0
+        assert got.status.contains("\"status\":\"done\",\"done\":$size,\"total\":$size,\"speed\":0,\"note\":null,\"error\":null}")
+        assert std.sys.Fs.read("$root/models/model.bin")?.view_of() == w.data.view_of()
+        assert std.sys.Fs.read("$root/models/model.bin.sums")?.len() == 9 * 16
+        assert !std.sys.Fs.exists("$root/models/model.bin.part")?
+        assert text("$root/models/manifest.json")
+            == "{\"repo\":\"a/b\",\"revision\":\"r1\",\"files\":[{\"file\":\"model.bin\",\"bytes\":$size,\"sha256\":\"${sha_of(w.data.view_of())}\"}]}"
+        assert w.most.load(.Acquire) > 1
+
+        // The manifest says it is there, so nothing is asked again.
+        let again = run_with(listener, w, job, "")
+        assert again.code == 0
+        let asked = asked_of(w)
+        asked.sort()
+        assert asked == ["0-4194303", "16777216-20971519", "25165824-29360127", "33554432-33554531", "8388608-12582911"]
+    }
+}
+
+test "goes on after a lost connection" {
+    provide { Disk, std.sys.Host, std.tasks.PoolTasks } {
+        let temp = std.r#test.TempDir.with_prefix("br-download")?
+        defer temp.close()?
+        let root = temp.path()
+        let w = web(SIZE, DROPS_ONCE)
+        defer end_web(move w)
+        let listener = listen()?
+        defer std.sys.Net.close_quiet(move listener)
+        let job = job_file(root, std.sys.Net.local_port(listener)?, sha_of(w.data.view_of()), "")?
+        let got = run_with(listener, w, job, "")
+        assert got.code == 0
+        assert std.sys.Fs.read("$root/models/model.bin")?.view_of() == w.data.view_of()
+        assert asked_of(w) == ["", "4194304-8999999"]
+    }
+}
+
+test "pauses and resumes" {
+    provide { Disk, std.sys.Host, std.tasks.PoolTasks } {
+        let temp = std.r#test.TempDir.with_prefix("br-download")?
+        defer temp.close()?
+        let root = temp.path()
+        let w = web(SIZE, STALLS)
+        defer end_web(move w)
+        let listener = listen()?
+        defer std.sys.Net.close_quiet(move listener)
+        let job = job_file(root, std.sys.Net.local_port(listener)?, sha_of(w.data.view_of()), "")?
+        let paused = run_with(listener, w, job, "\"done\":$BLOCK,")
+        assert paused.code == 0
+        assert paused.status.contains("\"status\":\"paused\",\"done\":$BLOCK,\"total\":$SIZE,")
+        assert std.sys.Fs.read("$root/models/model.bin.part.sums")?.len() == 3 * 16
+        assert !std.sys.Fs.exists("$root/models/model.bin")?
+
+        std.sys.Fs.remove("$job.stop")?
+        w.how.store(NORMAL, .Release)
+        let done = run_with(listener, w, job, "")
+        assert done.code == 0
+        assert std.sys.Fs.read("$root/models/model.bin")?.view_of() == w.data.view_of()
+        assert asked_of(w) == ["", "4194304-8999999"]
+    }
+}
+
+test "without a connection it says that it waits" {
+    provide { Disk, std.sys.Host, std.tasks.PoolTasks } {
+        let temp = std.r#test.TempDir.with_prefix("br-download")?
+        defer temp.close()?
+        let root = temp.path()
+        // A port that nothing listens on any more.
+        let gone = listen()?
+        let port = std.sys.Net.local_port(gone) ?? 0
+        std.sys.Net.close_quiet(move gone)
+        let job = job_file(root, port, std.text.repeat("0", 64), "")?
+        let listener = listen()?
+        defer std.sys.Net.close_quiet(move listener)
+        let w = web(1, NORMAL)
+        defer end_web(move w)
+        let got = run_with(listener, w, job, "\"note\":\"Waiting for the internet connection\"")
+        assert got.code == 0
+        assert got.status.contains("\"status\":\"paused\"")
+        assert got.status.contains("\"note\":\"Waiting for the internet connection\"")
+    }
+}
+
+test "a server that says no is said to be waited for" {
+    provide { Disk, std.sys.Host, std.tasks.PoolTasks } {
+        let temp = std.r#test.TempDir.with_prefix("br-download")?
+        defer temp.close()?
+        let root = temp.path()
+        let w = web(SIZE, REFUSES)
+        defer end_web(move w)
+        let listener = listen()?
+        defer std.sys.Net.close_quiet(move listener)
+        let job = job_file(root, std.sys.Net.local_port(listener)?, std.text.repeat("0", 64), "")?
+        let got = run_with(listener, w, job, "\"note\":\"Waiting for the download server\"")
+        assert got.code == 0
+        assert got.status.contains("\"note\":\"Waiting for the download server\"")
+    }
+}
+
+test "refuses a file with a wrong SHA-256" {
+    provide { Disk, std.sys.Host, std.tasks.PoolTasks } {
+        let temp = std.r#test.TempDir.with_prefix("br-download")?
+        defer temp.close()?
+        let root = temp.path()
+        let w = web(SIZE, NORMAL)
+        defer end_web(move w)
+        let listener = listen()?
+        defer std.sys.Net.close_quiet(move listener)
+        let job = job_file(root, std.sys.Net.local_port(listener)?, std.text.repeat("0", 64), "")?
+        let got = run_with(listener, w, job, "")
+        assert got.code == 1
+        assert got.status.contains("\"status\":\"error\"")
+        assert got.status.contains("\"error\":\"model.bin did not match its fingerprint twice, so it was deleted. Press Try again.\"}")
+        assert std.sys.Fs.list("$root/models")?.is_empty()
+        // Loaded twice before it gives up.
+        assert asked_of(w) == ["", ""]
+    }
+}
+
+test "loads DeepSeek and then says that it cannot prepare it" {
+    provide { Disk, std.sys.Host, std.tasks.PoolTasks } {
+        let temp = std.r#test.TempDir.with_prefix("br-download")?
+        defer temp.close()?
+        let root = temp.path()
+        let w = web(SIZE, NORMAL)
+        defer end_web(move w)
+        let listener = listen()?
+        defer std.sys.Net.close_quiet(move listener)
+        let job = job_file(root, std.sys.Net.local_port(listener)?, sha_of(w.data.view_of()), "deepseek")?
+        let got = run_with(listener, w, job, "")
+        assert got.code == 1
+        assert got.status.contains("\"error\":\"The Blood engine cannot prepare DeepSeek yet.\"}")
+        assert text("$root/models/manifest.json").contains("\"model.bin\"")
+    }
+}
+
+test "a job that is missing or wrong is refused" {
+    provide { Disk, std.sys.Host, std.tasks.PoolTasks } {
+        let temp = std.r#test.TempDir.with_prefix("br-download")?
+        defer temp.close()?
+        let job = "${temp.path()}/job.json"
+        provide { std.sys.Stdio.Capture } {
+            assert download(job) == 2
+            std.sys.write_text(job, "{\"dir\":\"/x\",\"files\":[{\"name\":\"../x\",\"url\":\"https://x\",\"bytes\":1,\"sha256\":\"$K64\"}]}")?
+            assert download(job) == 2
+            std.sys.write_text(job, "{\"dir\":\"/x\",\"files\":[{\"name\":\"x\",\"url\":\"https://x\",\"bytes\":1e300,\"sha256\":\"$K64\"}]}")?
+            assert download(job) == 2
+            assert std.sys.Stdio.Capture.stderr_text()?
+                == "error: the download list cannot be read\nerror: the download list is not valid\nerror: the download list is not valid\n"
+        }
+    }
+}
+
+const K64: str = "0000000000000000000000000000000000000000000000000000000000000000"
+
+/// The values are those of fetch.rs for the same bytes.
+test "the block fingerprint is that of the Rust engine" {
+    let data = [((i * 31 + 7) % 256).to_u8() for i in 0u64..1000]
+    let p = fingerprint(data.view_of())
+    assert p.a == 12421669239229371982
+    assert p.b == 10902955288258158679
+}
+
+test "a full drive is said in words" {
+    assert drive_io(.Other { code: std.os.ENOSPC }).why == "The drive is full. Free some space, then press Try again."
+    assert drive_io(.Denied).why.starts_with("The drive did not accept the file: ")
+}
