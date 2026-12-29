@@ -1,3 +1,4 @@
+import { bloodDrop, Vessel, vessel } from './cells.js';
 import { append, h, icon, logo, PC } from './dom.js';
 import { running, variantsOf, watch } from './downloads.js';
 
@@ -221,6 +222,7 @@ export function createImageView(deps: ImageDeps) {
 
   function downloadCard(): HTMLElement {
     const card = h('div', { class: 'card dl-card iv-dl' });
+    const bar = vessel('Download of the image model');
     let sig = '';
     watch(card, () => {
       const v = chosenImage();
@@ -247,12 +249,13 @@ export function createImageView(deps: ImageDeps) {
       const pause = () => {
         for (const p of parts) if (p.status === 'downloading' || p.status === 'checking') void window.blood.download('pause', p.model, p.variant);
       };
+      bar.set(frac, live);
       card.replaceChildren();
       append(card, [
         h('div', { class: 'iv-dl-ic' }, icon('image', 22)),
         h('div', { class: 'dl-title' }, live ? 'Downloading the image model' : started && !err ? 'Download paused' : 'Download the image model to start'),
         h('div', { class: 'dl-sub' }, `Qwen-Image-2.1 Turbo, ${IMAGE_VARIANTS[v]?.bits ?? ''} · ${gbs(total)}, saved on this ${PC}. You only do this once.`),
-        (started && !full) || live ? h('div', { class: 'iv-dl-bar' }, h('div', { class: 'iv-dl-fill', style: { width: `${(frac * 100).toFixed(1)}%` } })) : null,
+        (started && !full) || live ? bar.el : null,
         started || live ? h('div', { class: 'iv-dl-meta' }, [`${gbs(done)} of ${gbs(total)}`, live && speed > 0 ? `${(speed / 1e6).toFixed(1)} MB/s` : '', live ? mins : ''].filter(Boolean).join(' · ')) : null,
         err ? h('div', { class: 'iv-dl-err' }, err) : null,
         live
@@ -288,52 +291,35 @@ export function createImageView(deps: ImageDeps) {
     ));
   }
 
-  const RING = 2 * Math.PI * 34;
-  let wait: { id: string; root: HTMLElement; arc: SVGCircleElement; pct: HTMLElement; stage: HTMLElement; time: HTMLElement; edge: HTMLElement } | null = null;
+  let wait: { id: string; root: HTMLElement; drop: Vessel; pct: HTMLElement; stage: HTMLElement; time: HTMLElement } | null = null;
 
   const clock = (s: number) => (s >= 60 ? `${Math.floor(s / 60)} min ${String(Math.round(s % 60)).padStart(2, '0')} s` : `${Math.round(s)} s`);
 
   function waitCard(r: ImageRun): HTMLElement {
     if (!wait || wait.id !== r.id) {
-      const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
-      svg.setAttribute('viewBox', '0 0 80 80');
-      svg.setAttribute('class', 'iv-ring');
-      const track = document.createElementNS('http://www.w3.org/2000/svg', 'circle');
-      const arc = document.createElementNS('http://www.w3.org/2000/svg', 'circle');
-      for (const c of [track, arc]) {
-        c.setAttribute('cx', '40');
-        c.setAttribute('cy', '40');
-        c.setAttribute('r', '34');
-      }
-      track.setAttribute('class', 'iv-ring-track');
-      arc.setAttribute('class', 'iv-ring-arc');
-      arc.setAttribute('stroke-dasharray', `0 ${RING}`);
-      svg.append(track, arc);
-      const pct = h('div', { class: 'iv-ring-pct' }, '0%');
+      const drop = bloodDrop('Image');
+      const pct = h('div', { class: 'iv-wait-pct' }, '0%');
       const st = h('div', { class: 'iv-wait-stage' });
       const time = h('div', { class: 'iv-wait-time' });
-      const edge = h('div', { class: 'iv-edge-fill' });
       const root = h('div', { class: 'iv-progress' },
         h('div', { class: 'iv-frame iv-wait', style: { 'aspect-ratio': `${r.width} / ${r.height}` } },
           h('div', { class: 'iv-glow' }),
           h('div', { class: 'iv-grain' }),
-          h('div', { class: 'iv-wait-mid' }, h('div', { class: 'iv-ring-wrap' }, svg, pct), st, time),
-          h('div', { class: 'iv-edge' }, edge),
+          h('div', { class: 'iv-wait-mid' }, drop.el, pct, st, time),
         ),
         h('div', { class: 'iv-meta' },
           h('div', { class: 'iv-sub' }, [r.edit ? 'Changing the picture above' : '', `${r.width}×${r.height}`].filter(Boolean).join(' · ')),
         ),
       );
-      wait = { id: r.id, root, arc, pct, stage: st, time, edge };
+      wait = { id: r.id, root, drop, pct, stage: st, time };
     }
     const p = overallProgress(r);
     const secs = (Date.now() - r.started) / 1000;
     const left = p > 0.22 ? (secs * (1 - p)) / p : null;
-    wait.arc.setAttribute('stroke-dasharray', `${(Math.max(0.01, p) * RING).toFixed(1)} ${RING.toFixed(1)}`);
+    wait.drop.set(p);
     wait.pct.textContent = `${Math.round(p * 100)}%`;
     wait.stage.textContent = STAGE[r.stage] ?? 'Starting';
     wait.time.textContent = left !== null ? `${clock(secs)} so far · about ${clock(Math.max(1, left))} left` : `${clock(secs)} so far`;
-    wait.edge.style.setProperty('width', `${(p * 100).toFixed(1)}%`);
     return wait.root;
   }
 

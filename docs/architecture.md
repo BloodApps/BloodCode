@@ -28,7 +28,7 @@ BloodRunner has two programs and one command:
 | `app/src/main/` | Electron main process and `bloodrunner` |
 | `app/src/renderer/` | The window: chat, settings, pulses, images, video |
 | `app/ui/` | HTML, CSS and the logo |
-| `app/test/` | Tests for `bloodrunner`, the control socket and the opencode config |
+| `app/test/` | Tests for `bloodrunner`, the control socket, the opencode config and parts of the window |
 | `engine/src/` | The engine |
 | `engine/shaders/` | Vulkan compute shaders, compiled by `engine/build.rs` |
 | `scripts/` | Packaging for each system |
@@ -55,6 +55,7 @@ BloodRunner has two programs and one command:
 | `vault.ts` | PIN and encryption |
 | `agentBrowser.ts` | The browser the AI uses |
 | `pcOverlay.ts` | The floating window of PC Runner |
+| `renderer/cells.ts` | The 3D blood cells of the loading bars. They must not use WebGL, because the model needs the graphics card |
 
 ### Important files in the engine
 

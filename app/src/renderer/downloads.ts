@@ -1,4 +1,5 @@
 import { DlState, on } from './api.js';
+import { vessel } from './cells.js';
 import { fmt, h, icon } from './dom.js';
 
 let items: DlState[] = [];
@@ -121,6 +122,7 @@ export function downloadLine(s: DlState): string {
 
 export function downloadPanel(model: string | null, opts: { removable?: boolean; prefer?: string | null; variant?: string } = {}): HTMLElement {
   const el = h('div', { class: 'dl' });
+  const bar = vessel('Download', { cls: 'dl-bar' });
   let confirmRemove = false;
   let confirmTimer: number | undefined;
   const render = () => {
@@ -156,12 +158,13 @@ export function downloadPanel(model: string | null, opts: { removable?: boolean;
           render();
         },
       }, icon('trash', 13), confirmRemove ? 'Click again to delete' : 'Delete files');
+    bar.set(pct / 100, active);
     el.replaceChildren(
       h('div', { class: 'dl-row' },
         h('div', { class: `dl-line ${s.status === 'error' ? 'error' : ''}` }, s.status === 'done' ? icon('check', 14) : null, downloadLine(s)),
         button,
       ),
-      ...(showBar ? [h('div', { class: 'progress dl-bar' }, h('div', { class: 'progress-fill', style: { width: `${pct.toFixed(1)}%` } }))] : []),
+      ...(showBar ? [bar.el] : []),
       ...(active && s.total >= 2e9 ? [h('div', { class: 'dl-keep' }, 'You can close BloodRunner. The download keeps going on its own.')] : []),
     );
   };

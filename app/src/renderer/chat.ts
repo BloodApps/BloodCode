@@ -2,6 +2,7 @@ import { AgentSettings, Bench, HwReport, LocalApi, ModelRec, Plan, newId, on, re
 import { tiers as sharedTiers, myTier, withBits, wontFit } from './tiers.js';
 import { FileRef, drop as dropFiles, fileChip, forModel, fromDataUrl, ingest, missing as filesMissing, prefetch } from './files.js';
 import { EngineMsg, Step, ToolHandlers, agentHistory, type TurnNote, fileOf, patchToolGroup, patchToolRow, summary as stepSummary, toolGroup, toolRow } from './agent.js';
+import { cellsYieldTo, vessel } from './cells.js';
 import { clear, fmt, h, icon, logo, pcMark, fitRow, PC, KEY } from './dom.js';
 import { emptyCard, pixelText } from './empty.js';
 import { running, chooseFolder, downloadPanel, modelsFolder, movedTo, variantsOf, watch, hasQwen4 } from './downloads.js';
@@ -1183,11 +1184,11 @@ export function runMain(root: HTMLElement, ctx: MainCtx, onRescan: () => void): 
   const chatTitle = h('div', { class: 'chat-title' });
   const hudTtft = h('span', { class: 'hud-val' }, '—');
   const hudRate = h('span', { class: 'hud-val' }, '—');
-  const warmFill = h('span', { class: 'hud-warm-fill' });
+  const warmBar = vessel('Warming up', { cls: 'hud-warm-bar' });
   const warmPct = h('span', { class: 'hud-warm-pct' }, '0%');
   const hudWarm = h('div', { class: 'hud-item hud-warm hidden', 'data-tip': 'Replies speed up once this finishes' },
     h('span', { class: 'hud-label' }, 'Warming up'),
-    h('span', { class: 'hud-val hud-warm-val' }, h('span', { class: 'hud-warm-bar' }, warmFill), warmPct),
+    h('span', { class: 'hud-val hud-warm-val' }, warmBar.el, warmPct),
   );
   const head = h('header', { class: 'chat-head' },
     h('div', { class: 'head-left' }, expandBtn, chatTitle),
@@ -1204,8 +1205,7 @@ export function runMain(root: HTMLElement, ctx: MainCtx, onRescan: () => void): 
     if (hudWarm.classList.contains('hidden')) return warmHide();
     warmT0 = 0;
     window.clearTimeout(warmStale);
-    hudWarm.classList.remove('sweep');
-    warmFill.style.width = '100%';
+    warmBar.set(1);
     warmPct.textContent = '100%';
     warmStale = window.setTimeout(warmHide, 900);
   };
@@ -1220,8 +1220,7 @@ export function runMain(root: HTMLElement, ctx: MainCtx, onRescan: () => void): 
     const secs = (now - warmT0) / 1000 + 1;
     if (hudWarm.classList.contains('hidden') && secs >= 2 && ((1 - frac) * secs) / Math.max(frac, 1e-6) > 10) hudWarm.classList.remove('hidden');
     const pct = Math.floor(frac * 100);
-    hudWarm.classList.toggle('sweep', pct < 1);
-    warmFill.style.width = `${pct}%`;
+    warmBar.set(pct < 1 ? null : frac);
     warmPct.textContent = `${pct}%`;
     window.clearTimeout(warmStale);
     warmStale = window.setTimeout(warmHide, 6000);
@@ -1864,6 +1863,7 @@ export function runMain(root: HTMLElement, ctx: MainCtx, onRescan: () => void): 
     const imageRow = (v: string): HTMLElement => {
       const info = IMAGE_VARIANTS[v];
       const row = h('div', { class: 'card tier-row' });
+      const bar = vessel('Download of the image model', { cls: 'mini-bar' });
       watch(row, () => {
         const fits = (g?.vram_gb ?? 0) + 0.5 >= info.vram || imageDone(v);
         const parts = imageParts(v);
@@ -1874,7 +1874,7 @@ export function runMain(root: HTMLElement, ctx: MainCtx, onRescan: () => void): 
         const got = parts.reduce((n, p) => n + p.done, 0);
         const pct = total ? Math.min(100, (100 * got) / total) : 0;
         const ib = (ic: string, title: string, fn: () => void) => h('button', { class: 'icon-btn sm2', type: 'button', title, 'aria-label': title, onclick: fn }, icon(ic, 15));
-        const bar = h('div', { class: 'mini-bar' }, h('div', { class: 'mini-fill', style: { width: `${pct.toFixed(1)}%` } }));
+        bar.set(pct / 100, busy);
         const acts = h('div', { class: 'row-acts' },
           ...(!fits
             ? [h('button', { class: 'btn btn-sm btn-ghost', type: 'button', disabled: true }, `Not supported on this ${PC}`)]
@@ -1882,9 +1882,9 @@ export function runMain(root: HTMLElement, ctx: MainCtx, onRescan: () => void): 
               ? [sel ? h('span', { class: 'badge accent' }, 'In Image tab') : h('button', { class: 'btn btn-sm btn-ghost', type: 'button', onclick: () => { setImageVariant(v); renderModels(); imageView.render(); } }, 'Use for images'),
                  ...(sel ? [] : [ib('trash', 'Delete this image model', () => void window.blood.download('remove', 'qwen-image-2.1-turbo', v))])]
               : busy
-                ? [bar, h('span', { class: 'v-pct' }, `${fmt(pct)}%`), ib('pause', 'Pause', () => parts.forEach((p) => void window.blood.download('pause', p.model, p.variant)))]
+                ? [bar.el, h('span', { class: 'v-pct' }, `${fmt(pct)}%`), ib('pause', 'Pause', () => parts.forEach((p) => void window.blood.download('pause', p.model, p.variant)))]
                 : got > 0
-                  ? [bar, h('button', { class: 'btn btn-sm btn-primary', type: 'button', onclick: () => startImageDownload(v) }, 'Resume')]
+                  ? [bar.el, h('button', { class: 'btn btn-sm btn-primary', type: 'button', onclick: () => startImageDownload(v) }, 'Resume')]
                   : [h('button', { class: 'btn btn-sm btn-primary', type: 'button', onclick: () => startImageDownload(v) }, icon('download', 14), 'Download')]),
         );
         row.replaceChildren(
@@ -2110,8 +2110,7 @@ export function runMain(root: HTMLElement, ctx: MainCtx, onRescan: () => void): 
   function updateRow(): HTMLElement {
     const num = h('div', { class: 'ver-num' });
     const side = h('div', { class: 'ver-side' });
-    const fill = h('div', { class: 'ver-fill' });
-    const bar = h('div', { class: 'ver-bar', role: 'progressbar', 'aria-label': 'Update download' }, fill);
+    const bar = vessel('Update download', { cls: 'ver-bar' });
     const notes = h('pre', { class: 'upd-notes hidden' });
     const showNumber = () => { if (ownVersion && !num.childElementCount) num.append(pixelText(ownVersion) as unknown as Node); };
     if (ownVersion) showNumber();
@@ -2129,9 +2128,9 @@ export function runMain(root: HTMLElement, ctx: MainCtx, onRescan: () => void): 
     paintUpdate = () => {
       const { stage, done, total, error } = updNow;
       const pct = total > 0 ? Math.min(100, (100 * done) / total) : 0;
-      bar.classList.toggle('on', stage === 'load' || stage === 'install');
-      bar.classList.toggle('sweep', stage === 'install' || (stage === 'load' && !done));
-      fill.style.width = stage === 'load' && done ? `${pct.toFixed(1)}%` : '';
+      const on = stage === 'load' || stage === 'install';
+      bar.el.classList.toggle('on', on);
+      bar.set(stage === 'load' && done ? pct / 100 : on ? null : 0, on);
       const news = !!upd?.newer && !!upd.notes && !stage;
       notes.classList.toggle('hidden', !news);
       notes.textContent = news ? upd!.notes : '';
@@ -2152,11 +2151,12 @@ export function runMain(root: HTMLElement, ctx: MainCtx, onRescan: () => void): 
         h('div', { class: 'ver-logo' }, logo(46)),
         h('div', { class: 'ver-main' }, h('div', { class: 'ver-name' }, 'BloodRunner'), num),
         side),
-      notes, bar);
+      notes, bar.el);
   }
 
   function rowActions(m: ModelRec, vid: string, fits: boolean): HTMLElement {
     const el = h('div', { class: 'row-acts' });
+    const vein = vessel(`Download of ${m.name}`, { cls: 'mini-bar' });
     let armed = false;
     let timer: number | undefined;
     const render = () => {
@@ -2175,7 +2175,11 @@ export function runMain(root: HTMLElement, ctx: MainCtx, onRescan: () => void): 
       const act = (a: 'start' | 'pause' | 'remove') => void window.blood.download(a, s.model, s.variant);
       const ib = (ic: string, title: string, fn: () => void, cls = '') => h('button', { class: `icon-btn sm2 ${cls}`, type: 'button', title, 'aria-label': title, onclick: fn }, icon(ic, 15));
       const pct = s.total > 0 ? Math.min(100, (100 * s.done) / s.total) : 0;
-      const bar = () => h('div', { class: 'mini-bar', title: s.error ?? `${fmt(pct)}%` }, h('div', { class: 'mini-fill', style: { width: `${pct.toFixed(1)}%` } }));
+      const bar = () => {
+        vein.el.title = s.error ?? `${fmt(pct)}%`;
+        vein.set(pct / 100, running(s));
+        return vein.el;
+      };
       if (s.status === 'missing') {
         el.replaceChildren(h('button', { class: 'btn btn-sm btn-primary', type: 'button', onclick: () => act('start') }, icon('download', 14), 'Download'));
         return;
@@ -3496,9 +3500,11 @@ export function runMain(root: HTMLElement, ctx: MainCtx, onRescan: () => void): 
   const pause = { since: 0, from: 0, read: 0, total: 0, again: false };
   const FIX_MS = 1600;
   let fixUntil = 0;
-  const waitFill = h('span', { class: 'wait-fill' });
+  // The local API answers other programs with its own copy of the model, and the app does not see when.
+  cellsYieldTo(() => !!active || loading || !!imageRun || jobStarting || warmT0 > 0 || localApi?.state === 'on');
+  const waitBar = vessel('Answer', { cls: 'wait-bar' });
   const waitText = h('span', { class: 'wait-text' });
-  const waitBox = h('div', { class: 'wait-box' }, h('span', { class: 'wait-bar' }, waitFill), waitText);
+  const waitBox = h('div', { class: 'wait-box' }, waitBar.el, waitText);
   function pausing(on: boolean) {
     pause.since = on ? performance.now() : 0;
     pause.from = pause.read = pause.total = 0;
@@ -3521,8 +3527,7 @@ export function runMain(root: HTMLElement, ctx: MainCtx, onRescan: () => void): 
     const m = modelFor(a.opts ?? {}, a.chat);
     const n = (x: number) => (x >= 1000 ? `${fmt(x / 1000, 1)}K` : fmt(x));
     const what = loading ? `Loading ${m ? short(m) : 'the model'}` : fixing || (pause.again && isDeep(m?.id)) ? 'Fixing itself' : pause.again ? 'Rewriting the last part' : reading ? `Reading ${n(done)} of ${n(size)} tokens` : pause.total ? 'Starting the answer' : 'Preparing';
-    waitBox.classList.toggle('sweep', !reading);
-    waitFill.style.width = reading ? `${Math.max(2, (100 * done) / size).toFixed(1)}%` : '';
+    waitBar.set(reading ? Math.max(0.02, done / size) : null);
     waitText.textContent = took < WAIT_MS ? what : `${what} · ${Math.round(took / 1000)} s`;
   }
   window.setInterval(drawWait, 250);

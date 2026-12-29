@@ -1,4 +1,5 @@
 import { LocalDetails, LocalModel, LocalPickResult, ModelRec, Plan, on } from './api.js';
+import { vessel } from './cells.js';
 import { PC, fmt, h, icon } from './dom.js';
 
 export interface LocalDeps {
@@ -141,7 +142,7 @@ export function createLocalModels(deps: LocalDeps) {
     const fact = (k: string, v: string) => h('div', { class: 'lm-fact' }, h('span', null, k), h('b', null, v));
     const note = (cls: string, ic: string, text: string) => h('div', { class: `lm-note ${cls}` }, icon(ic, 15), h('span', null, text));
 
-    const fill = h('div', { class: 'progress-fill' });
+    const bar = vessel('File check');
     const pct = h('span', { class: 'sk-imp-pct' }, '0%');
     const file = h('span', { class: 'sk-imp-stage' }, 'Starting…');
     const stop = button('Stop check', 'btn-ghost', () => {
@@ -150,7 +151,7 @@ export function createLocalModels(deps: LocalDeps) {
     });
     const progress = h('div', { class: 'lm-check' },
       h('div', { class: 'lm-check-row' }, h('span', { class: 'spinner-sm' }), h('div', { class: 'sk-imp-text' }, h('span', { class: 'sk-imp-name' }, 'Checking the file'), file), pct, stop),
-      h('div', { class: 'progress' }, fill));
+      bar.el);
 
     const render = () => {
       const bad = d.check === 'differs';
@@ -177,13 +178,13 @@ export function createLocalModels(deps: LocalDeps) {
       checking = true;
       error = null;
       stop.disabled = false;
-      fill.style.setProperty('width', '0%');
+      bar.set(0);
       pct.textContent = '0%';
       file.textContent = 'Starting…';
       off = on((e) => {
         if (e?.type !== 'local_verify' || e.token !== token) return;
         const f = e.total > 0 ? Math.min(100, (100 * e.done) / e.total) : 0;
-        fill.style.setProperty('width', `${f.toFixed(1)}%`);
+        bar.set(f / 100);
         pct.textContent = `${Math.floor(f)}%`;
         file.textContent = e.file;
       });

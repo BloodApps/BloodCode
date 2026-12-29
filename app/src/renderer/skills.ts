@@ -1,3 +1,4 @@
+import { vessel } from './cells.js';
 import { h, icon } from './dom.js';
 import { pixelArt } from './empty.js';
 import { Skill } from './api.js';
@@ -181,11 +182,11 @@ export function createSkills(deps: SkillDeps) {
       const name = h('span', { class: 'sk-imp-name' });
       const stage = h('span', { class: 'sk-imp-stage' });
       const pct = h('span', { class: 'sk-imp-pct' }, '0%');
-      const fill = h('div', { class: 'progress-fill' });
+      const bar = vessel('Import', { cls: 'sk-imp-bar' });
       const mark = h('span', { class: 'sk-imp-ic' }, h('span', { class: 'spinner-sm' }));
-      body.replaceChildren(h('div', { class: 'sk-imp-row' }, mark, h('div', { class: 'sk-imp-text' }, name, stage), pct), h('div', { class: 'progress sk-imp-bar' }, fill));
+      body.replaceChildren(h('div', { class: 'sk-imp-row' }, mark, h('div', { class: 'sk-imp-text' }, name, stage), pct), bar.el);
       const at = (f: number, text: string) => {
-        fill.style.setProperty('width', `${Math.round(f * 100)}%`);
+        bar.set(f, f < 1);
         pct.textContent = `${Math.round(f * 100)}%`;
         stage.textContent = text;
       };
