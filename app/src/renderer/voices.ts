@@ -1,4 +1,5 @@
 import { DlState } from './api.js';
+import { vessel } from './cells.js';
 import { fmt, h, icon } from './dom.js';
 import { running, downloadLine, notifyDownloads, variantsOf, watch } from './downloads.js';
 import { select } from './select.js';
@@ -19,14 +20,14 @@ const megabytes = (s: DlState | undefined) => `${fmt((s?.total ?? 0) / 1e6)} MB`
 export const voiceReady = (): boolean => state()?.status === 'done';
 
 function progress() {
-  const fill = h('div', { class: 'mini-fill' });
+  const bar = vessel('Voice download', { cls: 'mini-bar' });
   const num = h('span', { class: 'v-pct' });
   return {
-    bar: h('div', { class: 'mini-bar' }, fill),
+    bar: bar.el,
     num,
     set: (s: DlState | undefined) => {
       const p = percent(s);
-      fill.style.width = `${p.toFixed(1)}%`;
+      bar.set(p / 100, running(s));
       num.textContent = `${Math.floor(p)}%`;
     },
   };

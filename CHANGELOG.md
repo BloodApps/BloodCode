@@ -14,6 +14,7 @@ The first BloodRunner release will be 0.4.0. It is based on LocalMaxxer 0.3.0.
 - Import of Qwen 4 GGUF files that are already on your disk. You manage them under Settings > Blood bank.
 - Downloads for uncensored Qwen 4 builds, pinned to a version and checked with SHA-256.
 - Support for the expert formats IQ1_S and IQ1_M on the GPU, which some of these builds use.
+- Loading bars are blood vessels with 3D blood cells, and a drop fills with cells while an image is made. The cells are drawn on the processor, move slower while a model works and stand still if your system asks for reduced motion.
 
 ### Changed
 

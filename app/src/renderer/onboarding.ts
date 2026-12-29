@@ -1,4 +1,5 @@
 import { Bench, HwReport, ModelRec, Plan, request } from './api.js';
+import { vessel } from './cells.js';
 import { clear, fmt, h, icon, logo, sleep, PC } from './dom.js';
 import { downloadPanel, variantsOf } from './downloads.js';
 import { setupPin } from './lock.js';
@@ -81,11 +82,12 @@ export function runOnboarding(root: HTMLElement, startAt: Step, onDone: (r: Onbo
     addRow('rambw', 'gauge', 'RAM read speed');
     addRow('vrambw', 'layers', mac ? 'Graphics memory speed' : 'VRAM speed');
     addRow('pcie', 'link', mac ? 'Copy speed to graphics' : 'GPU link (PCIe upload)');
-    const bar = h('div', { class: 'progress-fill' });
+    // The check measures the speed of the graphics card, so nothing may move meanwhile.
+    const bar = vessel('Hardware check', { still: true });
     const status = h('div', { class: 'scan-status' }, 'Reading its vitals…');
     body.append(
       h('div', { class: 'panel-head' }, h('h2', null, `Checking the vitals of your ${PC}`), h('p', { class: 'sub' }, 'A few seconds of quick measurements. Nothing leaves your computer.')),
-      h('div', { class: 'card scan-card' }, list, h('div', { class: 'progress' }, bar), status),
+      h('div', { class: 'card scan-card' }, list, bar.el, status),
     );
 
     const set = (key: string, text: string, ok = true) => {
@@ -95,7 +97,7 @@ export function runOnboarding(root: HTMLElement, startAt: Step, onDone: (r: Onbo
       r.row.classList.add(ok ? 'ok' : 'bad');
     };
     const active = (key: string) => rows[key].row.classList.add('active');
-    const progress = (f: number) => bar.style.setProperty('width', `${Math.round(f * 100)}%`);
+    const progress = (f: number) => bar.set(f);
 
     (async () => {
       try {
