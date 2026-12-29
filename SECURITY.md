@@ -33,7 +33,7 @@ These areas matter most:
 - **Agent permissions.** Examples are an action without approval in **Ask first** mode, a file upload without approval in any mode, or a way for `lmx` to change the permission mode or the agent's folder.
 - **PC Runner.** Typing into password fields, or getting around the confirmation for risky steps that the engine checks.
 - **App lock.** Reading encrypted chats or jobs without the PIN.
-- **Downloads and updates.** Installing or loading a file that does not match its checksum.
+- **Model downloads.** Loading a downloaded model file that does not match its checksum.
 - **Model files and documents.** A file that makes the app or the engine run code or write outside its memory.
 
 ## Known limits
@@ -44,4 +44,5 @@ These are known and are not vulnerabilities by themselves:
 - Any program that runs under your user account can use the local API and `lmx`. There is no password.
 - The local API keeps answering while the app is locked. It has no access to chats.
 - A PIN has 4 to 8 digits. Someone with a copy of your disk can try all of them. Use disk encryption as well.
+- The app's updater checks where an update comes from and its size, but not its SHA-256. The Linux installer file checks itself and macOS checks the signature. There is no such check on Windows yet. This has to change before the first release.
 - Models can write wrong or harmful text.

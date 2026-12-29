@@ -12,7 +12,7 @@ No. BloodRunner is an independent project based on LocalMaxxer 0.3.0. It adds th
 
 ### How do I keep my LocalMaxxer models?
 
-Choose the old folder under **Settings > Storage > Model files folder**, or see [the commands in the README](../README.md#coming-from-localmaxxer). Chats and settings cannot be imported.
+Choose the old folder under **Settings > Storage > Model files folder**, or see [the commands in the README](../README.md#coming-from-localmaxxer). Both apps then share the folder: a model that one app deletes, also through **Erase everything** or three wrong PINs, is gone for both. Chats and settings cannot be imported.
 
 ### Is it free?
 
@@ -100,7 +100,7 @@ Press **Esc**, or hover over the floating logo and click **Stop**.
 
 ### I forgot my PIN. What now?
 
-There is no way to recover it. Three wrong PINs erase everything, including your chats.
+There is no way to recover it. Three wrong PINs erase everything, including your chats and the downloaded models, also when they are in a folder you share with LocalMaxxer.
 
 ## Files and maintenance
 

@@ -156,7 +156,7 @@ You can keep your downloaded models. Choose the old folder under **Settings > St
 
 Two things to know:
 
-- Both apps then share one folder. If you uninstall either of them and agree to delete the models, they are gone for both.
+- Both apps then share one folder, so deleted models are gone for both. This happens when you delete a model, when you use **Erase everything**, after three wrong PINs, and when you uninstall and agree to delete the models. To be safe, copy the folder instead.
 - Chats and settings cannot be imported. "PC Maxxer" is now called "PC Runner".
 
 ## Documentation
