@@ -20,6 +20,7 @@
 #include <malloc.h>
 
 typedef HANDLE File;
+static int fill_up(File f, uint64_t bytes);
 
 static int64_t last_error(void) { DWORD e = GetLastError(); return -(int64_t)(e ? e : ERROR_GEN_FAILURE); }
 
@@ -92,6 +93,20 @@ int64_t br_set_len(const uint8_t *path, size_t len, uint64_t bytes, int32_t sync
 
 static int64_t sync_file(File f) { return FlushFileBuffers(f) ? 0 : last_error(); }
 
+// A file of `bytes` that is gone when it is released or the process ends. Below 0 without room.
+int64_t br_reserve(const uint8_t *path, size_t len, uint64_t bytes) {
+    wchar_t *w = wide(path, len);
+    if (!w) return -1;
+    File f = CreateFileW(w, GENERIC_WRITE, 0, NULL, CREATE_ALWAYS, FILE_FLAG_DELETE_ON_CLOSE, NULL);
+    free(w);
+    if (f == INVALID_HANDLE_VALUE) return -1;
+    if (fill_up(f, bytes)) return (int64_t)(intptr_t)f;
+    CloseHandle(f);
+    return -1;
+}
+
+void br_release(int64_t handle) { CloseHandle((HANDLE)(intptr_t)handle); }
+
 // The text of an error code, like Rust writes it.
 uint64_t br_error(int64_t code, uint8_t *out, size_t cap) {
     wchar_t w[256];
@@ -140,6 +155,7 @@ int32_t br_start_alone(const uint8_t *job, size_t len) {
 #include <unistd.h>
 
 typedef int File;
+static int fill_up(File f, uint64_t bytes);
 
 static int64_t last_error(void) { return -(int64_t)errno; }
 
@@ -205,6 +221,21 @@ int64_t br_set_len(const uint8_t *path, size_t len, uint64_t bytes, int32_t sync
     return r;
 }
 
+// A file of `bytes` without a name, so that the system frees it even when the process is killed.
+int64_t br_reserve(const uint8_t *path, size_t len, uint64_t bytes) {
+    char *c = ended(path, len);
+    if (!c) return -1;
+    int f = open(c, O_WRONLY | O_CREAT | O_TRUNC | O_CLOEXEC, 0666);
+    if (f >= 0) unlink(c);
+    free(c);
+    if (f < 0) return -1;
+    if (fill_up(f, bytes)) return f;
+    close(f);
+    return -1;
+}
+
+void br_release(int64_t handle) { close((int)handle); }
+
 uint64_t br_error(int64_t code, uint8_t *out, size_t cap) {
     char text[300];
     int k = snprintf(text, sizeof text, "%s (os error %lld)", strerror((int)-code), (long long)-code);
@@ -225,6 +256,21 @@ int32_t br_start_alone(const uint8_t *job, size_t len) {
 }
 
 #endif
+
+// Writes `bytes` that no file system can store in less room.
+static int fill_up(File f, uint64_t bytes) {
+    uint64_t noise[512], x = 0x9e3779b97f4a7c15u;
+    for (uint64_t at = 0; at < bytes; at += sizeof noise) {
+        for (int i = 0; i < 512; i++) {
+            x ^= x << 13;
+            x ^= x >> 7;
+            x ^= x << 17;
+            noise[i] = x;
+        }
+        if (write_part(f, (const uint8_t *)noise, sizeof noise, at) != (int64_t)sizeof noise) return 0;
+    }
+    return 1;
+}
 
 // An open file with a buffer that is aligned as reading and writing past the cache needs it.
 typedef struct { File file; uint8_t *buf; } Disk;

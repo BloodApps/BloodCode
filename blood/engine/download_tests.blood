@@ -156,6 +156,17 @@ priv fn pause_at(job: str, sign: str) needs { std.sys.Fs, std.tasks.Tasks } fail
     }
 }
 
+/// Removes the job as soon as the status holds `sign`.
+priv fn remove_at(job: str, sign: str) needs { std.sys.Fs, std.tasks.Tasks } {
+    for _ in 0..600 {
+        if text("$job.status").contains(sign) {
+            remove(job)
+            return
+        }
+        nap(100)
+    }
+}
+
 /// Runs one download with the server `w` on `listener`.
 priv fn run_with(listener: std.os.Fd, w: Web, job: str, pause: str) -> Outcome
     needs { Disk, std.sys.Fs, std.sys.Net, std.sys.Process, std.sys.Clock, std.sys.Stdio, std.tasks.Tasks }
@@ -377,4 +388,313 @@ test "the block fingerprint is that of the Rust engine" {
 test "a full drive is said in words" {
     assert drive_io(.Other { code: std.os.ENOSPC }).why == "The drive is full. Free some space, then press Try again."
     assert drive_io(.Denied).why.starts_with("The drive did not accept the file: ")
+    assert drive_io(.Other { code: 5 }).why.ends_with(" (os error 5)")
+}
+
+/// `data` with the byte at `at` changed.
+priv fn broken(data: [u8], at: u64) -> Vec<u8> {
+    let copy = data.to_vec()
+    copy[at] = copy[at] ^ 1
+    copy
+}
+
+/// A `.sums` file for `data`.
+priv fn marks_of(data: [u8]) -> Vec<u8> {
+    let out: Vec<u8> = []
+    for i in 0..(data.len() + BLOCK - 1) / BLOCK {
+        let p = fingerprint(data[i * BLOCK..std.num.min((i + 1) * BLOCK, data.len())])
+        out.push_u64_le(p.a)
+        out.push_u64_le(p.b)
+    }
+    out
+}
+
+test "a file in place is kept only with the right SHA-256" {
+    provide { Disk, std.sys.Host, std.tasks.PoolTasks } {
+        let temp = std.r#test.TempDir.with_prefix("br-download")?
+        defer temp.close()?
+        let root = temp.path()
+        let w = web(SIZE, NORMAL)
+        defer end_web(move w)
+        let listener = listen()?
+        defer std.sys.Net.close_quiet(move listener)
+        let job = job_file(root, std.sys.Net.local_port(listener)?, sha_of(w.data.view_of()), "")?
+        let end = "$root/models/model.bin"
+        std.sys.Fs.make_dir_all("$root/models")?
+
+        // Without `.sums` the whole file is hashed.
+        std.sys.Fs.write(end, w.data.view_of().to_vec())?
+        assert run_with(listener, w, job, "").code == 0
+        assert asked_of(w).is_empty()
+
+        std.sys.Fs.remove("$root/models/manifest.json")?
+        std.sys.Fs.write(end, broken(w.data.view_of(), 10))?
+        assert run_with(listener, w, job, "").code == 0
+        assert std.sys.Fs.read(end)?.view_of() == w.data.view_of()
+        assert asked_of(w) == [""]
+
+        // With `.sums` that agree with the wrong content, only the SHA-256 can tell.
+        std.sys.Fs.remove("$root/models/manifest.json")?
+        let wrong = broken(w.data.view_of(), 10)
+        std.sys.Fs.write("$end.sums", marks_of(wrong))?
+        std.sys.Fs.write(end, wrong)?
+        assert run_with(listener, w, job, "").code == 0
+        assert std.sys.Fs.read(end)?.view_of() == w.data.view_of()
+        assert asked_of(w) == ["", ""]
+    }
+}
+
+test "a damaged block is loaded again into its place" {
+    provide { Disk, std.sys.Host, std.tasks.PoolTasks } {
+        let temp = std.r#test.TempDir.with_prefix("br-download")?
+        defer temp.close()?
+        let root = temp.path()
+        let w = web(SIZE, NORMAL)
+        defer end_web(move w)
+        let listener = listen()?
+        defer std.sys.Net.close_quiet(move listener)
+        let job = job_file(root, std.sys.Net.local_port(listener)?, sha_of(w.data.view_of()), "")?
+        let end = "$root/models/model.bin"
+        std.sys.Fs.make_dir_all("$root/models")?
+        std.sys.Fs.write("$end.sums", marks_of(w.data.view_of()))?
+        // The second block, then the last and short one.
+        for at in [BLOCK + 7, SIZE - 1] {
+            std.sys.Fs.write(end, broken(w.data.view_of(), at))?
+            assert run_with(listener, w, job, "").code == 0
+            assert std.sys.Fs.read(end)?.view_of() == w.data.view_of()
+            std.sys.Fs.remove("$root/models/manifest.json")?
+        }
+        assert asked_of(w) == ["4194304-8388607", "8388608-8999999"]
+    }
+}
+
+test "takes over a .part without fingerprints" {
+    provide { Disk, std.sys.Host, std.tasks.PoolTasks } {
+        let temp = std.r#test.TempDir.with_prefix("br-download")?
+        defer temp.close()?
+        let root = temp.path()
+        let w = web(SIZE, NORMAL)
+        defer end_web(move w)
+        let listener = listen()?
+        defer std.sys.Net.close_quiet(move listener)
+        let job = job_file(root, std.sys.Net.local_port(listener)?, sha_of(w.data.view_of()), "")?
+        std.sys.Fs.make_dir_all("$root/models")?
+        std.sys.Fs.write("$root/models/model.bin.part", w.data.view_range(0, 2 * BLOCK).to_vec())?
+        assert run_with(listener, w, job, "").code == 0
+        assert std.sys.Fs.read("$root/models/model.bin")?.view_of() == w.data.view_of()
+        assert asked_of(w) == ["8388608-8999999"]
+        assert !std.sys.Fs.exists("$job.reserve")?
+    }
+}
+
+/// A `.sha` file: the number of blocks and the state after them.
+priv fn sha_file(blocks: u64, state: Sha) -> Vec<u8> {
+    let out: Vec<u8> = []
+    out.push_u64_le(blocks)
+    for word in state.h { out.push_u32_le(word) }
+    out
+}
+
+/// The SHA-256 that `check` finds for a file whose blocks are all there.
+priv fn checked(path: str, data: [u8]) -> str
+    needs { Disk, std.sys.Fs, std.sys.Process, std.sys.Clock, std.tasks.Tasks }
+    fails { Fault }
+{
+    let part = Part { url: "", name: "model.bin", bytes: data.len(), sha: "" }
+    let sh = shared(part, path, "", false, words(marks_of(data)), [])
+    defer end_shared(move sh)
+    let board = new_board(data.len())
+    defer end_board(move board)
+    check(sh, board)?
+}
+
+test "the check goes on where .sha says, if .sha fits the file" {
+    provide { Disk, std.sys.Host, std.tasks.PoolTasks } {
+        let temp = std.r#test.TempDir.with_prefix("br-download")?
+        defer temp.close()?
+        let path = "${temp.path()}/model.bin.part"
+        let w = web(SIZE, NORMAL)
+        defer end_web(move w)
+        std.sys.Fs.write(path, w.data.view_of().to_vec())?
+        let whole = sha_of(w.data.view_of())
+        // The state after two other blocks, so that it shows whether the check used it.
+        let other = broken(w.data.view_of(), 10)
+        let state = new_sha()
+        add_whole(mut state, other.view_of()[0..2 * BLOCK])
+        let mixed = w.data.view_of().to_vec()
+        mixed[10] = mixed[10] ^ 1
+        std.sys.Fs.write("$path.sha", sha_file(2, state))?
+        assert checked(path, w.data.view_of())? == sha_of(mixed)
+        for blocks in [3u64, std.u64.MAX] {
+            std.sys.Fs.write("$path.sha", sha_file(blocks, state))?
+            assert checked(path, w.data.view_of())? == whole
+        }
+        let short = sha_file(2, state)
+        let _ = short.pop()?
+        std.sys.Fs.write("$path.sha", short)?
+        assert checked(path, w.data.view_of())? == whole
+    }
+}
+
+test "a .sha past a missing block is not used" {
+    provide { Disk, std.sys.Host, std.tasks.PoolTasks } {
+        let temp = std.r#test.TempDir.with_prefix("br-download")?
+        defer temp.close()?
+        let root = temp.path()
+        let w = web(SIZE, NORMAL)
+        defer end_web(move w)
+        let listener = listen()?
+        defer std.sys.Net.close_quiet(move listener)
+        let job = job_file(root, std.sys.Net.local_port(listener)?, sha_of(w.data.view_of()), "")?
+        std.sys.Fs.make_dir_all("$root/models")?
+        std.sys.Fs.write("$root/models/model.bin.part", w.data.view_of().to_vec())?
+        let sums = marks_of(w.data.view_of())
+        for i in 0u64..16 { sums[i] = 0 }
+        std.sys.Fs.write("$root/models/model.bin.part.sums", sums)?
+        std.sys.Fs.write("$root/models/model.bin.part.sha", sha_file(1, new_sha()))?
+        assert run_with(listener, w, job, "").code == 0
+        assert asked_of(w) == ["0-4194303"]
+    }
+}
+
+/// `.sha` is written every 32 blocks. The file is all zeros, and sparse.
+test "the check saves .sha and resumes from it" {
+    provide { Disk, std.sys.Host, std.tasks.PoolTasks } {
+        let temp = std.r#test.TempDir.with_prefix("br-download")?
+        defer temp.close()?
+        let path = "${temp.path()}/model.bin.part"
+        let size = 32 * BLOCK + 1
+        assert Disk.set_len(path, size, 0) == 0
+        let zeros = std.bytes.Bytes.zeroed(BLOCK)
+        let block = fingerprint(zeros.view_of())
+        let one = fingerprint(zeros.view_range(0, 1))
+        let sums: Vec<u64> = []
+        for _ in 0..32 {
+            sums.push(block.a)
+            sums.push(block.b)
+        }
+        sums.push(one.a)
+        sums.push(one.b)
+        let part = Part { url: "", name: "model.bin", bytes: size, sha: "" }
+        let sh = shared(part, path, "", false, move sums, [])
+        defer end_shared(move sh)
+        let board = new_board(size)
+        defer end_board(move board)
+        // From Python: hashlib.sha256(bytes(32 * (4 << 20) + 1)).
+        let want = "7ea6ce492b9f2e83db0190808df466a16da53a11f25ba786f46c26821243c687"
+        assert check(sh, board)? == want
+        let saved = std.sys.Fs.read("$path.sha")?
+        assert saved.len() == 40
+        assert std.bytes.load_u64_le(saved.view_of(), 0) == 32
+        assert check(sh, board)? == want
+    }
+}
+
+test "only one downloader works on a job" {
+    provide { Disk, std.sys.Host, std.tasks.PoolTasks } {
+        let temp = std.r#test.TempDir.with_prefix("br-download")?
+        defer temp.close()?
+        let job = job_file(temp.path(), 1, std.text.repeat("0", 64), "")?
+        // The first one, as another downloader would take it.
+        let .Some(turn) = take_turn(job) else {
+            assert false
+            return
+        }
+        defer std.sys.Fs.close_quiet(move turn)
+        assert download(job) == 0
+        assert !std.sys.Fs.exists("$job.status")?
+        assert !std.sys.Fs.exists("${temp.path()}/models")?
+    }
+}
+
+@timeout(ms: 60_000)
+test "pauses when the job is removed" {
+    provide { Disk, std.sys.Host, std.tasks.PoolTasks } {
+        let temp = std.r#test.TempDir.with_prefix("br-download")?
+        defer temp.close()?
+        let w = web(SIZE, STALLS)
+        defer end_web(move w)
+        let listener = listen()?
+        defer std.sys.Net.close_quiet(move listener)
+        let job = job_file(temp.path(), std.sys.Net.local_port(listener)?, sha_of(w.data.view_of()), "")?
+        let code = 1u8
+        scope {
+            let server = fork { workers(6, listener, w) }
+            scope {
+                let remover = fork { remove_at(job, "\"done\":$BLOCK,") }
+                code = download(job)
+                std.tasks.Task.cancel(move remover)
+            }
+            std.tasks.Task.cancel(move server)
+        }
+        assert code == 0
+        assert text("$job.status").contains("\"status\":\"paused\"")
+    }
+}
+
+/// The waits grow to almost a minute, so the test counts them in nanoseconds.
+@timeout(ms: 60_000)
+test "gives up when the server keeps saying no" {
+    provide { Disk, std.sys.Host, std.tasks.PoolTasks } {
+        let temp = std.r#test.TempDir.with_prefix("br-download")?
+        defer temp.close()?
+        let w = web(SIZE, REFUSES)
+        defer end_web(move w)
+        let listener = listen()?
+        defer std.sys.Net.close_quiet(move listener)
+        let port = std.sys.Net.local_port(listener)?
+        let path = "${temp.path()}/model.bin.part"
+        std.sys.write_text(path, "")?
+        std.sys.write_text("$path.sums", "")?
+        let part = Part { url: "http://127.0.0.1:$port/model.bin", name: "model.bin", bytes: SIZE, sha: "" }
+        let sh = shared(part, path, "$path.sums", false, Vec.filled(6, 0u64), [(0u64, 3u64)])
+        defer end_shared(move sh)
+        let board = new_board(SIZE)
+        defer end_board(move board)
+        board.second = 1
+        scope {
+            let server = fork { workers(2, listener, w) }
+            stream(sh, board)
+            std.tasks.Task.cancel(move server)
+        }
+        let why = sh.fault.with { mut f => f.clone() }
+        assert why == "The download server refused model.bin. Press Try again in a few minutes."
+        assert asked_of(w).len() == 12
+    }
+}
+
+@target(os: "linux")
+test "Linux's code for a full drive is understood" {
+    provide { Disk } {
+        assert drive(-28).why == FULL
+        assert drive(-5).why.ends_with("(os error 5)")
+    }
+}
+
+@target(os: "macos")
+test "macOS's code for a full drive is understood" {
+    provide { Disk } {
+        assert drive(-28).why == FULL
+        assert drive(-5).why.ends_with("(os error 5)")
+    }
+}
+
+@target(os: "windows")
+test "the codes of Windows for a full drive are understood" {
+    provide { Disk } {
+        assert drive(-112).why == FULL
+        assert drive(-39).why == FULL
+        assert drive(-5).why.ends_with("(os error 5)")
+    }
+}
+
+test "room is kept for the last status and nothing is left behind" {
+    provide { Disk, std.sys.Host } {
+        let temp = std.r#test.TempDir.with_prefix("br-download")?
+        defer temp.close()?
+        let held = Disk.reserve("${temp.path()}/job.json.reserve", RESERVE)
+        assert held >= 0
+        Disk.release(held)
+        assert std.sys.Fs.list(temp.path())?.is_empty()
+    }
 }
