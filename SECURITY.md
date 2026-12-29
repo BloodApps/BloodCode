@@ -4,7 +4,7 @@
 
 Please do not open a public issue, discussion or pull request for a security problem.
 
-Use the private form instead: [Report a vulnerability](https://github.com/jonathansigg/BloodRunner/security/advisories/new). Only you and the maintainer can see it.
+Use the private form instead: [Report a vulnerability](https://github.com/BloodApps/BloodRunner/security/advisories/new). Only you and the maintainer can see it.
 
 Please include:
 

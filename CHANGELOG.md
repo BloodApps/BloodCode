@@ -44,4 +44,4 @@ The versions below are releases of [LocalMaxxer](https://github.com/LocalMaxxer/
 
 - Added: first public release for Windows and Linux.
 
-[Unreleased]: https://github.com/jonathansigg/BloodRunner/commits/main
+[Unreleased]: https://github.com/BloodApps/BloodRunner/commits/main

@@ -11,7 +11,7 @@ There is no release yet, so building is the only way to get BloodRunner. The bui
 ## Get the source
 
 ```sh
-git clone https://github.com/jonathansigg/BloodRunner.git
+git clone https://github.com/BloodApps/BloodRunner.git
 cd BloodRunner
 ```
 
@@ -28,7 +28,7 @@ You need x64 Linux with glibc 2.35 or newer, a CPU with AVX2, `curl`, `unzip` an
 Build and install in one step, without a clone:
 
 ```sh
-curl -fsSL https://github.com/jonathansigg/BloodRunner/raw/main/install.sh | BLOOD_FROM_SOURCE=1 sh
+curl -fsSL https://github.com/BloodApps/BloodRunner/raw/main/install.sh | BLOOD_FROM_SOURCE=1 sh
 ```
 
 Or from your clone, with your own changes:

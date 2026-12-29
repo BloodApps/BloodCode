@@ -6,7 +6,7 @@
 <title>BloodRunner: run large AI models on your own PC</title>
 <meta name="description" content="BloodRunner is an open source desktop app that runs large Mixture-of-Experts models such as Qwen 4 and DeepSeek on ordinary PCs.">
 <meta name="theme-color" content="#d0112b">
-<link rel="canonical" href="https://jonathansigg.github.io/BloodRunner/">
+<link rel="canonical" href="https://bloodapps.github.io/BloodRunner/">
 <link rel="icon" href="favicon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="img/touch-icon.png">
 <link rel="stylesheet" href="style.css">
@@ -14,8 +14,8 @@
 <meta property="og:site_name" content="BloodRunner">
 <meta property="og:title" content="BloodRunner: run large AI models on your own PC">
 <meta property="og:description" content="An open source desktop app for large Mixture-of-Experts models, with a local API and a command line.">
-<meta property="og:url" content="https://jonathansigg.github.io/BloodRunner/">
-<meta property="og:image" content="https://jonathansigg.github.io/BloodRunner/img/og.png">
+<meta property="og:url" content="https://bloodapps.github.io/BloodRunner/">
+<meta property="og:image" content="https://bloodapps.github.io/BloodRunner/img/og.png">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="The BloodRunner drop next to the words: Run large AI models on the PC you have.">
@@ -41,7 +41,7 @@
       <p>BloodRunner is an open source desktop app for Mixture-of-Experts models such as Qwen 4 and DeepSeek. The model runs on your own computer.</p>
       <p>It grew out of <a href="https://github.com/LocalMaxxer/LocalMaxxer">LocalMaxxer</a>. <a href="#origin">More about its origin</a></p>
       <div class="actions">
-        <a class="btn btn-dark" href="https://github.com/jonathansigg/BloodRunner">View on GitHub</a>
+        <a class="btn btn-dark" href="https://github.com/BloodApps/BloodRunner">View on GitHub</a>
         <a class="btn btn-line" href="#contribute">Contribute</a>
       </div>
       <p class="status">There is no release yet. For now, you <a href="#build">build it from source</a>.</p>
@@ -64,7 +64,7 @@
       <div><dt>Make images and videos</dt><dd>Create pictures with Qwen-Image-2.1 Turbo. Qwen 4 makes videos by writing them as code.</dd></div>
       <div><dt>Keep it private</dt><dd>There is no account and no cloud. A PIN can encrypt your chats and pulses on disk.</dd></div>
     </dl>
-    <p><a href="https://github.com/jonathansigg/BloodRunner/blob/main/docs/features.md">See all features</a></p>
+    <p><a href="https://github.com/BloodApps/BloodRunner/blob/main/docs/features.md">See all features</a></p>
   </section>
 
   <section class="wrap" aria-labelledby="models-title">
@@ -78,7 +78,7 @@
       </tbody>
     </table>
     <p class="note">BloodRunner is based on LocalMaxxer 0.3.0. We have not measured these speeds again. DeepSeek does not run on a Mac yet.</p>
-    <p><a href="https://github.com/jonathansigg/BloodRunner/blob/main/docs/models.md">Read more about the models</a></p>
+    <p><a href="https://github.com/BloodApps/BloodRunner/blob/main/docs/models.md">Read more about the models</a></p>
   </section>
 
   <section class="wrap" id="how" aria-labelledby="how-title">
@@ -90,7 +90,7 @@
       <div class="ssd"><dt>SSD</dt><dd>Holds what does not fit in memory. DeepSeek streams experts from here while it writes.</dd></div>
     </dl>
     <p>The engine is written in Rust and Vulkan. It needs no CUDA, no ROCm and no Python.</p>
-    <p><a href="https://github.com/jonathansigg/BloodRunner/blob/main/docs/how-it-works.md">Read how it works in detail</a></p>
+    <p><a href="https://github.com/BloodApps/BloodRunner/blob/main/docs/how-it-works.md">Read how it works in detail</a></p>
   </section>
 
   <section class="wrap" id="api" aria-labelledby="api-title">
@@ -101,8 +101,8 @@
         <p>Start it in Settings, or with <code>bloodrunner</code>, the command line of BloodRunner. If the model is not downloaded yet, <code>bloodrunner</code> asks first.</p>
         <p>The API listens on your own computer only and has no password. It loads its own copy of the model.</p>
         <ul class="links">
-          <li><a href="https://github.com/jonathansigg/BloodRunner/blob/main/docs/local-api.md">Local API guide</a></li>
-          <li><a href="https://github.com/jonathansigg/BloodRunner/blob/main/docs/cli.md">bloodrunner command reference</a></li>
+          <li><a href="https://github.com/BloodApps/BloodRunner/blob/main/docs/local-api.md">Local API guide</a></li>
+          <li><a href="https://github.com/BloodApps/BloodRunner/blob/main/docs/cli.md">bloodrunner command reference</a></li>
         </ul>
       </div>
       <div class="codes">
@@ -126,9 +126,9 @@
   <section class="wrap" id="build" aria-labelledby="build-title">
     <h2 id="build-title">Build from source</h2>
     <p class="lead">On Linux, one command downloads the source, builds the app and installs it.</p>
-    <pre tabindex="0" aria-label="Linux build command"><code>curl -fsSL https://github.com/jonathansigg/BloodRunner/raw/main/install.sh | BLOOD_FROM_SOURCE=1 sh</code></pre>
+    <pre tabindex="0" aria-label="Linux build command"><code>curl -fsSL https://github.com/BloodApps/BloodRunner/raw/main/install.sh | BLOOD_FROM_SOURCE=1 sh</code></pre>
     <p>You need <code>unzip</code> and a C compiler. The script also gets Rust, Node.js and glslang if they are missing.</p>
-    <p><a href="https://github.com/jonathansigg/BloodRunner/blob/main/docs/building.md">Build guide for all systems</a></p>
+    <p><a href="https://github.com/BloodApps/BloodRunner/blob/main/docs/building.md">Build guide for all systems</a></p>
   </section>
 
   <section class="wrap" id="origin" aria-labelledby="origin-title">
@@ -141,9 +141,9 @@
     <h2 id="contribute-title">Contribute</h2>
     <p class="lead">BloodRunner is a new project, and everyone can help. You do not need to write code to start.</p>
     <ul class="ways">
-      <li><a href="https://github.com/jonathansigg/BloodRunner/issues">Report a bug or suggest a feature</a><span>Tell us your graphics card, RAM and system.</span></li>
-      <li><a href="https://github.com/jonathansigg/BloodRunner/blob/main/CONTRIBUTING.md">Read the contribution guide</a><span>It covers setup, commit messages and pull requests.</span></li>
-      <li><a href="https://github.com/jonathansigg/BloodRunner/blob/main/docs/architecture.md">Learn the architecture</a><span>The app is TypeScript and Electron. The engine is Rust and Vulkan.</span></li>
+      <li><a href="https://github.com/BloodApps/BloodRunner/issues">Report a bug or suggest a feature</a><span>Tell us your graphics card, RAM and system.</span></li>
+      <li><a href="https://github.com/BloodApps/BloodRunner/blob/main/CONTRIBUTING.md">Read the contribution guide</a><span>It covers setup, commit messages and pull requests.</span></li>
+      <li><a href="https://github.com/BloodApps/BloodRunner/blob/main/docs/architecture.md">Learn the architecture</a><span>The app is TypeScript and Electron. The engine is Rust and Vulkan.</span></li>
     </ul>
   </section>
 </main>
@@ -151,7 +151,7 @@
 <footer>
   <div class="wrap">
     <p>BloodRunner is an independent project, based on <a href="https://github.com/LocalMaxxer/LocalMaxxer">LocalMaxxer</a> 0.3.0. Thank you to its author.</p>
-    <p><a href="https://github.com/jonathansigg/BloodRunner">GitHub</a> <a href="https://github.com/jonathansigg/BloodRunner/blob/main/docs/faq.md">FAQ</a> <a href="https://github.com/jonathansigg/BloodRunner/blob/main/LICENSE">MIT license</a></p>
+    <p><a href="https://github.com/BloodApps/BloodRunner">GitHub</a> <a href="https://github.com/BloodApps/BloodRunner/blob/main/docs/faq.md">FAQ</a> <a href="https://github.com/BloodApps/BloodRunner/blob/main/LICENSE">MIT license</a></p>
   </div>
 </footer>
 <script src="copy.js" defer></script>
