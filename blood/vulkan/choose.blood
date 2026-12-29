@@ -1,0 +1,75 @@
+namespace vulkan
+
+@derive(Copy, Eq, Show)
+pub enum CardKind { Discrete, Integrated, Virtual, Cpu, Other }
+
+/// A graphics card, or a driver that computes on the processor.
+pub struct Card {
+    /// The position in Vulkan's own list. `Gpu.open` takes it.
+    pub index: u64
+    pub name: str
+    pub kind: CardKind
+    /// Size of the card's own memory in bytes. The free part can be smaller.
+    pub memory: u64
+    /// The newest Vulkan version of the driver, for `version_text`.
+    pub version: u32
+}
+
+/// Sorts the best card to the front: discrete cards first, then more memory.
+pub fn rank(mut cards: Vec<Card>) {
+    cards.sort_by { (a: Card, b: Card) -> Ordering =>
+        let discrete = (b.kind is .Discrete).cmp(a.kind is .Discrete)
+        if discrete is .Equal { b.memory.cmp(a.memory) } else { discrete }
+    }
+}
+
+priv const QUEUE_GRAPHICS: u32 = 1
+priv const QUEUE_COMPUTE: u32 = 2
+
+/// The first queue family that only computes, else the first one that computes at all.
+priv fn compute_family(flags: [u32]) -> Option<u32> {
+    find_flags(flags, std.u32.MAX, QUEUE_COMPUTE, QUEUE_GRAPHICS)
+}
+
+/// What a buffer is for.
+@derive(Copy, Eq, Show)
+pub enum MemoryKind {
+    /// The card's own memory, for data that shaders use.
+    Device
+    /// Memory that a program writes and the card reads.
+    Upload
+    /// Memory that the card writes and a program reads.
+    Readback
+}
+
+priv const DEVICE_LOCAL: u32 = 1
+priv const HOST_VISIBLE: u32 = 2
+priv const HOST_COHERENT: u32 = 4
+priv const HOST_CACHED: u32 = 8
+
+/// The memory type for a buffer. `types` has the property flags of each type of the card, and bit
+/// `i` of `allowed` says whether the buffer can be in type `i`.
+priv fn memory_type(types: [u32], allowed: u32, kind: MemoryKind) -> Option<u32> {
+    let coherent = HOST_VISIBLE | HOST_COHERENT
+    match kind {
+        .Device => find_flags(types, allowed, DEVICE_LOCAL, HOST_VISIBLE),
+        .Upload => find_flags(types, allowed, coherent, DEVICE_LOCAL),
+        .Readback => {
+            let cached = find_flags(types, allowed, coherent | HOST_CACHED, DEVICE_LOCAL)
+            if cached.is_some() { cached } else { find_flags(types, allowed, coherent, DEVICE_LOCAL) }
+        }
+    }
+}
+
+/// The first allowed entry with all flags of `want` and none of `avoid`. If there is none, `avoid`
+/// does not count.
+priv fn find_flags(entries: [u32], allowed: u32, want: u32, avoid: u32) -> Option<u32> {
+    let fallback: Option<u32> = .None
+    for i in 0..entries.len() {
+        let flags = entries[i]
+        if (allowed >> i.to_u32()) & 1 == 0 || flags & want != want { continue }
+        if flags & avoid == 0 { return .Some(i.to_u32()) }
+        if fallback.is_none() { fallback = .Some(i.to_u32()) }
+    }
+    fallback
+}

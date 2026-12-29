@@ -1,0 +1,78 @@
+namespace vulkan
+
+priv const TIMEOUT_SECONDS: u64 = 60
+
+priv const STAGE_COMPUTE_SHADER: u32 = 0x800
+priv const STAGE_TRANSFER: u32 = 0x1000
+priv const ACCESS_SHADER_READ: u32 = 0x20
+priv const ACCESS_SHADER_WRITE: u32 = 0x40
+priv const ACCESS_TRANSFER_READ: u32 = 0x800
+priv const ACCESS_TRANSFER_WRITE: u32 = 0x1000
+
+/// Starts to record commands, unless that is already so. Waits for the last ones first.
+priv fn begin(mut gpu: Gpu) needs { Vk } fails { Error } {
+    if gpu.recording { return }
+    gpu.wait()?
+    check(Vk.reset_commands(gpu.commands, 0), "vkResetCommandBuffer", "")?
+    let submitted_once: u32 = 1
+    check(Vk.begin_commands(gpu.commands, CommandBufferBeginInfo { flags: submitted_once }), "vkBeginCommandBuffer", "")?
+    gpu.recording = true
+}
+
+/// Records a copy between two buffers. It runs at the next submit.
+pub fn Gpu.copy_buffer(mut gpu: Gpu, from: Buffer, from_at: u64, to: Buffer, to_at: u64, size: u64) needs { Host } fails { Error } {
+    let start = locate(gpu, from, from_at, size)?
+    let target = locate(gpu, to, to_at, size)?
+    if size == 0 { return }
+    if from.handle == to.handle && start < target + size && target < start + size { fail .Overlap }
+    begin(mut gpu)?
+    Vk.cmd_copy(gpu.commands, from.handle, to.handle, 1, BufferCopy { from: start, to: target, size })
+}
+
+/// Records that `size` bytes from byte `at` on become copies of `value`. It runs at the next
+/// submit.
+pub fn Gpu.fill_buffer(mut gpu: Gpu, to: Buffer, at: u64, size: u64, value: u32) needs { Host } fails { Error } {
+    let offset = locate(gpu, to, at, size)?
+    if at % 4 != 0 || size % 4 != 0 { fail .Misaligned { at, size } }
+    if size == 0 { return }
+    begin(mut gpu)?
+    Vk.cmd_fill(gpu.commands, to.handle, offset, size, value)
+}
+
+/// Commands after the barrier see what shaders and copies before it wrote. Vulkan runs commands in
+/// any order without it.
+pub fn Gpu.barrier(mut gpu: Gpu) needs { Host } fails { Error } {
+    begin(mut gpu)?
+    let stages = STAGE_COMPUTE_SHADER | STAGE_TRANSFER
+    let written = ACCESS_SHADER_WRITE | ACCESS_TRANSFER_WRITE
+    let used = ACCESS_SHADER_READ | ACCESS_SHADER_WRITE | ACCESS_TRANSFER_READ
+    Vk.cmd_barrier(gpu.commands, stages, stages, 0, 1, MemoryBarrier { from: written, to: used }, 0, 0, 0, 0)
+}
+
+/// Sends the recorded commands to the card and does not wait for them.
+pub fn Gpu.submit(mut gpu: Gpu) needs { Host } fails { Error } {
+    if !gpu.recording { return }
+    // After a failure the commands are lost, and `begin` starts again.
+    gpu.recording = false
+    check(Vk.end_commands(gpu.commands), "vkEndCommandBuffer", "")?
+    let block = open_block()
+    defer close_block(move block)
+    let list: [u64; 1] = [gpu.commands]
+    let commands = put(mut block, list) { to, from, size => Vk.write_u64(to, from, size) }
+    check(Vk.submit(gpu.queue, 1, SubmitInfo { command_count: 1, commands }, gpu.fence), "vkQueueSubmit", "")?
+    gpu.pending = true
+}
+
+/// Waits until the submitted commands are done, for at most 60 seconds.
+pub fn Gpu.wait(mut gpu: Gpu) needs { Host } fails { Error } {
+    if !gpu.pending { return }
+    let limit = TIMEOUT_SECONDS * 1000000000
+    check(Vk.wait_fences(gpu.device, 1, [gpu.fence], 1, limit), "vkWaitForFences", "after waiting up to $TIMEOUT_SECONDS seconds")?
+    check(Vk.reset_fences(gpu.device, 1, [gpu.fence]), "vkResetFences", "")?
+    gpu.pending = false
+}
+
+pub fn Gpu.submit_wait(mut gpu: Gpu) needs { Host } fails { Error } {
+    gpu.submit()?
+    gpu.wait()?
+}

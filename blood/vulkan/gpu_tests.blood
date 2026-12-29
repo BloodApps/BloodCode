@@ -1,0 +1,20 @@
+namespace vulkan
+
+test "a computer without Vulkan gets an error, not a crash" {
+    provide { Host } {
+        match try cards() {
+            .Ok(found) => { for it in found { assert !it.name.is_empty() } }
+            .Err(e) => { assert !"$e".is_empty() }
+        }
+    }
+}
+
+test "extensions are found by their whole name" {
+    let made_up = Extension {}
+    let name = std.bytes.of_str("VK_KHR_portability_subset")
+    for i in 0..name.len() { made_up.name[i] = name[i] }
+    let list = [Extension {}, move made_up]
+    assert has_extension(list, "VK_KHR_portability_subset")
+    assert !has_extension(list, "VK_KHR_portability")
+    assert !has_extension([], "VK_KHR_portability_subset")
+}
