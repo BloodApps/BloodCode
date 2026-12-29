@@ -1,0 +1,290 @@
+/// Turns text into the tokens of a model and back.
+///
+/// The rules and the errors are those of `engine/src/tokenizer.rs`. `blood/compare-files.sh` checks that
+/// both give the same results.
+namespace tokenizer
+
+priv const NORMAL: i64 = 1
+priv const BYTE: i64 = 6
+/// The gemma4 vocabulary has this character in place of a space.
+priv const SPACE: str = "\u{2581}"
+/// A chunk that is longer is cut, even inside a character.
+priv const MAX_CHUNK: u64 = 4096
+
+pub struct Error {
+    pub message: str
+}
+
+pub struct Tokenizer {
+    /// The token that ends an answer.
+    pub eos: u32
+    /// How [[Tokenizer.encode]] splits a text. A gemma4 vocabulary does not use it.
+    pub pre: Pre
+    /// The bytes of all tokens one after the other, and where each token ends.
+    priv bytes: std.bytes.Bytes
+    priv ends: Vec<u64>
+    /// The tokens that a text can become. For gpt2 a lower number is also a higher priority.
+    // A plain `Map` is slow for keys that are made to collide, and people download models.
+    priv ranks: std.SecureMap<Vec<u8>, u32>
+    priv specials: std.SecureMap<str, u32>
+    /// Only for gemma4: the rank of two parts, by [[put_pair]].
+    priv merges: Option<std.SecureMap<Vec<u8>, u32>>
+    /// Only for gemma4: the token of each single byte, for parts that are no token.
+    priv byte_ids: Vec<Option<u32>>
+}
+
+/// Reads how the model splits a text.
+pub fn pre_of(f: gguf.File) -> Pre fails { Error } {
+    let model = f.str("tokenizer.ggml.model")
+    if (model ?? "") != "gpt2" {
+        let quoted = std.text.fmt_quoted((model ?? "").to_owned())
+        let name = if model.is_some() { "Some($quoted)" } else { "None" }
+        fail Error { message: "unsupported tokenizer model $name" }
+    }
+    let name = f.str("tokenizer.ggml.pre") ?? ""
+    match name {
+        "qwen4" | "qwen35" | "qwen2" => .Qwen,
+        "lfm2" | "llama-bpe" | "llama3" | "smaug-bpe" | "glm4" => .Llama3,
+        "gpt-4o" | "o200k" => .O200k,
+        "joyai-llm" => .DeepSeek,
+        _ => fail Error { message: "unsupported pre-tokenizer '$name'" },
+    }
+}
+
+/// Reads the vocabulary. The file can be closed afterwards.
+pub fn Tokenizer.from_gguf(f: gguf.File) -> Tokenizer needs { std.sys.Random } fails { Error, std.sys.IoError } {
+    let is_gemma = (f.str("tokenizer.ggml.model") ?? "") == "gemma4"
+    let pre = if is_gemma { Pre.Qwen } else { pre_of(f)? }
+    let .Some(tokens) = f.array("tokenizer.ggml.tokens") else { fail Error { message: "vocabulary missing" } }
+    let items = f.items(tokens)
+    let types = f.items(f.array("tokenizer.ggml.token_type") ?? gguf.Array { tag: 0, len: 0, at: 0 })
+
+    let bytes = std.bytes.Bytes.new()
+    let ends: Vec<u64> = []
+    let ranks: std.SecureMap<Vec<u8>, u32> = std.SecureMap.new()?
+    let specials: std.SecureMap<str, u32> = std.SecureMap.new()?
+    let byte_ids: Vec<Option<u32>> = Vec.filled(256, .None)
+    let byte_of = bytes_of_chars()
+    let id: u32 = 0
+    while items.next() is .Some(item) {
+        let .Some(text) = item.as_str() else { fail Error { message: "non-string token" } }
+        let kind = match types.next() {
+            .Some(v) => v.as_i64() ?? NORMAL,
+            .None => NORMAL,
+        }
+        if !is_gemma && (kind == NORMAL || kind == BYTE) {
+            let start = bytes.len()
+            push_token(mut bytes, text, byte_of)
+            add_first(mut ranks, bytes.view_range(start, bytes.len()), id)
+        } else if is_gemma && kind == NORMAL {
+            add_first(mut ranks, text, id)
+            // Blood 0.0.26 takes the result of `replace` on a view for a view, too.
+            let own = text.to_owned()
+            bytes.push_str(own.replace(SPACE, " "))
+        } else if is_gemma && kind == BYTE && byte_token(text) is .Some(b) {
+            byte_ids[b.to_u64()] = .Some(id)
+            bytes.push_byte(b)
+        } else {
+            if kind != BYTE { specials.insert(text.to_owned(), id) }
+            bytes.push_str(text)
+        }
+        ends.push(bytes.len())
+        id += 1
+    }
+    let merges: Option<std.SecureMap<Vec<u8>, u32>> = if is_gemma { .Some(read_merges(f)?) } else { .None }
+    let .Some(eos) = f.u64("tokenizer.ggml.eos_token_id") else { fail Error { message: "eos token id missing" } }
+    Tokenizer { eos: eos.to_u32(), pre, bytes, ends, ranks, specials, merges, byte_ids }
+}
+
+/// A gpt2 vocabulary writes each byte as one character: a visible one stands for itself, the others
+/// are the characters from 256 on. This is the byte of each character, or none.
+priv fn bytes_of_chars() -> Vec<Option<u8>> {
+    let out: Vec<Option<u8>> = Vec.filled(256, .None)
+    for b in 0u32..256 {
+        if b >= '!' && b <= '~' || b >= 0xa1 && b <= 0xac || b >= 0xae {
+            out[b.to_u64()] = .Some(b.to_u8())
+        } else {
+            out.push(.Some(b.to_u8()))
+        }
+    }
+    out
+}
+
+/// Adds the bytes that a gpt2 token stands for. Characters without a byte are added as text.
+priv fn push_token(mut out: std.bytes.Bytes, text: str, byte_of: [Option<u8>]) {
+    for c in text.chars() {
+        let i = c.to_u64()
+        if i < byte_of.len() && byte_of[i] is .Some(b) { out.push_byte(b) } else { let _ = out.push_scalar(c) }
+    }
+}
+
+/// Reads `<0x41>`. Like Rust, it allows a plus sign and more zeros.
+priv fn byte_token(text: str) -> Option<u8> {
+    if !text.starts_with("<0x") || !text.ends_with(">") { return .None }
+    let digits: view str = text[3..text.len() - 1]
+    if digits.starts_with("+") { digits = digits[1..digits.len()] }
+    let n: u64 = 0
+    for i in 0..digits.len() {
+        let .Some(digit) = std.enc.hex_nibble(digits.byte(i)) else { return .None }
+        n = n * 16 + digit.to_u64()
+        if n > 255 { return .None }
+    }
+    if digits.is_empty() { .None } else { .Some(n.to_u8()) }
+}
+
+/// The two texts of each merge have a space between them.
+priv fn read_merges(f: gguf.File) -> std.SecureMap<Vec<u8>, u32> needs { std.sys.Random } fails { std.sys.IoError } {
+    let merges: std.SecureMap<Vec<u8>, u32> = std.SecureMap.new()?
+    let .Some(array) = f.array("tokenizer.ggml.merges") else { return merges }
+    let items = f.items(array)
+    let rank: u32 = 0
+    while items.next() is .Some(item) {
+        if item.as_str() is .Some(text) {
+            let bytes: [u8] = text
+            if (try text.find(" ")).ok() is .Some(space) {
+                let key: Vec<u8> = []
+                put_pair(mut key, bytes[0..space], bytes[space + 1..bytes.len()])
+                add_first(mut merges, key, rank)
+            }
+        }
+        rank += 1
+    }
+    merges
+}
+
+/// If a key is there twice, the first number counts.
+priv fn add_first(mut numbers: std.SecureMap<Vec<u8>, u32>, key: [u8], number: u32) {
+    if numbers.index_of_slice_opt(key).is_none() { numbers.insert(key.to_vec(), number) }
+}
+
+/// Writes the key of two parts. No text has the byte between them.
+priv fn put_pair(mut key: Vec<u8>, a: [u8], b: [u8]) {
+    key.clear()
+    key.push_bytes(a)
+    key.push(0xff)
+    key.push_bytes(b)
+}
+
+pub fn Tokenizer.vocab_size(t: Tokenizer) -> u64 {
+    t.ends.len()
+}
+
+/// The number of a special token, such as `<|im_end|>`.
+pub fn Tokenizer.special(t: Tokenizer, text: str) -> Option<u32> {
+    t.specials.get_cloned_str(text)
+}
+
+/// The bytes of a token, which may be only a part of a character. An unknown token has none.
+pub fn Tokenizer.piece(t: Tokenizer, id: u32) -> [u8] {
+    let i = id.to_u64()
+    if i >= t.ends.len() { return t.bytes.view_range(0, 0) }
+    t.bytes.view_range(if i == 0 { 0 } else { t.ends[i - 1] }, t.ends[i])
+}
+
+/// Bytes that are no UTF-8 become `U+FFFD`.
+pub fn Tokenizer.decode(t: Tokenizer, ids: [u32]) -> str {
+    let bytes = std.bytes.Bytes.new()
+    for id in ids { bytes.push_bytes(t.piece(id)) }
+    bytes.into_str_lossy()
+}
+
+/// The tokens of a text. Text that looks like a special token is only text, see [[encode_marked]].
+/// Bytes that the vocabulary does not have are left out.
+pub fn Tokenizer.encode(t: Tokenizer, text: str) -> Vec<u32> {
+    let out: Vec<u32> = []
+    encode_into(t, text, mut out)
+    out
+}
+
+priv fn encode_into(t: Tokenizer, text: str, mut out: Vec<u32>) {
+    let j = new_joiner()
+    let start: u64 = 0
+    if t.merges.is_none() {
+        let bytes: [u8] = text
+        for end in split(text, t.pre) {
+            encode_chunk(t, mut j, bytes[start..end], mut out)
+            start = end
+        }
+        return
+    }
+    // The chunks of gemma4 are runs of newlines and what is between them.
+    let spaced = text.replace(" ", SPACE)
+    let bytes: [u8] = spaced
+    for end in 1..=bytes.len() {
+        if end == bytes.len() || (bytes[end] == '\n') != (bytes[start] == '\n') {
+            encode_chunk(t, mut j, bytes[start..end], mut out)
+            start = end
+        }
+    }
+}
+
+priv fn encode_chunk(t: Tokenizer, mut j: Joiner, chunk: [u8], mut out: Vec<u32>) {
+    let whole = rank_of(t.ranks, chunk)
+    if whole != NEVER {
+        out.push(whole)
+        return
+    }
+    let from: u64 = 0
+    while from < chunk.len() {
+        let to = if t.merges.is_some() { chunk.len() } else { std.num.min(from + MAX_CHUNK, chunk.len()) }
+        let piece = chunk[from..to]
+        join(mut j, t, piece)
+        let start: u64 = 0
+        while start < piece.len() {
+            let part = piece[start..j.end[start]]
+            let id = rank_of(t.ranks, part)
+            if id != NEVER {
+                out.push(id)
+            } else {
+                for b in part {
+                    if t.byte_ids[b.to_u64()] is .Some(byte_id) { out.push(byte_id) }
+                }
+            }
+            start = j.end[start]
+        }
+        from = to
+    }
+}
+
+/// Adds the tokens of `text`, in which some marks of DeepSeek models become special tokens.
+pub fn encode_marked(t: Tokenizer, text: str, mut ids: Vec<u32>) {
+    let start: u64 = 0
+    loop {
+        let at = text.len()
+        let mark = ""
+        for m in ["\u{ff5c}DSML\u{ff5c}", "<think>", "</think>"] {
+            let found = text.find_from(m, start) ?? text.len()
+            if found < at {
+                at = found
+                mark = m.clone()
+            }
+        }
+        encode_into(t, text[start..at], mut ids)
+        if mark.is_empty() { return }
+        match t.special(mark) {
+            .Some(id) => ids.push(id),
+            .None => encode_into(t, mark, mut ids),
+        }
+        start = at + mark.len()
+    }
+}
+
+/// Decodes one token after the other, for text that is shown while the model writes it.
+pub struct StreamDecoder {
+    priv pending: std.bytes.Bytes
+}
+
+pub fn StreamDecoder.new() -> StreamDecoder {
+    StreamDecoder { pending: std.bytes.Bytes.new() }
+}
+
+/// Returns the text that `id` completes. The start of a character waits for the next token.
+pub fn StreamDecoder.push(mut d: StreamDecoder, t: Tokenizer, id: u32) -> str {
+    d.pending.push_bytes(t.piece(id))
+    let ready = std.bytes.utf8_safe_prefix_len(d.pending, d.pending.len())
+    // With an error before it, the start of a character does not wait.
+    if !std.bytes.is_valid_utf8_range(d.pending, 0, ready) { ready = d.pending.len() }
+    let text = std.text.from_utf8_lossy(d.pending.view_range(0, ready))
+    d.pending.consume(ready)
+    text
+}

@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Runs every check of the Blood code, the same way in CI and by hand.
 # Tests and programs need Clang 16 or newer with lld. Blood finds it itself, or set BLOOD_CC.
+# The comparison with the engine needs Rust.
 set -euo pipefail
 cd "$(dirname "$0")"
 PATH="$(./setup.sh):$PATH"
@@ -97,6 +98,7 @@ for program in $programs; do
   blood build "$program.main" -o "build/bin/$program$exe"
   "build/bin/$program$exe" </dev/null
 done
+./compare-files.sh
 
 rust="${BLOOD_RUST_ENGINE:-$PWD/../engine/target/debug/blood-engine$exe}"
 if [ -n "${BLOOD_RUST_ENGINE:-}" ] || [ -f "$rust" ]; then

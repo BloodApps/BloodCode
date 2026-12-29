@@ -1,0 +1,165 @@
+namespace gguf
+
+/// A model in one file, or split into files named `..-00001-of-00003.gguf`.
+pub linear struct Model {
+    /// The files on disk, in order. There is at least one.
+    pub shards: Vec<File>
+    /// The paths of the files that are not on disk.
+    pub missing: Vec<str>
+}
+
+/// Opens the file at `path`, and the other files of a split model. If a file is missing but has
+/// an unfinished download next to it (`.part`), opens that instead.
+pub fn Model.open(path: str) -> Model needs { std.sys.Fs } fails { Error } {
+    let .Some(name) = std.path.file_name_view_in(std.path.host_flavor(), path) else { fail invalid("bad path") }
+    let paths: Vec<str> = [path.clone()]
+    if split_pattern(name) is .Some(split) { paths = split.paths(path) }
+    let found: Vec<str> = []
+    let missing: Vec<str> = []
+    for p in move paths {
+        let part = "$p.part"
+        if exists(p) {
+            found.push(p)
+        } else if exists(part) {
+            found.push(part)
+        } else {
+            missing.push(p)
+        }
+    }
+    if found.is_empty() { fail invalid("no shards of $path found") }
+    Model { shards: open_all(found, false)?, missing }
+}
+
+pub fn Model.close(move m: Model) {
+    let Model { shards, .. } = m
+    close_all(move shards)
+}
+
+/// The file with the metadata of the model.
+pub fn Model.meta(m: Model) -> view File {
+    m.shards[0]
+}
+
+/// Opens an imported model, but only if all its files are there, complete and readable.
+/// The errors are written for the user. Whether we can run the model is for the caller to check.
+pub fn check(path: str) -> Model needs { std.sys.Fs } fails { Error } {
+    let split = split_pattern(name_of(path))
+    let paths: Vec<str> = [path.clone()]
+    if split is .Some(s) && s.total > 0 { paths = s.paths(path) }
+
+    let gone = [p.clone() for p in paths if !is_file(p)]
+    let missing = [p.clone() for p in gone if !is_file("$p.part")]
+    if missing.len() == paths.len() {
+        fail invalid("The model file was not found: $path. It may have been moved or deleted, so add it again.")
+    }
+    if missing.len() > 0 {
+        let are = if missing.len() == 1 { "is" } else { "are" }
+        fail invalid("This model is split into ${paths.len()} files and ${missing.len()} $are missing, for example ${name_of(missing[0])}. Put all parts in the same folder.")
+    }
+    if gone.len() > 0 { fail incomplete(gone[0]) }
+    if split is .Some(s) && s.total == 0 {
+        fail invalid("The name of the model file ${name_of(path)} is not valid, because it says that the model has 0 parts. Give the file its original name and add it again.")
+    }
+
+    let model = Model { shards: open_all(paths, true)?, missing: [] }
+    let count = model.meta().u64("split.count") ?? 1
+    if count > paths.len() {
+        model.close()
+        fail invalid("The file ${name_of(paths[0])} is one of $count parts of a model. Put all parts in the same folder and keep their original names, which end in -00001-of-${five_digits(count)}.gguf and so on.")
+    }
+    model
+}
+
+priv fn incomplete(path: str) -> Error {
+    Error { kind: .Truncated, message: "The model file ${name_of(path)} is incomplete. Download it again." }
+}
+
+/// [[File.open]] for [[check]].
+priv fn open_complete(path: str) -> File needs { std.sys.Fs } fails { Error } {
+    let name = name_of(path)
+    let file = File.open(path) catch {
+        Error { kind, message } => fail match kind {
+            .Truncated => incomplete(path),
+            .Open => Error { kind, message: "The model file $name could not be opened. Check that you are allowed to read it and that no other program is blocking it." },
+            .NotGguf => Error { kind, message: "The file $name is not a GGUF model. Choose a file that ends in .gguf." },
+            .Invalid => Error { kind, message: "The model file $name cannot be read ($message). Download it again or choose another file." },
+        },
+    }
+    if !file.complete {
+        file.close()
+        fail incomplete(path)
+    }
+    file
+}
+
+/// Opens all files or none.
+priv fn open_all(paths: [str], complete: bool) -> Vec<File> needs { std.sys.Fs } fails { Error } {
+    let files: Vec<File> = []
+    for p in paths {
+        let file = if complete { try open_complete(p) } else { try File.open(p) }
+        match move file {
+            .Ok(f) => files.push(f),
+            .Err(e) => {
+                close_all(move files)
+                fail e
+            },
+        }
+    }
+    files
+}
+
+priv fn close_all(move files: Vec<File>) {
+    for f in move files { f.close() }
+}
+
+priv fn exists(path: str) -> bool needs { std.sys.Fs } {
+    (try std.sys.Fs.stat_follow_os(std.path.OsPath.from_str(path))).is_ok()
+}
+
+priv fn is_file(path: str) -> bool needs { std.sys.Fs } {
+    (try std.sys.Fs.stat_follow_os(std.path.OsPath.from_str(path))) is .Ok(s) && s.kind == .File
+}
+
+priv fn name_of(path: str) -> str {
+    std.path.file_name_in(std.path.host_flavor(), path) ?? path.clone()
+}
+
+/// The parts of a name like `model-00001-of-00003.gguf`.
+priv struct Split {
+    prefix: str
+    total: u32
+    suffix: str
+}
+
+priv fn split_pattern(name: str) -> Option<Split> {
+    let at = name.rfind("-of-") ?? return .None
+    let end = at + 9
+    if at < 5 || end > name.len() || !name.is_char_boundary(at - 5) || !name.is_char_boundary(end) { return .None }
+    let _ = number(name[at - 5..at])?
+    .Some(Split { prefix: name[..at - 5].clone(), total: number(name[at + 4..end])?, suffix: name[end..].clone() })
+}
+
+/// Reads digits with an optional plus sign, as Rust does.
+priv fn number(text: str) -> Option<u32> {
+    let n: u32 = 0
+    let digits: view str = if text.starts_with("+") { text[1..] } else { text }
+    for c in digits.chars() {
+        if c < '0' || c > '9' { return .None }
+        n = n * 10 + (c - '0')
+    }
+    .Some(n)
+}
+
+/// The paths of all files of the model that `path` belongs to.
+priv fn Split.paths(s: Split, path: str) -> Vec<str> {
+    let flavor = std.path.host_flavor()
+    let dir = std.path.parent_in(flavor, path) ?? ""
+    let total = five_digits(s.total.to_u64())
+    [std.path.join_in(flavor, dir, "${s.prefix}${five_digits(i.to_u64())}-of-$total${s.suffix}") for i in 1..=s.total]
+}
+
+priv fn five_digits(n: u64) -> str {
+    let out = ""
+    out.push_u64_pad_start(n, 5, std.text.Char('0'))
+    out
+}

@@ -129,6 +129,8 @@ Install this first:
 | macOS 15 or newer, Apple Silicon | Apple's command line tools (`xcode-select --install`) with Clang 16 or newer |
 | Windows x64, experimental | A CPU with AVX2, [Git for Windows](https://git-scm.com/downloads/win), [LLVM](https://github.com/llvm/llvm-project/releases) 16 or newer, and the [Visual Studio Build Tools](https://visualstudio.microsoft.com/downloads/) with the C++ desktop workload and a Windows SDK |
 
+You also need the [Rust](https://rustup.rs/) toolchain, because the checks compare the Blood code with the Rust engine.
+
 Blood finds Clang itself. To use another one, set `BLOOD_CC` to its path. On Windows, run all commands of this section in Git Bash, and keep the path of your clone short: some files of the compiler have long paths.
 
 Run all checks, the same ones as in CI:
@@ -137,7 +139,7 @@ Run all checks, the same ones as in CI:
 blood/check.sh
 ```
 
-The first run downloads the compiler to `blood/build/` and checks its SHA-256. Blood also keeps a cache outside the repository, in `~/.cache/blood` or on Windows in `%LOCALAPPDATA%\blood\cache`.
+The first run downloads the compiler and, for the comparison, about 30 MB of vocabulary files of real models to `blood/build/`, and checks their SHA-256. Blood also keeps a cache outside the repository, in `~/.cache/blood` or on Windows in `%LOCALAPPDATA%\blood\cache`.
 
 To call `blood` yourself, add it to the `PATH` of your terminal and go to the `blood/` folder:
 
@@ -152,7 +154,7 @@ blood run cli.main
 
 `-k` runs only the tests with this text in their name. `blood test --list` shows all names, and `blood guide` explains the language.
 
-### Compare with the Rust engine
+### Compare the messages with the Rust engine
 
 The Blood engine must answer the app like the Rust engine does. `engine.compare` in `blood/engine/compare.blood` checks two things:
 
@@ -171,6 +173,18 @@ To use another Rust engine, set `BLOOD_RUST_ENGINE` to its full path. Without an
 The Blood engine is stricter with input that the app never sends, and the comparison leaves that out: it answers a field with the wrong type with an error, where Rust uses the default, and refuses numbers like `01`.
 
 When the Blood engine learns a message, move it from `questions` to `cases` in `compare.blood`. Leave it in `questions` if the answer changes from run to run, such as the free memory.
+
+### Compare how files and texts are read
+
+`blood/compare-files.sh`, which `blood/check.sh` also runs, gives the same files to the Rust code of the engine and to the Blood code. Both must print the same. `blood/compare_files/reference/main.rs` includes the original Rust files and writes the test files, thousands of damaged ones among them. `blood/compare_files` is the Blood side. The texts for the tokenizers are in `blood/compare_files/reference/texts.rs`.
+
+To compare something new, add a command with the same output to both programs, and call it at the end of `blood/compare-files.sh`.
+
+`characters` tests every Unicode character. That needs the same version of Unicode on both sides, so the script skips it with a message if your Rust has another one. When Blood moves to a new version of Unicode, write `blood/tokenizer/letter_cases.blood` again: use a Rust with the same version, and run this in the folder `blood/` after `compare-files.sh` has built the program:
+
+```sh
+build/bin/reference cases > tokenizer/letter_cases.blood
+```
 
 ### Start the app with the Blood engine
 
@@ -191,6 +205,9 @@ BLOOD_ENGINE="$PWD/blood/build/bin/engine" BLOOD_PROFILE=/tmp/bloodrunner-dev bl
 | `blood/window` | The window | `[]` |
 | `blood/vulkan` | Graphics cards: memory, shaders and commands. The only package that may use raw memory (`std.Unsafe`); `blood/check.sh` refuses it elsewhere | `[]` |
 | `blood/compare` | Runs shaders in Blood and compares the output with the Rust engine | `[.Env, .Fs, .Stdio]` |
+| `blood/gguf` | Reads GGUF model files | `[.Fs]` |
+| `blood/tokenizer` | Turns text into the tokens of a model and back | `[.Fs, .Random]` |
+| `blood/compare_files` | Prints what the Blood code reads, for the comparison with the engine | `[.Fs, .Stdio, .Env, .Random]` |
 
 `caps` in `package.blood` lists what a package may access, such as files (`.Fs`), the network (`.Net`) or the terminal (`.Stdio`). `[]` means nothing. `caps` does not limit C code, or access that a caller passes in. Every package must state its own `caps`: without the line it may access everything, and `blood/check.sh` fails.
 
