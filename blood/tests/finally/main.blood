@@ -1,0 +1,23 @@
+// opt aborts on the debug information of this program unless build.sh strips it.
+effect Count {
+    op add(n: i32) -> ();
+}
+
+deep handler Sum for Count {
+    let mut total: i32
+    return(x) { x + total }
+    finally { println_str("finally"); }
+    op add(n) { total = total + n; resume(()) }
+}
+
+fn work() -> i32 / {Count} {
+    perform Count.add(2);
+    perform Count.add(3);
+    20
+}
+
+fn main() -> i32 {
+    let result: i32 = with Sum { total: 0 } handle { work() };
+    println_int(result);
+    0
+}

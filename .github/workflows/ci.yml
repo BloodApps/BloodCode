@@ -75,3 +75,20 @@ jobs:
       - name: Test
         working-directory: engine
         run: cargo test --locked
+
+  blood:
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v7
+      - name: LLVM 18 and zlib
+        run: |
+          key="$RUNNER_TEMP/llvm.asc"
+          curl -fsSL --retry 3 -o "$key" https://apt.llvm.org/llvm-snapshot.gpg.key
+          fingerprint=$(gpg --show-keys --with-colons "$key" | awk -F: '$1 == "pub" { pub = 1 } $1 == "fpr" && pub { print $10; pub = 0 }')
+          [ "$fingerprint" = 6084F3CF814B57C1CF12EFD515CF4D18AF4F7421 ] || { echo "::error::The LLVM key has the wrong fingerprint"; exit 1; }
+          sudo install -D -m 644 "$key" /etc/apt/keyrings/llvm.asc
+          echo "deb [arch=amd64 signed-by=/etc/apt/keyrings/llvm.asc] https://apt.llvm.org/jammy/ llvm-toolchain-jammy-18 main" | sudo tee /etc/apt/sources.list.d/llvm.list
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends llvm-18 clang-18 zlib1g-dev
+      - name: Build and test
+        run: blood/test.sh

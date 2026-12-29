@@ -1,0 +1,11 @@
+mod checksum;
+
+fn main() -> i32 {
+    // 3421780262 is the published CRC-32 check value for "123456789".
+    if checksum.crc("123456789") == 3421780262 {
+        println_str("crc ok");
+    } else {
+        println_str("crc wrong");
+    }
+    0
+}

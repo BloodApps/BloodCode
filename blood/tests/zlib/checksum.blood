@@ -1,0 +1,8 @@
+bridge "C" z {
+    fn crc32(crc: u64, data: u64, len: u32) -> u64;
+}
+
+pub fn crc(text: &str) -> u64 {
+    let data: u64 = @unsafe { *(&text as *const &str as *const u64) };
+    z.crc32(0, data, text.len() as u32)
+}
