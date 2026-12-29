@@ -1,0 +1,8 @@
+namespace engine
+
+test "C adds up the bytes" {
+    provide { Native } {
+        assert byte_sum([]) == 0
+        assert byte_sum([1, 2, 255]) == 258
+    }
+}

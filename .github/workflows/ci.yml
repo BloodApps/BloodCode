@@ -75,3 +75,16 @@ jobs:
       - name: Test
         working-directory: engine
         run: cargo test --locked
+
+  blood:
+    name: blood (${{ matrix.os }})
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, macos-15, windows-2025]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v7
+      - name: Check, lint, test, build and run
+        shell: bash
+        run: blood/check.sh

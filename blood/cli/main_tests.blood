@@ -1,0 +1,6 @@
+namespace cli
+
+test "about names the program and ends the line" {
+    assert about().starts_with("BloodRunner")
+    assert about().ends_with("\n")
+}
