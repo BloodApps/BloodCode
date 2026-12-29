@@ -11,9 +11,10 @@ priv struct NamedPipeline { handle: u64, name: str }
 /// A shader that is ready to run, valid until its `Gpu` is closed.
 @derive(Copy)
 pub struct Pipeline {
+    /// `Gpu.id`
+    priv gpu: u64
     /// The position in `Gpu.pipelines`.
     priv index: u64
-    priv handle: u64
 }
 
 /// Makes a pipeline from a compute shader in SPIR-V with the entry `main`. `name` is for errors.
@@ -35,7 +36,7 @@ pub fn Gpu.pipeline(mut gpu: Gpu, name: str, spirv: [u8]) -> Pipeline needs { Ho
     let handle: u64 = 0
     check(Vk.create_pipelines(gpu.device, 0, 1, info, 0, mut handle), "vkCreateComputePipelines", name)?
     gpu.pipelines.push(NamedPipeline { handle, name: name.clone() })
-    Pipeline { index: gpu.pipelines.len() - 1, handle }
+    Pipeline { gpu: gpu.id, index: gpu.pipelines.len() - 1 }
 }
 
 /// Vulkan does not check this and may crash with anything else.
@@ -106,7 +107,7 @@ pub fn Gpu.dispatch(mut gpu: Gpu, pipeline: Pipeline, push: Push, x: u32, y: u32
     if x == 0 || y == 0 { return }
     begin(mut gpu)?
     let compute: u32 = 1
-    Vk.cmd_bind_pipeline(gpu.commands, compute, pipeline.handle)
+    Vk.cmd_bind_pipeline(gpu.commands, compute, gpu.pipelines[pipeline.index].handle)
     if push.bytes.len() > 0 {
         Vk.cmd_push_constants(gpu.commands, gpu.layout, SHADER_STAGE_COMPUTE, 0, push.bytes.len().to_u32(), push.bytes.view_of())
     }
@@ -115,8 +116,7 @@ pub fn Gpu.dispatch(mut gpu: Gpu, pipeline: Pipeline, push: Push, x: u32, y: u32
 
 /// Everything that Vulkan would not notice itself.
 priv fn check_dispatch(gpu: Gpu, pipeline: Pipeline, push: Push, x: u32, y: u32) fails { Error } {
-    let known = pipeline.index < gpu.pipelines.len() && gpu.pipelines[pipeline.index].handle == pipeline.handle
-    if !known { fail .ForeignPipeline }
+    if pipeline.gpu != gpu.id { fail .ForeignPipeline }
     let shader: view str = gpu.pipelines[pipeline.index].name
     for it in push.buffers { locate(gpu, it, 0, 0)? }
     if push.bytes.len() > PUSH_SIZE { fail .PushTooLong { shader: shader.to_owned(), size: push.bytes.len() } }

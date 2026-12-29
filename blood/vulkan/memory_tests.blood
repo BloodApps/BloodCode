@@ -3,6 +3,7 @@ namespace vulkan
 // A `Gpu` that was never opened: the checks have to refuse before anything reaches Vulkan.
 priv fn made_up_gpu() -> Gpu {
     Gpu {
+        id: 5
         card: Card { index: 0, name: "", kind: .Other, memory: 0, version: 0 }
         memory_types: []
         allocations: [Allocation { handle: 7, size: 4096 }, Allocation { handle: 8, mapped: 1000, size: 4096 }]
@@ -22,7 +23,7 @@ priv fn refusal(gpu: Gpu, buffer: Buffer, at: u64, size: u64) -> str {
 test "only bytes inside the buffer are reachable" {
     let gpu = made_up_gpu()
     defer drop_gpu(move gpu)
-    let buffer = part_of(0, gpu.allocations[0], 512, 256)
+    let buffer = part_of(5, 0, gpu.allocations[0], 512, 256)
     assert refusal(gpu, buffer, 0, 256) == "at 512"
     assert refusal(gpu, buffer, 256, 0) == "at 768"
     assert refusal(gpu, buffer, 1, 256) == "256 bytes from byte 1 on do not fit into a buffer of 256 bytes"
@@ -34,13 +35,13 @@ test "only bytes inside the buffer are reachable" {
 test "buffers of another card are refused" {
     let gpu = made_up_gpu()
     defer drop_gpu(move gpu)
-    assert refusal(gpu, part_of(0, Allocation { handle: 9, size: 256 }, 0, 256), 0, 1).contains("another graphics card")
-    assert refusal(gpu, part_of(5, gpu.allocations[0], 0, 256), 0, 1).contains("another graphics card")
+    // The same position and handle, as after closing and opening a card again.
+    assert refusal(gpu, part_of(4, 0, gpu.allocations[0], 0, 256), 0, 1).contains("another graphics card")
 }
 
 test "only mapped memory can be read and written directly" {
     let gpu = made_up_gpu()
     defer drop_gpu(move gpu)
-    assert (locate_mapped(gpu, part_of(1, gpu.allocations[1], 0, 4096), 5, 1) ?? 0) == 1005
-    assert (locate_mapped(gpu, part_of(0, gpu.allocations[0], 0, 4096), 5, 1) ?? 0) == 0
+    assert (locate_mapped(gpu, part_of(5, 1, gpu.allocations[1], 0, 4096), 5, 1) ?? 0) == 1005
+    assert (locate_mapped(gpu, part_of(5, 0, gpu.allocations[0], 0, 4096), 5, 1) ?? 0) == 0
 }

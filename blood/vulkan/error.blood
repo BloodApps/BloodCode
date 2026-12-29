@@ -6,7 +6,6 @@ pub enum Error {
     NoLoader
     /// The Vulkan library lacks calls that we need.
     IncompleteLoader { missing: i32 }
-    OldLoader { version: u32 }
     /// A Vulkan call failed. `about` says what it was for, or is empty.
     Call { name: str, code: i32, about: str }
     NoCard { index: u64, count: u64 }
@@ -41,7 +40,6 @@ impl std.Show for Error {
                 "Vulkan was not found. Install or update the driver of your graphics card"
             }
             .IncompleteLoader { missing } => "The Vulkan library is too old, it lacks $missing calls. Update the driver of your graphics card",
-            .OldLoader { version } => "Vulkan ${version_text(version)} is too old, version 1.1 or newer is needed. Update the driver of your graphics card",
             .Call { name, code, about } => {
                 let text = "$name failed: ${result_name(code)} ($code)"
                 if about.is_empty() { text } else { "$text, $about" }

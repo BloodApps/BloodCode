@@ -17,6 +17,6 @@ test "results above 0 are failures, too" {
 
 test "errors that are not from a call are sentences" {
     assert "${Error.NoCard { index: 3, count: 1 }}" == "There is no graphics card 3, Vulkan found 1"
-    assert "${Error.OldLoader { version: 0x400000 }}".starts_with("Vulkan 1.0.0 is too old")
+    assert "${Error.IncompleteLoader { missing: 1 }}".contains("too old")
     assert "${Error.NoMemoryType { kind: .Readback }}" == "The graphics card has no memory for readback buffers"
 }

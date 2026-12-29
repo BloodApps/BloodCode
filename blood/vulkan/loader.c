@@ -108,6 +108,12 @@ int32_t br_vk_load(void) {
     return missing;
 }
 
+// A number that no other opened card of this process has.
+uint64_t br_vk_new_id(void) {
+    static _Atomic uint64_t last;
+    return ++last;
+}
+
 // Memory at an address that Blood keeps as a number: structs that point to each other, and the
 // part of a graphics card's memory that the processor sees.
 uint64_t br_vk_allocate(uint64_t size) { return (uint64_t)calloc(1, size); }

@@ -8,7 +8,7 @@ priv fn dispatch_refusal(gpu: Gpu, pipeline: Pipeline, push: Push, x: u32, y: u3
 }
 
 test "push constants are packed, with addresses at multiples of 8" {
-    let buffer = part_of(0, MADE_UP, 256, 512)
+    let buffer = part_of(5, 0, MADE_UP, 256, 512)
     let push = Push.new().u32(1).buffer(buffer, 8)?.f32(1.0).no_buffer().u32(0xAABBCCDD)
     let want: Vec<u8> = [
         1, 0, 0, 0, 0, 0, 0, 0,
@@ -21,7 +21,7 @@ test "push constants are packed, with addresses at multiples of 8" {
 }
 
 test "an address has to be inside its buffer" {
-    let buffer = part_of(0, MADE_UP, 256, 512)
+    let buffer = part_of(5, 0, MADE_UP, 256, 512)
     let _ = Push.new().buffer(buffer, 511)?
     assert (try Push.new().buffer(buffer, 512)).is_err()
     assert (try Push.new().buffer(buffer, std.u64.MAX)).is_err()
@@ -30,19 +30,18 @@ test "an address has to be inside its buffer" {
 test "a dispatch needs a pipeline and buffers of its own card" {
     let gpu = made_up_gpu()
     defer drop_gpu(move gpu)
-    let own = Pipeline { index: 0, handle: 3 }
-    let push = Push.new().buffer(part_of(1, MADE_UP, 0, 256), 0)?
+    let own = Pipeline { gpu: 5, index: 0 }
+    let push = Push.new().buffer(part_of(5, 1, MADE_UP, 0, 256), 0)?
     assert dispatch_refusal(gpu, own, push, 1, 1) == "fine"
-    assert dispatch_refusal(gpu, Pipeline { index: 0, handle: 4 }, push, 1, 1).starts_with("The pipeline belongs to another")
-    assert dispatch_refusal(gpu, Pipeline { index: 1, handle: 3 }, push, 1, 1).starts_with("The pipeline belongs to another")
-    let foreign = push.buffer(part_of(0, Allocation { handle: 9, size: 256 }, 0, 256), 0)?
+    assert dispatch_refusal(gpu, Pipeline { gpu: 4, index: 0 }, push, 1, 1).starts_with("The pipeline belongs to another")
+    let foreign = push.buffer(part_of(4, 1, MADE_UP, 0, 256), 0)?
     assert dispatch_refusal(gpu, own, foreign, 1, 1).starts_with("The buffer belongs to another")
 }
 
 test "push constants and groups have limits" {
     let gpu = made_up_gpu()
     defer drop_gpu(move gpu)
-    let mm = Pipeline { index: 0, handle: 3 }
+    let mm = Pipeline { gpu: 5, index: 0 }
     let push = Push.new()
     for _ in 0..32 { push = push.u32(0) }
     assert dispatch_refusal(gpu, mm, push, 100, 50) == "fine"

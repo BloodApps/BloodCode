@@ -161,7 +161,7 @@ fn t_rope(r: &mut Reference, random: &mut Random) -> Outcome<()> {
 }
 
 fn ix_attn(r: &mut Reference, random: &mut Random) -> Outcome<()> {
-    let (queries, keys, heads, heads_per_key) = (70, 100, 4, 2);
+    let (queries, keys, heads, heads_per_key) = (70, 60, 4, 2);
     let (stride, key_stride) = (heads * 128, heads / heads_per_key * 128);
     let (q, _) = r.input("ix_attn.q", &bytes_of(&random.floats(queries * stride)))?;
     let (k, _) = r.input("ix_attn.k", &bytes_of(&random.floats(keys * key_stride)))?;

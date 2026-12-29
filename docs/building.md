@@ -159,7 +159,7 @@ blood run cli.main
 | `blood/engine` | The engine. Has an example that calls C | `[.Stdio]` |
 | `blood/cli` | The command | `[.Stdio]` |
 | `blood/window` | The window | `[]` |
-| `blood/vulkan` | Graphics cards: memory, shaders and commands. The only package that uses raw memory | `[]` |
+| `blood/vulkan` | Graphics cards: memory, shaders and commands. The only package that may use raw memory (`std.Unsafe`); `blood/check.sh` refuses it elsewhere | `[]` |
 | `blood/compare` | Runs shaders in Blood and compares the output with the Rust engine | `[.Env, .Fs, .Stdio]` |
 
 `caps` in `package.blood` lists what a package may access, such as files (`.Fs`), the network (`.Net`) or the terminal (`.Stdio`). `[]` means nothing. `caps` does not limit C code, or access that a caller passes in. Every package must state its own `caps`: without the line it may access everything, and `blood/check.sh` fails.

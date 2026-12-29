@@ -1,6 +1,5 @@
 namespace vulkan
 
-priv const VERSION_1_1: u32 = 0x401000
 priv const VERSION_1_2: u32 = 0x402000
 priv const VERSION_1_3: u32 = 0x403000
 
@@ -16,6 +15,9 @@ pub fn cards() -> Vec<Card> needs { Host } fails { Error } {
 
 /// An opened graphics card with everything that was made on it. `close` frees it all.
 pub linear struct Gpu {
+    /// Buffers and pipelines keep it, to be refused by any other `Gpu`. Handles are not enough for
+    /// that, because drivers use the handles of a closed device again.
+    priv id: u64
     priv card: Card
     priv instance: u64 = 0
     priv device: u64 = 0
@@ -27,7 +29,6 @@ pub linear struct Gpu {
     priv recording: bool = false
     /// Commands were submitted and nobody waited for them yet.
     priv pending: bool = false
-    /// Shaders can use the integer dot product.
     priv dot_product: bool = false
     /// The property flags of each memory type.
     priv memory_types: Vec<u32>
@@ -45,7 +46,7 @@ pub linear struct Gpu {
 /// Opens the card at this position in Vulkan's list, which is `Card.index`.
 pub fn Gpu.open(index: u64) -> Gpu needs { Host } fails { Error } {
     let instance = open_instance()?
-    let gpu = Gpu { card: Card { index, name: "", kind: .Other, memory: 0, version: 0 }, instance, memory_types: [] }
+    let gpu = Gpu { id: Vk.new_id(), card: Card { index, name: "", kind: .Other, memory: 0, version: 0 }, instance, memory_types: [] }
     errdefer free(move gpu)
 
     let handles = list_cards(instance)?
@@ -62,9 +63,13 @@ pub fn Gpu.open(index: u64) -> Gpu needs { Host } fails { Error } {
     let family = open_device(mut gpu, handle)?
     Vk.device_queue(gpu.device, family, 0, mut gpu.queue)
     let resettable: u32 = 2
-    check(Vk.create_pool(gpu.device, CommandPoolCreateInfo { flags: resettable, family }, 0, mut gpu.pool), "vkCreateCommandPool", "")?
+    // After a failure a handle can be anything, so it goes into `gpu`, which gets freed, only later.
+    let made: u64 = 0
+    check(Vk.create_pool(gpu.device, CommandPoolCreateInfo { flags: resettable, family }, 0, mut made), "vkCreateCommandPool", "")?
+    gpu.pool = made
     check(Vk.allocate_commands(gpu.device, CommandBufferAllocateInfo { pool: gpu.pool, count: 1 }, mut gpu.commands), "vkAllocateCommandBuffers", "")?
-    check(Vk.create_fence(gpu.device, FenceCreateInfo {}, 0, mut gpu.fence), "vkCreateFence", "")?
+    check(Vk.create_fence(gpu.device, FenceCreateInfo {}, 0, mut made), "vkCreateFence", "")?
+    gpu.fence = made
     gpu.layout = create_layout(gpu.device)?
     gpu.staging = allocate(mut gpu, .Upload, STAGING_SIZE)?
     gpu
@@ -80,6 +85,11 @@ pub fn Gpu.close(move gpu: Gpu) needs { Host } fails { Error } {
 /// The card that was opened.
 pub fn Gpu.card(gpu: Gpu) -> view Card {
     gpu.card
+}
+
+/// Whether shaders may use the integer dot product.
+pub fn Gpu.has_dot_product(gpu: Gpu) -> bool {
+    gpu.dot_product
 }
 
 /// Also takes a `Gpu` that is only half open: destroying 0 does nothing, but there has to be a
@@ -104,7 +114,6 @@ priv fn open_instance() -> u64 needs { Vk } fails { Error } {
     if missing > 0 { fail .IncompleteLoader { missing } }
     let version: u32 = 0
     check(Vk.loader_version(mut version), "vkEnumerateInstanceVersion", "")?
-    if version < VERSION_1_1 { fail .OldLoader { version } }
 
     let block = open_block()
     defer close_block(move block)
@@ -177,7 +186,9 @@ priv fn open_device(mut gpu: Gpu, card: u64) -> u32 needs { Vk } fails { Error }
         extension_count: name_count
         extensions: put(mut block, names) { to, from, size => Vk.write_u64(to, from, size) }
     }
-    check(Vk.create_device(card, info, 0, mut gpu.device), "vkCreateDevice", gpu.card.name)?
+    let device: u64 = 0
+    check(Vk.create_device(card, info, 0, mut device), "vkCreateDevice", gpu.card.name)?
+    gpu.device = device
     family
 }
 
@@ -206,6 +217,8 @@ priv fn list_cards(instance: u64) -> Vec<u64> needs { Vk } fails { Error } {
     check(Vk.count_cards(instance, mut count, 0), "vkEnumeratePhysicalDevices", "")?
     let handles = Vec.filled(count.to_u64(), 0u64)
     check(Vk.list_cards(instance, mut count, mut handles), "vkEnumeratePhysicalDevices", "")?
+    // A card can disappear between the two calls.
+    handles.truncate(count.to_u64())
     handles
 }
 
