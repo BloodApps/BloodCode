@@ -35,7 +35,8 @@ if [ ! -f "$dir/.installed" ]; then
   rm -rf "$dir"
   mkdir -p "$dir"
   case "$file" in
-    *.zip) unzip -q "$tmp/$file" -d "$dir" ;;
+    # Git Bash has no unzip, but the tar of Windows itself reads zip files.
+    *.zip) "$(cygpath -S)/tar.exe" -xf "$(cygpath -w "$tmp/$file")" -C "$(cygpath -w "$dir")" ;;
     *) tar -xzf "$tmp/$file" -C "$dir" ;;
   esac
   touch "$dir/.installed"
