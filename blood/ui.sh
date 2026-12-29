@@ -1,0 +1,75 @@
+#!/usr/bin/env bash
+# Puts Blood's window library `ui` into build/deps, with our patch for text and input methods on
+# Linux, and on Linux also wgpu-native, which `ui` draws with. setup.sh calls this.
+set -euo pipefail
+cd "$(dirname "$0")"
+
+# The commit of the Blood release in workspace.blood. Change both together.
+commit=5e39bf1df33b6f948a10ad29dc8060682bf0233d
+wgpu=29.0.1.1
+wgpu_sha256=95a4d90c071005a98d03eab348beaa6b07e16eb00d1dcdb9f8348f75eb97ec5a
+
+hash() { if command -v sha256sum >/dev/null; then sha256sum "$@"; else shasum -a 256 "$@"; fi; }
+want="$commit $(cat ui.sh ui-patch/ui.patch $(find ui-patch/files -type f | LC_ALL=C sort) | hash)"
+if [ "$(cat build/deps/.installed 2>/dev/null)" != "$want" ]; then
+  echo "Installing the Blood package ui" >&2
+  rm -rf build/deps build/ui-src
+  git init -q build/ui-src
+  (
+    cd build/ui-src
+    git config core.autocrlf false
+    git config core.longpaths true
+    git sparse-checkout set --no-cone /LICENSE /pkg/abi/ /pkg/color/ /pkg/gpu/ /pkg/motion/ /pkg/ui/ \
+      '!/pkg/ui/desktop/' '!/pkg/ui/terminal/' '!/pkg/ui/web/' '!/pkg/ui/app/' '!/pkg/ui/examples/' '!/pkg/ui/android/' '!*_tests.blood'
+    # Git checks the content against the commit id.
+    git fetch -q --depth 1 --filter=blob:none https://github.com/anomalyco/blood "$commit"
+    git -c advice.detachedHead=false checkout -q "$commit"
+    git apply --directory=pkg/ui ../../ui-patch/ui.patch || { echo "blood/ui-patch/ui.patch does not fit this version of ui" >&2; exit 1; }
+  )
+  cp -R ui-patch/files/. build/ui-src/pkg/ui/
+  mv build/ui-src/LICENSE build/ui-src/pkg/
+  mv build/ui-src/pkg build/deps
+  rm -rf build/ui-src
+  echo "$want" > build/deps/.installed
+fi
+[ "$(uname -s)" = Linux ] || exit 0
+
+packages="libwayland-dev libxcb1-dev libxcb-randr0-dev libxcb-imdkit-dev libxkbcommon-dev libfreetype-dev libharfbuzz-dev libfontconfig-dev libfribidi-dev"
+missing() { ! pkg-config --exists wayland-client xcb xcb-randr xcb-imdkit xkbcommon freetype2 harfbuzz fontconfig fribidi 2>/dev/null; }
+if missing; then
+  # GitHub sets CI. Nobody else gets packages installed without asking.
+  if [ "${CI:-}" = true ]; then
+    sudo apt-get update -qq >&2
+    sudo apt-get install -qq -y $packages clang-19 lld-19 unzip pkg-config xvfb weston mesa-vulkan-drivers fonts-inter fonts-noto-core fonts-noto-cjk fonts-noto-color-emoji >&2
+  else
+    echo "The window needs development packages:
+  Ubuntu, Debian: sudo apt install $packages unzip pkg-config
+  Arch, CachyOS:  sudo pacman -S --needed wayland libxcb xcb-imdkit libxkbcommon freetype2 harfbuzz fontconfig fribidi unzip pkgconf" >&2
+    exit 1
+  fi
+fi
+
+if [ ! -f "build/wgpu-$wgpu/.installed" ]; then
+  echo "Installing wgpu-native $wgpu" >&2
+  tmp="$(mktemp -d)"; trap 'rm -rf "$tmp"' EXIT
+  curl -fsSL --retry 3 -o "$tmp/w.zip" "https://github.com/gfx-rs/wgpu-native/releases/download/v$wgpu/wgpu-linux-x86_64-release.zip"
+  sum=$(hash < "$tmp/w.zip")
+  [ "${sum%% *}" = "$wgpu_sha256" ] || { echo "wgpu-native does not match its checksum in blood/ui.sh" >&2; exit 1; }
+  rm -rf build/wgpu-*; mkdir -p "build/wgpu-$wgpu"
+  unzip -q "$tmp/w.zip" -d "build/wgpu-$wgpu"
+  # Only the static library stays, so the program needs no extra file.
+  rm "build/wgpu-$wgpu/lib/libwgpu_native.so"
+  touch "build/wgpu-$wgpu/.installed"
+fi
+
+# `ui` needs #embed, so Clang 19 or newer.
+for cc in ${BLOOD_WINDOW_CC:-} clang clang-19 clang-20 clang-21 clang-22; do
+  if printf '#if __clang_major__ < 19\n#error\n#endif\n' | "$cc" -E - >/dev/null 2>&1; then break; fi
+  cc=
+done
+[ -n "$cc" ] || { echo "The window needs Clang 19 or newer. Ubuntu 24.04: sudo apt install clang-19 lld-19" >&2; exit 1; }
+mkdir -p build/cc
+printf '#!/bin/sh\nexec %s -DUI_LINUX_HAS_WGPU=1 -I"%s/include" -L"%s/lib" "$@"\n' "$cc" "$PWD/build/wgpu-$wgpu" "$PWD/build/wgpu-$wgpu" > build/cc/clang.new
+chmod +x build/cc/clang.new
+# Blood keys its caches on this file, so replace it only when it changed.
+cmp -s build/cc/clang.new build/cc/clang || mv build/cc/clang.new build/cc/clang

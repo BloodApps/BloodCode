@@ -1,0 +1,153 @@
+namespace window
+
+/// What the command line asked for.
+@derive(Copy)
+pub struct Options {
+    /// Fill the chat with this many messages.
+    messages: u64 = 8
+    /// Scroll and send by itself for this many frames, print the timings and end. 0 is a normal window.
+    frames: u64 = 0
+    /// Type, send and look at the picture, and fail when something is missing.
+    check: bool = false
+    /// Fail when a frame was too slow.
+    measure: bool = false
+}
+
+pub fn main() -> u8 needs { std.sys.Env, std.sys.Stdio } {
+    let args: Vec<str> = []
+    let i: u64 = 0
+    while std.sys.Env.arg(i) is .Some(a) { args.push(a); i += 1 }
+    let .Some(o) = options(args) else {
+        std.sys.Stdio.eprintln("Usage: window [--messages N] [--check | --measure]")
+        return 2
+    }
+    provide { ui.WindowHost } {
+        // ui has no colour emoji on Windows yet.
+        if o.check && !std.os.windows() && !emoji_are_coloured() { std.sys.Stdio.eprintln("FAIL: the picture has no coloured emoji"); return 1 }
+        run(Chat.sample(o.messages), o)
+    }
+}
+
+/// `None` when an argument is unknown.
+pub fn options(args: Vec<str>) -> Option<Options> {
+    let o = Options {}
+    let i: u64 = 0
+    while i < args.len() {
+        match args[i] {
+            "--check" => { o.frames = 60; o.check = true }
+            "--measure" => { o.frames = 1200; o.measure = true; o.messages = 5000 }
+            "--messages" => {
+                i += 1
+                if i >= args.len() { return .None }
+                let n: Option<u64> = try { std.num.parse_u64(args[i])? }
+                let .Some(n) = n else { return .None }
+                o.messages = n
+            }
+            _ => return .None
+        }
+        i += 1
+    }
+    .Some(o)
+}
+
+pub fn run(move chat: Chat, o: Options) -> u8 needs { ui.WindowHost, std.sys.Stdio } {
+    let sh = ui.Window.open(900.0, 640.0, title(), .Dark, .Standard { min_w_pt: 480.0, min_h_pt: 320.0 })
+    if !sh.is_open() {
+        std.sys.Stdio.eprintln("Cannot open a window. On Linux this needs Vulkan and Wayland or X11.")
+        return 1
+    }
+    defer sh.close()
+    let w = ui.Scene.open<Msg>(256, 900.0, 640.0)
+    let ev: buf<ui.engine.HostEvent> = std.buf.filled<ui.engine.HostEvent>(32, ui.engine.HostEvent { kind: 0u32, mods: 0u32, a: 0, b: 0, t_ns: 0u64 })
+    let _ = w.step_host_with(chat, mut sh, draw)
+    w.input_with(mut chat, .Focus { id: field_id() }, draw, on)
+    let work: Vec<u64> = []
+    let gaps: Vec<u64> = []
+    let last: u64 = 0
+    let open = true
+    while open {
+        let began = std.perf.now_ns()
+        if o.frames > 0 { w.invalidate() }
+        let kind = w.step_host_with(chat, mut sh, draw)
+        // The list guesses the height of a message until it was on screen once.
+        if settle(mut w, mut chat) { w.invalidate(); let _ = w.step_host_with(chat, mut sh, draw) }
+        if !(kind is ui.engine.FrameKind.Idle) || sh.has_pending_submit() { let _ = sh.present(mut w, kind, w.wants_frame()) }
+        if chat.copied is .Some(text) { let _ = sh.clipboard_write(text); chat.copied = .None }
+        if o.frames > 0 {
+            let now = std.perf.now_ns()
+            work.push(now - began)
+            if last > 0 { gaps.push(now - last) }
+            last = now
+            if o.check && work.len() == 20 { w.input_with(mut chat, .Commit { text: PROBE }, draw, on) }
+            if o.check && work.len() == 25 { w.input_with(mut chat, .Key { key: .Enter }, draw, on) }
+            if work.len() >= o.frames {
+                if o.check && chat.messages[chat.messages.len() - 1] != PROBE { std.sys.Stdio.eprintln("FAIL: the typed text was not sent"); return 1 }
+                return report(work, gaps, o)
+            }
+            if o.measure {
+                chat.follow = false
+                let _ = chat.list.scroll_by(if work.len() % 400 < 200 { -45.0 } else { 45.0 })
+            }
+        }
+        open = {
+            let into: [ui.engine.HostEvent] = std.buf.slice_mut<ui.engine.HostEvent>(mut ev, 0u64, 32u64)
+            sh.poll_inputs_with(if o.frames > 0 { 0u64 } else { 16u64 }, mut into, mut w, mut chat, ui.OutlineText {}, draw, on)
+        }
+    }
+    if o.frames > 0 { 1 } else { 0 }
+}
+
+const PROBE: str = "typed by --check: 你好 مرحبا 😀"
+
+/// Draws one picture without a window, the same way on every system.
+/// The theme is grey, so a strongly coloured pixel can only come from a colour emoji.
+fn emoji_are_coloured() -> bool needs { ui.WindowHost } {
+    let chat = Chat.sample(8)
+    let sh = ui.Window.open(900.0, 640.0, title(), .Dark, .Headless {})
+    if !sh.is_open() { return false }
+    defer sh.close()
+    let w = ui.Scene.open<Msg>(256, 900.0, 640.0)
+    let _ = w.step_host_with(chat, mut sh, draw)
+    let _ = settle(mut w, mut chat)
+    w.invalidate()
+    let kind = w.step_host_with(chat, mut sh, draw)
+    let _ = sh.present_offscreen(mut w, kind, false)
+    let total = sh.pixel_size().byte_len()
+    if total == 0 { return false }
+    let px = std.buf.filled<u8>(total, 0u8)
+    let n: u64 = 0
+    {
+        let dst: [u8] = std.buf.slice_u8_mut(mut px, 0u64, total)
+        if sh.read_pixels(mut dst) == 0 { return false }
+        for i in 0..dst.len / 4 {
+            let (a, b) = (dst[i * 4].to_i64(), dst[i * 4 + 2].to_i64())
+            if a - b > 100 || b - a > 100 { n += 1 }
+        }
+    }
+    n > 50
+}
+
+fn report(work: Vec<u64>, gaps: Vec<u64>, o: Options) -> u8 needs { std.sys.Stdio } {
+    let a = sorted(work)
+    let g = sorted(gaps)
+    std.sys.Stdio.eprintln("frames ${work.len()} messages ${o.messages}")
+    std.sys.Stdio.eprintln("work us p50 ${at(a, 50) / 1000} p99 ${at(a, 99) / 1000} max ${at(a, 100) / 1000}")
+    std.sys.Stdio.eprintln("frame us p50 ${at(g, 50) / 1000} p99 ${at(g, 99) / 1000} max ${at(g, 100) / 1000}")
+    if o.measure && at(g, 99) > 17_500_000 { std.sys.Stdio.eprintln("FAIL: slower than 60 pictures per second"); return 1 }
+    0
+}
+
+fn sorted(v: Vec<u64>) -> Vec<u64> { let c = v.clone(); c.sort(); c }
+fn at(v: Vec<u64>, percent: u64) -> u64 { if v.is_empty() { 0 } else { v[(v.len() - 1) * percent / 100] } }
+
+fn settle(mut w: ui.Scene<Msg>, mut chat: Chat) -> bool {
+    let .Some(node) = w.slab.v.decl.find(ui.key("root").child("chat").child("rows")) else { return false }
+    let h = w.slab.laid.target[node.to_u64()].h
+    let moved = false
+    if chat.list.view != ui.engine.height_units(h) { chat.list.view = ui.engine.height_units(h); moved = true }
+    if chat.list.measured(w.slab.v.decl, w.slab.laid, node) { moved = true }
+    if chat.follow && chat.list.scroll_by(1.0e9) { moved = true }
+    moved
+}
+
+fn field_id() -> ui.Id { ui.key("root").child("foot").child("draft") }

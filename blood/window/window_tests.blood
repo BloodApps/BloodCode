@@ -1,5 +1,57 @@
 namespace window
 
+fn opened(chat: Chat) -> ui.Scene<Msg> {
+    let w = ui.Scene.open<Msg>(256, 900.0, 640.0)
+    let shell = ui.FakeShell {}
+    let _ = w.step_with(chat, mut shell, ui.OutlineText {}, draw)
+    w
+}
+
 test "the title is the name of the app" {
     assert title() == "BloodRunner"
+}
+
+test "typed text is sent with Enter and the field is empty again" {
+    let chat = Chat.sample(8)
+    let w = opened(chat)
+    w.input_with(mut chat, .Focus { id: field_id() }, draw, on)
+    w.input_with(mut chat, .Commit { text: "你好" }, draw, on)
+    w.input_with(mut chat, .Key { key: .Enter }, draw, on)
+    assert chat.messages.len() == 9 && chat.messages[8] == "你好"
+    assert chat.draft.value == ""
+    assert chat.follow
+}
+
+test "an empty message is not sent" {
+    let chat = Chat.sample(8)
+    let w = opened(chat)
+    w.input_with(mut chat, .Focus { id: field_id() }, draw, on)
+    w.input_with(mut chat, .Commit { text: "   " }, draw, on)
+    w.input_with(mut chat, .Key { key: .Enter }, draw, on)
+    assert chat.messages.len() == 8
+}
+
+test "scrolling up stops following and scrolling to the end follows again" {
+    let chat = Chat.sample(100)
+    let w = opened(chat)
+    let _ = chat.list.scroll_by(1.0e9)
+    let end = chat.list.anchor
+    w.input_with(mut chat, .Wheel { x: 400.0, y: 300.0, dy: -100.0 }, draw, on)
+    assert !chat.follow && chat.list.anchor != end
+    w.input_with(mut chat, .Wheel { x: 400.0, y: 300.0, dy: 1000.0 }, draw, on)
+    assert chat.follow && chat.list.anchor == end
+}
+
+test "Copy hands the text of its message to the window" {
+    let chat = Chat.sample(8)
+    let w = opened(chat)
+    let id = ui.key("root").child("chat").child("rows").index(3).child("b").child("copy")
+    w.input_with(mut chat, .Activate { id }, draw, on)
+    assert chat.copied == .Some(chat.messages[3].clone())
+}
+
+test "unknown and incomplete options are refused" {
+    assert options(["--check"]) is .Some(_)
+    assert (options(["--messages", "12"]) ?? Options {}).messages == 12
+    assert options(["--messages"]) is .None && options(["--messages", "x"]) is .None && options(["--nope"]) is .None
 }
