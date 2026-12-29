@@ -1,0 +1,56 @@
+namespace gguf
+
+test "layers share a pattern" {
+    assert layer_pattern("blk.12.attn.weight") == "blk.*.attn.weight"
+    assert layer_pattern("blk.12") == "blk.12"
+    assert layer_pattern("blk.x.attn") == "blk.x.attn"
+    assert layer_pattern("a.1.b") == "a.1.b"
+}
+
+priv fn show(x: f64) -> str {
+    without_exponent("$x")
+}
+
+test "floats have no exponent" {
+    assert show(2.0) == "2"
+    assert show(-0.0) == "-0"
+    assert show(0.1) == "0.1"
+    assert show(-1.5e-7) == "-0.00000015"
+    assert show(1e16) == "10000000000000000"
+    assert show(1.25e20) == "125000000000000000000"
+    assert show(1.0 / 0.0) == "inf"
+}
+
+test "a long text is cut after 80 characters" {
+    let long = std.text.repeat("ä", 80)
+    assert brief_text(long) == "\"$long\""
+    assert brief_text("${long}b") == "\"$long…\" (81 chars)"
+    assert brief_text("a\nb") == "\"a\\nb\""
+}
+
+test "describe a model" {
+    provide { std.sys.MemFs } {
+        let b = std.bytes.Bytes.new()
+        put_kv(mut b, "numbers", 9, array_of(0, 7, [1, 2, 3, 4, 5, 6, 7]))
+        put_tensor(mut b, "blk.0.t", [4, 2], 0, 0)
+        put_tensor(mut b, "blk.1.t", [4], 1, 32)
+        std.sys.Fs.write_atomic("m.gguf", made(2, 1, b))?
+        let m = Model.open("m.gguf")?
+        assert describe(m) == """
+            shard m.gguf · GGUF v3 · 1 metadata keys · 2 tensors · data at 160 · 0.00 GB on disk (incomplete — still downloading)
+
+            == metadata ==
+            numbers                                              [u8; 7] 1, 2, 3, 4, 5, 6, …
+
+            == tensors (1 patterns) ==
+            blk.*.t                                      F32/F16      [4, 2]                     x2        0.000 GB   26.67 bpw
+
+            == by type ==
+            F16            0.000 GB     0.000 B params
+            F32            0.000 GB     0.000 B params
+            total          0.000 GB
+
+            """
+        m.close()
+    }
+}

@@ -1,0 +1,189 @@
+namespace gguf
+
+priv fn put_text(mut b: std.bytes.Bytes, text: [u8]) {
+    b.push_u64_le(text.len())
+    b.push_bytes(text)
+}
+
+priv fn put_kv(mut b: std.bytes.Bytes, key: str, tag: u32, value: [u8]) {
+    put_text(mut b, key)
+    b.push_u32_le(tag)
+    b.push_bytes(value)
+}
+
+priv fn put_tensor(mut b: std.bytes.Bytes, name: [u8], dims: [u64], ggml_type: u32, offset: u64) {
+    put_text(mut b, name)
+    b.push_u32_le(dims.len().to_u32())
+    for d in dims { b.push_u64_le(d) }
+    b.push_u32_le(ggml_type)
+    b.push_u64_le(offset)
+}
+
+/// A file with these counts. `body` has the metadata and then the tensors.
+priv fn made(n_tensors: u64, n_kv: u64, body: [u8]) -> std.bytes.Bytes {
+    let b = std.bytes.Bytes.new()
+    b.push_str("GGUF")
+    b.push_u32_le(3)
+    b.push_u64_le(n_tensors)
+    b.push_u64_le(n_kv)
+    b.push_bytes(body)
+    b
+}
+
+/// The beginning of an array value.
+priv fn array_of(tag: u32, len: u64, items: [u8]) -> std.bytes.Bytes {
+    let b = std.bytes.Bytes.new()
+    b.push_u32_le(tag)
+    b.push_u64_le(len)
+    b.push_bytes(items)
+    b
+}
+
+priv fn one_kv(key: str, tag: u32, value: [u8]) -> std.bytes.Bytes {
+    let b = std.bytes.Bytes.new()
+    put_kv(mut b, key, tag, value)
+    made(0, 1, b)
+}
+
+priv fn one_tensor(name: [u8], dims: [u64], ggml_type: u32, offset: u64) -> std.bytes.Bytes {
+    let b = std.bytes.Bytes.new()
+    put_tensor(mut b, name, dims, ggml_type, offset)
+    made(1, 0, b)
+}
+
+/// The error for a file, or an empty text.
+priv fn refusal(bytes: [u8]) -> str {
+    match try parse(bytes, "m.gguf") {
+        .Ok(_) => "",
+        .Err(e) => e.message.clone(),
+    }
+}
+
+test "the start of the file" {
+    assert refusal([]) == "truncated GGUF header at byte 0: failed to fill whole buffer"
+    assert refusal(b"PK\x03\x04") == "m.gguf is not a GGUF file"
+    assert refusal(b"GGUF\x01\x00\x00\x00") == "unsupported GGUF version 1"
+    assert refusal(b"GGUF\x04\x00\x00\x00") == "unsupported GGUF version 4"
+    assert refusal(b"GGUF\x02\x00\x00\x00") == "truncated GGUF header at byte 8: failed to fill whole buffer"
+    assert refusal(made(0, 0, [])) == ""
+}
+
+test "wrong counts are errors and need no memory" {
+    assert refusal(made(1_000_001, 0, [])) == "implausible counts: 1000001 tensors, 0 metadata entries"
+    assert refusal(made(0, 100_001, [])) == "implausible counts: 0 tensors, 100001 metadata entries"
+    assert refusal(made(1_000_000, 0, [0, 0, 0, 0])) == "truncated GGUF header at byte 24: failed to fill whole buffer"
+    assert refusal(one_kv("a", 8, b"\x01\x00\x80\x00\x00\x00\x00\x00")) == "string of 8388609 bytes exceeds limit at byte 45"
+    assert refusal(one_kv("a", 8, b"\x00\x00\x80\x00\x00\x00\x00\x00")) == "truncated string at byte 45: failed to fill whole buffer"
+    assert refusal(one_kv("a", 9, array_of(0, 16_000_001, []))) == "array of 16000001 elements exceeds limit"
+    assert refusal(one_kv("a", 9, array_of(12, 16_000_000, [0, 0, 0, 0, 0, 0, 0, 0, 0]))) == "truncated GGUF header at byte 57: failed to fill whole buffer"
+}
+
+test "arrays can have three levels, and an empty one any type" {
+    let level = array_of(0, 1, [7])
+    for _ in 0..2 { level = array_of(9, 1, level) }
+    assert refusal(one_kv("a", 9, level)) == ""
+    assert refusal(one_kv("a", 9, array_of(9, 1, level))) == "nested arrays too deep"
+    assert refusal(one_kv("a", 9, array_of(77, 0, []))) == ""
+    assert refusal(one_kv("a", 9, array_of(77, 1, []))) == "unknown metadata value type 77"
+    assert refusal(one_kv("a", 13, [])) == "unknown metadata value type 13"
+}
+
+test "the alignment" {
+    assert refusal(one_kv("general.alignment", 4, [48, 0, 0, 0])) == "invalid alignment 48"
+    assert refusal(one_kv("general.alignment", 4, [0, 0, 0, 0])) == "invalid alignment 0"
+    assert refusal(one_kv("general.alignment", 4, [0, 0, 32, 0])) == "invalid alignment 2097152"
+    assert refusal(one_kv("general.alignment", 4, [0, 0, 16, 0])) == ""
+    // A value that is no number counts as 32.
+    let h = parse(one_kv("general.alignment", 6, [0, 0, 0, 66]), "")?
+    assert h.data_offset == 64
+}
+
+test "one tensor" {
+    assert refusal(one_tensor("t", [], 0, 0)) == "tensor t: 0 dimensions"
+    assert refusal(one_tensor("t", [1, 1, 1, 1, 1], 0, 0)) == "tensor t: 5 dimensions"
+    assert refusal(one_tensor("t", [1, 0], 0, 0)) == "tensor t: a dimension is zero"
+    assert refusal(one_tensor("t", [1], 34, 0)) == "tensor t: unknown type 34"
+    assert refusal(one_tensor("t", [4294967296, 4294967296], 0, 0)) == "tensor t: element count overflows"
+    assert refusal(one_tensor("t", [33], 2, 0)) == "tensor t: row of 33 not a multiple of Q4_0 block 32"
+    assert refusal(one_tensor("t", [4611686018427387904], 0, 0)) == "tensor t: size overflows"
+    assert refusal(one_tensor("t", [1], 0, 33)) == "tensor t: misaligned offset 33"
+    assert refusal(one_tensor("t", [1], 0, 18446744073709551584)) == "tensor t: offset overflows"
+}
+
+test "the name of a tensor is measured as text" {
+    assert refusal(one_tensor("", [1], 0, 0)) == ""
+    assert refusal(one_tensor(Vec.filled<u8>(256, 'n'), [1], 0, 0)) == ""
+    assert refusal(one_tensor(Vec.filled<u8>(257, 'n'), [1], 0, 0)) == "tensor name too long"
+    // Each of these bytes becomes a character of 3 bytes.
+    assert refusal(one_tensor(Vec.filled<u8>(85, 255), [1], 0, 0)) == ""
+    assert refusal(one_tensor(Vec.filled<u8>(86, 255), [1], 0, 0)) == "tensor name too long"
+}
+
+test "tensors must not overlap" {
+    let b = std.bytes.Bytes.new()
+    put_tensor(mut b, "b", [40], 24, 32)
+    let next_to = b.clone()
+    put_tensor(mut next_to, "a", [32], 24, 0)
+    assert refusal(made(2, 0, next_to)) == ""
+    put_tensor(mut b, "a", [33], 24, 0)
+    assert refusal(made(2, 0, b)) == "tensors a and b overlap"
+}
+
+test "an open file lends its values and its data" {
+    provide { std.sys.MemFs } {
+        let body = std.bytes.Bytes.new()
+        put_kv(mut body, "name", 8, b"\x02\x00\x00\x00\x00\x00\x00\x00h\xff")
+        put_kv(mut body, "name", 4, [1, 0, 0, 0])
+        put_kv(mut body, "flag", 7, [2])
+        let words = std.bytes.Bytes.new()
+        put_text(mut words, "one")
+        put_text(mut words, "two")
+        put_kv(mut body, "words", 9, array_of(8, 2, words))
+        put_tensor(mut body, "here", [2], 24, 0)
+        put_tensor(mut body, "gone", [32], 24, 32)
+        let bytes = made(2, 4, body)
+        while bytes.len() % 32 != 0 { bytes.push_byte(0) }
+        let data_offset = bytes.len()
+        bytes.push_bytes([5, 6])
+        std.sys.Fs.write("m.gguf", bytes.view_of().to_vec())?
+
+        let f = File.open("m.gguf")?
+        defer f.close()
+        assert f.version == 3
+        assert f.data_offset == data_offset
+        assert f.len() == data_offset + 2
+        assert !f.complete
+        assert (f.str("name") ?? "") == "h\u{fffd}"
+        assert f.u64("name").is_none()
+        assert f.u64("flag") == .Some(1)
+        assert f.get("other").is_none()
+
+        let .Some(a) = f.array("words") else { fail std.NotFound {} }
+        let items = f.items(a)
+        let read: Vec<str> = []
+        while items.next() is .Some(v) { read.push((v.as_str() ?? "?").to_owned()) }
+        assert std.text.join(read, " ") == "one two"
+
+        assert f.tensor_bytes(f.tensors[0])?.to_vec() == [5, 6]
+        let e = match try f.tensor_bytes(f.tensors[1]) {
+            .Ok(_) => "",
+            .Err(e) => e.message.clone(),
+        }
+        assert e == "tensor gone: data is outside the file"
+    }
+}
+
+test "a missing file" {
+    provide { std.sys.MemFs } {
+        match move try File.open("no.gguf") {
+            .Ok(f) => {
+                f.close()
+                assert false
+            },
+            .Err(e) => {
+                assert e.kind == .Open
+                assert e.message.starts_with("open no.gguf: ")
+            },
+        }
+    }
+}

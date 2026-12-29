@@ -1,0 +1,216 @@
+namespace tokenizer
+
+/// How a model splits a text into chunks before it looks for tokens.
+@derive(Copy, Eq)
+pub enum Pre {
+    Qwen
+    Llama3
+    O200k
+    DeepSeek
+}
+
+// Two more categories, for this file only. No character has them.
+/// The category of the place after the last character.
+priv const END: u8 = 255
+/// Chinese characters and Japanese syllables, which DeepSeek splits off.
+priv const CJK: u8 = 254
+
+/// The characters of a text. Each list has one more entry at the end, so that a loop over
+/// characters of one category needs no test for the end.
+priv struct Chars {
+    /// Where each character starts.
+    at: Vec<u64>
+    code: Vec<u32>
+    /// From [[unicode_category]].
+    category: Vec<u8>
+    pre: Pre
+}
+
+/// Splits `text` and returns where each chunk ends. The chunks follow each other without a gap.
+pub fn split(text: str, pre: Pre) -> Vec<u64> {
+    let c = chars_of(text, pre)
+    let n = c.code.len() - 1
+    let ends: Vec<u64> = []
+    // Characters without a rule stay together. Only DeepSeek has them.
+    let loose: u64 = 0
+    let i: u64 = 0
+    while i < n {
+        let end = if pre == .DeepSeek { c.deepseek_end(i) } else { c.end(i) }
+        if end <= i {
+            i += 1
+            continue
+        }
+        if loose < i { ends.push(c.at[i]) }
+        ends.push(c.at[end])
+        i = end
+        loose = end
+    }
+    if loose < n { ends.push(c.at[n]) }
+    ends
+}
+
+priv fn chars_of(text: str, pre: Pre) -> Chars {
+    let c = Chars { at: [], code: [], category: [], pre }
+    for (at, char) in text.char_indices() {
+        let code: u32 = char
+        c.at.push(at)
+        c.code.push(code)
+        let category = unicode_category(char)
+        let cjk = code >= 0x4e00 && code <= 0x9fa5 || code >= 0x3040 && code <= 0x30ff
+        c.category.push(if cjk && pre == .DeepSeek { CJK } else { category })
+    }
+    c.at.push(text.len())
+    c.code.push(0)
+    c.category.push(END)
+    c
+}
+
+/// Returns where the chunk that starts at `i` ends, for all rules but DeepSeek.
+priv fn Chars.end(c: Chars, i: u64) -> u64 {
+    if c.pre == .O200k {
+        if !c.newline(i) && !c.letter(i) && !c.digit(i) {
+            let end = c.cased_word_end(i + 1)
+            if end > i + 1 { return end }
+        }
+        let end = c.cased_word_end(i)
+        if end > i { return end }
+    } else {
+        let end = c.contraction_end(i)
+        if end > i { return end }
+        let start = if !c.newline(i) && !c.letter(i) && !c.digit(i) && c.word(i + 1) { i + 1 } else { i }
+        if c.word(start) { return c.word_end(start) }
+    }
+    if c.digit(i) { return c.digits_end(i, if c.pre == .Qwen { 1 } else { 3 }) }
+    let j = if c.code[i] == ' ' && c.sign(i + 1) { i + 1 } else { i }
+    if c.sign(j) {
+        while c.sign(j) { j += 1 }
+        while c.newline(j) || c.pre == .O200k && c.code[j] == '/' { j += 1 }
+        return j
+    }
+    c.spaces_end(i)
+}
+
+/// Returns where the chunk that starts at `i` ends, or `i` if no rule fits.
+priv fn Chars.deepseek_end(c: Chars, i: u64) -> u64 {
+    if c.digit(i) { return c.digits_end(i, 3) }
+    let j = i
+    while c.category[j] == CJK { j += 1 }
+    if j > i { return j }
+
+    if c.ascii_sign(i) && c.ascii_letter(i + 1) {
+        j = i + 1
+        while c.ascii_letter(j) { j += 1 }
+        return j
+    }
+    let start = if !c.newline(i) && !c.letter(i) && !c.punctuation(i) && c.word(i + 1) { i + 1 } else { i }
+    if c.word(start) { return c.word_end(start) }
+    if c.code[i] == ' ' && c.punctuation(i + 1) { j = i + 1 }
+    if c.punctuation(j) {
+        while c.punctuation(j) { j += 1 }
+        while c.newline(j) { j += 1 }
+        return j
+    }
+    c.spaces_end(i)
+}
+
+priv fn Chars.word_end(c: Chars, i: u64) -> u64 {
+    let j = i
+    while c.word(j) { j += 1 }
+    j
+}
+
+priv fn Chars.digits_end(c: Chars, i: u64, most: u64) -> u64 {
+    let j = i
+    while j - i < most && c.digit(j) { j += 1 }
+    j
+}
+
+/// The chunk ends after the last newline. Without one, it leaves a space for the next word.
+priv fn Chars.spaces_end(c: Chars, i: u64) -> u64 {
+    let end = i
+    while c.space(end) { end += 1 }
+    let j = end
+    while j > i {
+        if c.newline(j - 1) { return j }
+        j -= 1
+    }
+    // For DeepSeek a text also ends before each number and each Chinese or Japanese character.
+    let last = c.category[end] == END || c.pre == .DeepSeek && (c.category[end] == CJK || c.digit(end))
+    if last || end - i < 2 { end } else { end - 1 }
+}
+
+/// Returns the end of `'s`, `'t`, `'m`, `'d`, `'re`, `'ve` or `'ll`, in both cases, or `i`.
+priv fn Chars.contraction_end(c: Chars, i: u64) -> u64 {
+    if c.code[i] != '\'' { return i }
+    // This bit is the difference between the cases of an ASCII letter.
+    match c.code[i + 1] | 0x20 {
+        's' | 't' | 'm' | 'd' => i + 2,
+        'r' | 'v' if c.code[i + 2] | 0x20 == 'e' => i + 3,
+        'l' if c.code[i + 2] | 0x20 == 'l' => i + 3,
+        _ => i,
+    }
+}
+
+/// Upper case letters and then lower case ones, as many as possible, and a contraction.
+/// Letters without a case and marks count as both. Returns `i` if there are none.
+priv fn Chars.cased_word_end(c: Chars, i: u64) -> u64 {
+    let end = i
+    while c.upper(end) { end += 1 }
+    let j = end
+    while j > i && !c.lower(j) { j -= 1 }
+    if c.lower(j) {
+        end = j
+        while c.lower(end) { end += 1 }
+    }
+    if end > i { c.contraction_end(end) } else { i }
+}
+
+priv fn Chars.newline(c: Chars, i: u64) -> bool {
+    c.code[i] == '\n' || c.code[i] == '\r'
+}
+
+priv fn Chars.letter(c: Chars, i: u64) -> bool {
+    c.category[i] >= 1 && c.category[i] <= 5
+}
+
+priv fn Chars.mark(c: Chars, i: u64) -> bool {
+    c.category[i] >= 6 && c.category[i] <= 8
+}
+
+priv fn Chars.upper(c: Chars, i: u64) -> bool {
+    c.category[i] != 2 && (c.letter(i) || c.mark(i))
+}
+
+priv fn Chars.lower(c: Chars, i: u64) -> bool {
+    c.category[i] != 1 && c.category[i] != 3 && (c.letter(i) || c.mark(i))
+}
+
+/// Only these rules count a mark as a part of the word.
+priv fn Chars.word(c: Chars, i: u64) -> bool {
+    c.letter(i) || (c.pre == .Qwen || c.pre == .DeepSeek) && c.mark(i)
+}
+
+priv fn Chars.digit(c: Chars, i: u64) -> bool {
+    c.category[i] >= 9 && c.category[i] <= 11
+}
+
+priv fn Chars.space(c: Chars, i: u64) -> bool {
+    c.category[i] == 12
+}
+
+/// Whether nothing else fits.
+priv fn Chars.sign(c: Chars, i: u64) -> bool {
+    c.category[i] != END && !c.word(i) && !c.digit(i) && !c.space(i)
+}
+
+priv fn Chars.punctuation(c: Chars, i: u64) -> bool {
+    c.ascii_sign(i) || c.category[i] >= 19 && c.category[i] <= 29
+}
+
+priv fn Chars.ascii_sign(c: Chars, i: u64) -> bool {
+    c.code[i] > ' ' && c.code[i] < 127 && c.category[i] == 0
+}
+
+priv fn Chars.ascii_letter(c: Chars, i: u64) -> bool {
+    c.code[i] < 128 && c.letter(i)
+}

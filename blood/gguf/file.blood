@@ -1,0 +1,332 @@
+/// Reads GGUF model files, versions 2 and 3.
+///
+/// The rules and the errors are those of `engine/src/gguf.rs`. `blood/compare-files.sh` checks that
+/// both give the same results.
+namespace gguf
+
+priv const MAGIC: u32 = 0x4655_4747
+priv const MAX_STRING: u64 = 8_388_608
+priv const MAX_ARRAY: u64 = 16_000_000
+priv const MAX_KV: u64 = 100_000
+priv const MAX_TENSORS: u64 = 1_000_000
+priv const MAX_DIMS: u32 = 4
+priv const MAX_NAME: u64 = 256
+priv const MAX_ALIGNMENT: u64 = 1_048_576
+
+pub struct Error {
+    pub kind: Error.Kind
+    pub message: str
+}
+
+@derive(Copy, Eq)
+pub enum Error.Kind {
+    /// The system did not let us open the file.
+    Open
+    /// The file ends inside the header.
+    Truncated
+    NotGguf
+    /// The header is damaged, or the file needs something that we do not support.
+    Invalid
+}
+
+pub struct Entry {
+    pub key: str
+    pub value: Value
+}
+
+/// An open model file. The file stays mapped, so close it with [[File.close]]. No program may
+/// shorten the file until then: on Linux and macOS, reading the lost part ends our process.
+pub linear struct File {
+    pub path: str
+    pub version: u32
+    /// In the order of the file. If a key is there twice, [[File.get]] finds the first.
+    pub kv: Vec<Entry>
+    pub tensors: Vec<Tensor>
+    pub data_offset: u64
+    /// Is false if the file ends before the data of a tensor does, as during a download.
+    pub complete: bool
+    priv map: std.ReadMap
+}
+
+priv struct Header {
+    version: u32
+    kv: Vec<Entry>
+    tensors: Vec<Tensor>
+    data_offset: u64
+    complete: bool
+}
+
+pub fn File.open(path: str) -> File needs { std.sys.Fs } fails { Error } {
+    let map = std.sys.Fs.mmap_ro_os(std.path.OsPath.from_str(path)) catch {
+        std.sys.IoError { kind, .. } => fail Error { kind: .Open, message: "open $path: ${kind.message()}" },
+    }
+    let header = try parse(map.view_of(), path)
+    match move header {
+        .Ok(h) => {
+            let Header { version, kv, tensors, data_offset, complete } = h
+            File { path: path.clone(), version, kv, tensors, data_offset, complete, map }
+        },
+        .Err(e) => {
+            unmap(move map)
+            fail e
+        },
+    }
+}
+
+pub fn File.close(move f: File) {
+    let File { map, .. } = f
+    unmap(move map)
+}
+
+/// The system refuses this only for an address that was never mapped.
+priv fn unmap(move map: std.ReadMap) {
+    let _ = (try map.close()).ok()
+}
+
+pub fn File.len(f: File) -> u64 {
+    f.map.len()
+}
+
+pub fn File.get(f: File, key: str) -> Option<view Value> {
+    find(f.kv, key)
+}
+
+/// The text of `key`, or none if the value has another type.
+pub fn File.str(f: File, key: str) -> Option<view str> {
+    f.get(key)?.as_str()
+}
+
+/// The number of `key`, or none if [[Value.as_u64]] cannot read the value.
+pub fn File.u64(f: File, key: str) -> Option<u64> {
+    f.get(key)?.as_u64()
+}
+
+/// The array of `key`, or none if the value has another type.
+pub fn File.array(f: File, key: str) -> Option<Array> {
+    f.get(key)?.as_array()
+}
+
+/// Reads the elements of `a`, which must come from this file:
+/// `let items = f.items(a)`, then `while items.next() is .Some(v) { .. }`.
+pub fn File.items(f: File, a: Array) -> Items {
+    let r = std.bytes.Reader.new(f.map.view_of())
+    let _ = r.skip(a.at)
+    Items { r, tag: a.tag, left: a.len }
+}
+
+// Not a `std.Iter`: Blood 0.0.26 refuses `for` over one that holds a slice.
+@derive(Copy)
+pub struct Items {
+    priv r: std.bytes.Reader
+    priv tag: u32
+    priv left: u64
+}
+
+pub fn Items.next(mut s: Items) -> Option<Value> {
+    if s.left == 0 { return .None }
+    s.left -= 1
+    (try read_value(mut s.r, s.tag, 1)).ok()
+}
+
+/// Lends the data of `t`. Fails if the file ends before it.
+pub fn File.tensor_bytes(f: File, t: Tensor) -> [u8] fails { Error } {
+    let bytes = f.map.view_of()
+    let r = std.bytes.Reader.new(bytes)
+    if r.skip(f.data_offset) is .None || r.skip(t.offset) is .None || r.remaining() < t.n_bytes {
+        fail invalid("tensor ${t.name}: data is outside the file")
+    }
+    bytes[r.pos()..r.pos() + t.n_bytes]
+}
+
+priv fn find(kv: [Entry], key: str) -> Option<view Value> {
+    for i in 0..kv.len() {
+        if kv[i].key == key { return .Some(kv[i].value) }
+    }
+    .None
+}
+
+priv fn invalid(message: str) -> Error {
+    Error { kind: .Invalid, message: message.clone() }
+}
+
+priv fn parse(bytes: [u8], path: str) -> Header fails { Error } {
+    let r = std.bytes.Reader.new(bytes)
+    if read_u32(mut r)? != MAGIC {
+        fail Error { kind: .NotGguf, message: "$path is not a GGUF file" }
+    }
+    let version = read_u32(mut r)?
+    if version != 2 && version != 3 { fail invalid("unsupported GGUF version $version") }
+    let n_tensors = read_u64(mut r)?
+    let n_kv = read_u64(mut r)?
+    if n_tensors > MAX_TENSORS || n_kv > MAX_KV {
+        fail invalid("implausible counts: $n_tensors tensors, $n_kv metadata entries")
+    }
+
+    // Both lists grow as they are read, so a wrong count cannot reserve much memory.
+    let kv: Vec<Entry> = []
+    for _ in 0..n_kv {
+        let key = std.text.from_utf8_lossy(read_text(mut r)?)
+        let tag = read_u32(mut r)?
+        kv.push(Entry { key, value: read_value(mut r, tag, 0)? })
+    }
+
+    let alignment: u64 = 32
+    if find(kv, "general.alignment") is .Some(v) { alignment = v.as_u64() ?? 32 }
+    if alignment == 0 || alignment & (alignment - 1) != 0 || alignment > MAX_ALIGNMENT {
+        fail invalid("invalid alignment $alignment")
+    }
+
+    let tensors: Vec<Tensor> = []
+    for _ in 0..n_tensors {
+        tensors.push(read_tensor(mut r, alignment)?)
+    }
+    let data_offset = (r.pos() + alignment - 1) / alignment * alignment
+    let complete = check_layout(tensors, data_offset, bytes.len())?
+    Header { version, kv, tensors, data_offset, complete }
+}
+
+priv fn cut(at: u64) -> Error {
+    Error { kind: .Truncated, message: "truncated GGUF header at byte $at: failed to fill whole buffer" }
+}
+
+priv fn read_u32(mut r: std.bytes.Reader) -> u32 fails { Error } {
+    let .Some(v) = r.u32_le() else { fail cut(r.pos()) }
+    v
+}
+
+priv fn read_u64(mut r: std.bytes.Reader) -> u64 fails { Error } {
+    let .Some(v) = r.u64_le() else { fail cut(r.pos()) }
+    v
+}
+
+/// The bytes of a text, which may not be UTF-8.
+priv fn read_text(mut r: std.bytes.Reader) -> [u8] fails { Error } {
+    let len = read_u64(mut r)?
+    let at = r.pos()
+    if len > MAX_STRING { fail invalid("string of $len bytes exceeds limit at byte $at") }
+    let .Some(text) = r.take(len) else {
+        fail Error { kind: .Truncated, message: "truncated string at byte $at: failed to fill whole buffer" }
+    }
+    text
+}
+
+priv fn read_value(mut r: std.bytes.Reader, tag: u32, depth: u32) -> Value fails { Error } {
+    match tag {
+        0 => {
+            let .Some(v) = r.u8() else { fail cut(r.pos()) }
+            .U8(v)
+        },
+        1 => {
+            let .Some(v) = r.i8() else { fail cut(r.pos()) }
+            .I8(v)
+        },
+        2 => {
+            let .Some(v) = r.u16_le() else { fail cut(r.pos()) }
+            .U16(v)
+        },
+        3 => {
+            let .Some(v) = r.i16_le() else { fail cut(r.pos()) }
+            .I16(v)
+        },
+        4 => .U32(read_u32(mut r)?),
+        5 => .I32(read_u32(mut r)?.to_i32()),
+        6 => .F32(std.f32.from_bits(read_u32(mut r)?)),
+        // `Reader.bool` refuses every byte above 1.
+        7 => {
+            let .Some(v) = r.u8() else { fail cut(r.pos()) }
+            .Bool(v != 0)
+        },
+        8 => .Str(std.text.from_utf8_lossy(read_text(mut r)?)),
+        9 => .Arr(read_array(mut r, depth)?),
+        10 => .U64(read_u64(mut r)?),
+        11 => .I64(read_u64(mut r)?.to_i64()),
+        12 => .F64(std.f64.from_bits(read_u64(mut r)?)),
+        _ => fail unknown_type(tag),
+    }
+}
+
+priv fn unknown_type(tag: u32) -> Error {
+    invalid("unknown metadata value type $tag")
+}
+
+/// Checks every element, but keeps only the place of the array.
+priv fn read_array(mut r: std.bytes.Reader, depth: u32) -> Array fails { Error } {
+    if depth > 2 { fail invalid("nested arrays too deep") }
+    let tag = read_u32(mut r)?
+    let len = read_u64(mut r)?
+    if len > MAX_ARRAY { fail invalid("array of $len elements exceeds limit") }
+    let array = Array { tag, len, at: r.pos() }
+    match tag {
+        0 | 1 | 7 => skip_items(mut r, len, 1)?,
+        2 | 3 => skip_items(mut r, len, 2)?,
+        4 | 5 | 6 => skip_items(mut r, len, 4)?,
+        10 | 11 | 12 => skip_items(mut r, len, 8)?,
+        8 => for _ in 0..len { let _ = read_text(mut r)? },
+        9 => for _ in 0..len { let _ = read_array(mut r, depth + 1)? },
+        _ => if len > 0 { fail unknown_type(tag) },
+    }
+    array
+}
+
+priv fn skip_items(mut r: std.bytes.Reader, len: u64, size: u64) fails { Error } {
+    let there = std.num.min(len, r.remaining() / size)
+    let _ = r.skip(there * size)
+    if there < len { fail cut(r.pos()) }
+}
+
+priv fn read_tensor(mut r: std.bytes.Reader, alignment: u64) -> Tensor fails { Error } {
+    let name = std.text.from_utf8_lossy(read_text(mut r)?)
+    if name.len() > MAX_NAME { fail invalid("tensor name too long") }
+    let n_dims = read_u32(mut r)?
+    if n_dims == 0 || n_dims > MAX_DIMS { fail invalid("tensor $name: $n_dims dimensions") }
+    let dims: Vec<u64> = []
+    for _ in 0..n_dims { dims.push(read_u64(mut r)?) }
+    if dims.contains(0) { fail invalid("tensor $name: a dimension is zero") }
+    let ggml_type = read_u32(mut r)?
+    let offset = read_u64(mut r)?
+    let .Some(kind) = type_info(ggml_type) else { fail invalid("tensor $name: unknown type $ggml_type") }
+
+    let n_elements: u64 = 1
+    for d in dims {
+        n_elements = n_elements.checked_mul(d) catch {
+            std.Overflow { .. } => fail invalid("tensor $name: element count overflows"),
+        }
+    }
+    if dims[0] % kind.block != 0 {
+        fail invalid("tensor $name: row of ${dims[0]} not a multiple of ${kind.name} block ${kind.block}")
+    }
+    let n_bytes = (n_elements / kind.block).checked_mul(kind.bytes) catch {
+        std.Overflow { .. } => fail invalid("tensor $name: size overflows"),
+    }
+    if offset % alignment != 0 { fail invalid("tensor $name: misaligned offset $offset") }
+    Tensor { name, dims, ggml_type, offset, n_elements, n_bytes }
+}
+
+/// Refuses tensors that overlap. Returns whether the file has the data of all of them.
+priv fn check_layout(tensors: [Tensor], data_offset: u64, file_len: u64) -> bool fails { Error } {
+    let complete = true
+    for t in tensors {
+        let end = try { data_offset.checked_add(t.offset)?.checked_add(t.n_bytes)? } catch {
+            std.Overflow { .. } => fail invalid("tensor ${t.name}: offset overflows"),
+        }
+        if end > file_len { complete = false }
+    }
+    let order = [i for i in 0..tensors.len()]
+    order.sort_by { a, b =>
+        match tensors[a].offset.cmp(tensors[b].offset) {
+            .Equal => match tensors[a].n_bytes.cmp(tensors[b].n_bytes) {
+                .Equal => tensors[a].name.cmp(tensors[b].name),
+                other => other,
+            },
+            other => other,
+        }
+    }
+    for i in 1..order.len() {
+        let a = order[i - 1]
+        let b = order[i]
+        if tensors[b].offset < tensors[a].offset + tensors[a].n_bytes {
+            fail invalid("tensors ${tensors[a].name} and ${tensors[b].name} overlap")
+        }
+    }
+    complete
+}

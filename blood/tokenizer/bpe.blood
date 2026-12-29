@@ -1,0 +1,86 @@
+namespace tokenizer
+
+/// Stands for a pair that no rule joins.
+priv const NEVER: u32 = std.u32.MAX
+
+/// Joins neighbouring parts of a chunk, always the pair with the lowest rank, and of equal ones the
+/// first. A queue finds that pair, because looking at all of them each time is slow for a long
+/// chunk. Keep a `Joiner` for the next chunk, so that it does not need new memory.
+priv struct Joiner {
+    // A part is known by the byte where it starts. Bytes inside a part are not used.
+    /// Where the part ends.
+    end: Vec<u64>
+    /// Where the part before this one starts.
+    before: Vec<u64>
+    /// The rank of this part together with the next one.
+    rank: Vec<u32>
+    /// The rank and the start of pairs. Some of them are gone in the meantime.
+    queue: std.BinaryHeap<std.Reverse<(u32, u64)>>
+    key: Vec<u8>
+}
+
+priv fn new_joiner() -> Joiner {
+    Joiner { end: [], before: [], rank: [], queue: std.BinaryHeap.new(), key: [] }
+}
+
+/// Starts with one part for each byte of `chunk`, or for gemma4 for each character. Afterwards the
+/// first part starts at 0, and each next one at `j.end` of the one before.
+priv fn join(mut j: Joiner, t: Tokenizer, chunk: [u8]) {
+    j.end.clear()
+    j.before.clear()
+    j.rank.clear()
+    j.queue.clear()
+    let characters = t.merges.is_some()
+    let start: u64 = 0
+    for i in 0..chunk.len() {
+        // A byte 0b10xx_xxxx goes on with a character.
+        if characters && chunk[i] & 0xc0 == 0x80 { j.end[start] = i + 1 } else { start = i }
+        j.end.push(i + 1)
+        j.before.push(0)
+        j.rank.push(NEVER)
+    }
+
+    let at: u64 = 0
+    while at < chunk.len() {
+        let next = j.end[at]
+        if next < chunk.len() { j.before[next] = at }
+        update(mut j, at, t, chunk)
+        at = next
+    }
+    while j.queue.pop() is .Some(first) {
+        let (rank, start) = first.value
+        if j.rank[start] != rank { continue }
+        let middle = j.end[start]
+        let end = j.end[middle]
+        j.end[start] = end
+        j.rank[middle] = NEVER
+        if end < chunk.len() { j.before[end] = start }
+        update(mut j, start, t, chunk)
+        if start > 0 { update(mut j, j.before[start], t, chunk) }
+    }
+}
+
+/// Finds the rank of the part at `start` and the next one again.
+priv fn update(mut j: Joiner, start: u64, t: Tokenizer, chunk: [u8]) {
+    let middle = j.end[start]
+    let rank = NEVER
+    if middle < chunk.len() {
+        let end = j.end[middle]
+        if t.merges is .Some(merges) {
+            put_pair(mut j.key, chunk[start..middle], chunk[middle..end])
+            rank = rank_of(merges, j.key)
+        } else {
+            rank = rank_of(t.ranks, chunk[start..end])
+        }
+    }
+    j.rank[start] = rank
+    if rank != NEVER { j.queue.push(std.Reverse.new((rank, start))) }
+}
+
+/// The number of `key`, or [[NEVER]].
+priv fn rank_of(numbers: std.SecureMap<Vec<u8>, u32>, key: [u8]) -> u32 {
+    match numbers.index_of_slice_opt(key) {
+        .Some(i) => numbers.values_view()[i],
+        .None => NEVER,
+    }
+}
