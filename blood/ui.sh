@@ -19,8 +19,22 @@ if [ "$(cat build/deps/.installed 2>/dev/null)" != "$want" ]; then
     cd build/ui-src
     git config core.autocrlf false
     git config core.longpaths true
-    git sparse-checkout set --no-cone /LICENSE /pkg/abi/ /pkg/color/ /pkg/gpu/ /pkg/motion/ /pkg/ui/ \
-      '!/pkg/ui/desktop/' '!/pkg/ui/terminal/' '!/pkg/ui/web/' '!/pkg/ui/app/' '!/pkg/ui/examples/' '!/pkg/ui/android/' '!*_tests.blood'
+    # Through stdin, because Git Bash would turn arguments like /pkg/ui/ into Windows paths.
+    git sparse-checkout set --no-cone --stdin <<'END'
+/LICENSE
+/pkg/abi/
+/pkg/color/
+/pkg/gpu/
+/pkg/motion/
+/pkg/ui/
+!/pkg/ui/android/
+!/pkg/ui/app/
+!/pkg/ui/desktop/
+!/pkg/ui/examples/
+!/pkg/ui/terminal/
+!/pkg/ui/web/
+!*_tests.blood
+END
     # Git checks the content against the commit id.
     git fetch -q --depth 1 --filter=blob:none https://github.com/anomalyco/blood "$commit"
     git -c advice.detachedHead=false checkout -q "$commit"
