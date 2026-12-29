@@ -99,17 +99,16 @@ These parts are there on all three systems: menus, dialogs, tabs, tooltips, pict
 
 The largest gaps are the embedded browser, video, and rich text that you can select. Video creation runs JavaScript that a model wrote, so it needs a browser or a JavaScript engine in any case.
 
-What we would do next, one issue each. The sizes are rough guesses in lines of code:
+What we would do next. The sizes are rough guesses in lines of code:
 
-| Order | Work | Size |
-|---|---|---|
-| 1 | Windows: colour emoji and right-to-left text | 300 to 600 |
-| 2 | Title bar on GNOME with Wayland. `ui` draws none and GNOME offers none (read). Until then, start the window with `WAYLAND_DISPLAY=` to use X11 | 400 to 800 |
-| 3 | Our own line breaking: Chinese rules, right alignment, bold and links, selecting across messages | 1,500 to 3,000 |
-| 4 | Screen readers on Linux | 1,500 to 2,500 |
-| 5 | Text field with several lines | 300 to 600 |
-| 6 | Fractional scaling and smooth scrolling on Linux | 300 to 600 |
-| 7 | COLRv1 emoji, marks that are cut off | 200 to 400 |
+| Order | Work | Issue | Size |
+|---|---|---|---|
+| 1 | No late frames while scrolling | [#81](https://github.com/BloodApps/BloodRunner/issues/81) | unknown |
+| 2 | Windows: colour emoji and right-to-left text | [#82](https://github.com/BloodApps/BloodRunner/issues/82) | 300 to 600 |
+| 3 | Title bar on GNOME with Wayland. `ui` draws none and GNOME offers none (read). Until then, start the window with `WAYLAND_DISPLAY=` to use X11. Also fractional scaling and smooth scrolling on Linux | [#83](https://github.com/BloodApps/BloodRunner/issues/83) | 700 to 1,400 |
+| 4 | Our own line breaking: Chinese rules, right alignment, bold and links, selecting across messages. Also COLRv1 emoji and marks that are cut off | [#84](https://github.com/BloodApps/BloodRunner/issues/84) | 1,700 to 3,400 |
+| 5 | Screen readers on Linux | [#85](https://github.com/BloodApps/BloodRunner/issues/85) | 1,500 to 2,500 |
+| 6 | Text field with several lines | [#46](https://github.com/BloodApps/BloodRunner/issues/46) | 300 to 600 |
 
 ## Plan for screen readers on Linux
 
@@ -187,7 +186,7 @@ It scrolls for 1,200 frames, prints the times and closes. `frame us` is the time
 ## Open points
 
 - On Wayland, the first key of a new keyboard got lost in one test with `wtype`. We do not know yet if the cause is `wtype`, `ui` or our patch.
-- Single late frames, and the slow state of the RTX 5080 on Wayland.
+- Single late frames, and the slow state of the RTX 5080 on Wayland ([#81](https://github.com/BloodApps/BloodRunner/issues/81)).
 - Input methods need a try on a normal GNOME or KDE desktop, with a real pinyin engine.
 - In a field with mixed directions, the selection is one rectangle and can mark the wrong letters (read).
 - Before we ship this program we need the licence notices of `ui`, `wgpu-native` and the Rust libraries in it, FriBidi, xcb-imdkit and the Wayland protocol.
