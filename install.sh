@@ -1,7 +1,7 @@
 #!/bin/sh
 set -eu
 
-REPO="${BLOOD_REPO:-jonathansigg/BloodRunner}"
+REPO="${BLOOD_REPO:-BloodApps/BloodRunner}"
 BASE="${BLOOD_BASE_URL:-https://github.com/$REPO/releases/latest/download}"
 GLSLANG_VERSION=16.6.0
 NODE_VERSION=26.15.0
@@ -274,7 +274,7 @@ install_macos() {
   fi
   mkdir -p "$tmp/vol"
   hdiutil attach -quiet -nobrowse -readonly -mountpoint "$tmp/vol" "$pkg" || die "The download could not be opened."
-  ours() { [ "$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$1/Contents/Info.plist" 2>/dev/null)" = io.github.jonathansigg.bloodrunner ]; }
+  ours() { [ "$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$1/Contents/Info.plist" 2>/dev/null)" = io.github.bloodapps.bloodrunner ]; }
   ours "$tmp/vol/BloodRunner.app" || die "The download does not look like BloodRunner."
   dest="${BLOOD_INSTALL_DIR:-/Applications/BloodRunner.app}"
   if [ -z "${BLOOD_INSTALL_DIR:-}" ] && [ ! -w /Applications ]; then dest="$HOME/Applications/BloodRunner.app"; fi

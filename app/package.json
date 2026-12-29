@@ -2,7 +2,7 @@
   "name": "bloodrunner",
   "productName": "BloodRunner",
   "version": "0.3.0",
-  "updateRepo": "jonathansigg/BloodRunner",
+  "updateRepo": "BloodApps/BloodRunner",
   "private": true,
   "description": "Fast local Mixture-of-Experts AI for everyday GPUs",
   "author": "BloodRunner contributors",

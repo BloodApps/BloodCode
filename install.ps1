@@ -1,7 +1,7 @@
 function Install-BloodRunner {
   $ErrorActionPreference = 'Stop'
   $ProgressPreference = 'SilentlyContinue'
-  $repo = if ($env:BLOOD_REPO) { $env:BLOOD_REPO } else { 'jonathansigg/BloodRunner' }
+  $repo = if ($env:BLOOD_REPO) { $env:BLOOD_REPO } else { 'BloodApps/BloodRunner' }
   $dir = if ($env:BLOOD_INSTALL_DIR) { $env:BLOOD_INSTALL_DIR } else { Join-Path $env:LOCALAPPDATA 'Programs\BloodRunner' }
   $asset = 'BloodRunner-windows-x64.zip'
   $ua = @{ 'User-Agent' = 'BloodRunner-installer' }

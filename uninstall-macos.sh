@@ -8,7 +8,7 @@ models="$data/models"
 app="${BLOOD_INSTALL_DIR:-/Applications/BloodRunner.app}"
 [ -e "$app" ] || [ -n "${BLOOD_INSTALL_DIR:-}" ] || app="$HOME/Applications/BloodRunner.app"
 
-is_app() { [ -d "$1" ] && [ "$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$1/Contents/Info.plist" 2>/dev/null)" = io.github.jonathansigg.bloodrunner ]; }
+is_app() { [ -d "$1" ] && [ "$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$1/Contents/Info.plist" 2>/dev/null)" = io.github.bloodapps.bloodrunner ]; }
 ours() {
   [ -f "$1/manifest.json" ] && grep -q '"repo"' "$1/manifest.json" && grep -q '"revision"' "$1/manifest.json" && grep -q '"sha256"' "$1/manifest.json"
 }
@@ -98,8 +98,8 @@ case "$answer" in
       find "$data" -mindepth 1 -maxdepth 1 ! -name models -exec rm -rf {} +
       tidy "$data"
     fi
-    rm -f "$HOME/Library/Application Support/bloodrunner-panic.json" "$HOME/Library/Preferences/io.github.jonathansigg.bloodrunner.plist"
-    rm -rf "$HOME/Library/Caches/io.github.jonathansigg.bloodrunner" "$HOME/Library/Saved Application State/io.github.jonathansigg.bloodrunner.savedState" "$HOME/Library/HTTPStorages/io.github.jonathansigg.bloodrunner"
+    rm -f "$HOME/Library/Application Support/bloodrunner-panic.json" "$HOME/Library/Preferences/io.github.bloodapps.bloodrunner.plist"
+    rm -rf "$HOME/Library/Caches/io.github.bloodapps.bloodrunner" "$HOME/Library/Saved Application State/io.github.bloodapps.bloodrunner.savedState" "$HOME/Library/HTTPStorages/io.github.bloodapps.bloodrunner"
     say 'Deleted models, chats and settings.'
     [ -d "$models" ] && say "Files that are not from BloodRunner were kept in $models" ;;
   *) [ -n "$found" ] && say 'Kept them. Reinstalling picks them up again.' ;;

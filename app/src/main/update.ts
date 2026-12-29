@@ -135,7 +135,7 @@ export async function installUpdate(info: UpdateInfo, progress: (done: number, t
       'put() {',
       '  mkdir -p "$vol" && hdiutil attach -quiet -nobrowse -readonly -mountpoint "$vol" "$dmg" || return 1',
       '  new="$vol/BloodRunner.app"',
-      '  [ "$(/usr/libexec/PlistBuddy -c "Print :CFBundleIdentifier" "$new/Contents/Info.plist")" = io.github.jonathansigg.bloodrunner ] && codesign --verify --deep --strict "$new" || return 1',
+      '  [ "$(/usr/libexec/PlistBuddy -c "Print :CFBundleIdentifier" "$new/Contents/Info.plist")" = io.github.bloodapps.bloodrunner ] && codesign --verify --deep --strict "$new" || return 1',
       '  ditto "$new" "$work/BloodRunner.app" || return 1',
       '  mv "$app" "$work/old.app" || return 1',
       '  mv "$work/BloodRunner.app" "$app" || { mv "$work/old.app" "$app"; return 1; }',

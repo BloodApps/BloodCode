@@ -95,4 +95,4 @@ Some of these builds store experts in the formats IQ1_S or IQ1_M. The engine can
 
 ## Ask for another model
 
-The engine is written for specific model architectures, so support for a new one is real work. Open a [model support request](https://github.com/jonathansigg/BloodRunner/issues/new?template=model_support.yml).
+The engine is written for specific model architectures, so support for a new one is real work. Open a [model support request](https://github.com/BloodApps/BloodRunner/issues/new?template=model_support.yml).
