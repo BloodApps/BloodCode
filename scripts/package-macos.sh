@@ -8,14 +8,14 @@ ELECTRON_SHA256=d080c3b05a01bd16137f2c12ab9ebf083c577757fe846844ba325bafa8e8bdf4
 MOLTENVK_VERSION=1.4.2
 MOLTENVK_TAR=MoltenVK-macos.tar
 MOLTENVK_SHA256=f95765a6229cb7b915990a2890ce12ebe36a730b021545d3d52ae69ce4c4024e
-APP_ID=org.localmaxxer.app
-NAME=LocalMaxxer-macos-arm64.dmg
+APP_ID=io.github.jonathansigg.bloodrunner
+NAME=BloodRunner-macos-arm64.dmg
 SIGN="${LMX_SIGN_ID:--}"
 keychain=""
 
 [ "$(uname -s)" = Darwin ] && [ "$(uname -m)" = arm64 ] || { echo "Run this on a Mac with Apple Silicon." >&2; exit 1; }
 version=$(sed -n 's/^ *"version": *"\([^"]*\)".*/\1/p' "$ROOT/app/package.json" | head -1)
-echo "Packaging LocalMaxxer $version for Apple Silicon"
+echo "Packaging BloodRunner $version for Apple Silicon"
 
 if [ -z "${LMX_SKIP_BUILD:-}" ]; then
   (cd "$ROOT/app" && npm ci --ignore-scripts && npm run build)
@@ -40,43 +40,42 @@ stage="$work/stage"
 mkdir -p "$stage" "$work/electron" "$work/moltenvk"
 ditto -x -k "$work/electron.zip" "$work/electron"
 tar -xf "$work/moltenvk.tar" -C "$work/moltenvk"
-bundle="$stage/LocalMaxxer.app"
+bundle="$stage/BloodRunner.app"
 mv "$work/electron/Electron.app" "$bundle"
 in="$bundle/Contents"
 res="$in/Resources"
-mv "$in/MacOS/Electron" "$in/MacOS/LocalMaxxer"
+mv "$in/MacOS/Electron" "$in/MacOS/BloodRunner"
 rm -rf "$res/default_app.asar" "$res/electron.icns"
 
 plist() { /usr/libexec/PlistBuddy -c "$2" "$1" >/dev/null 2>&1; }
 put() { plist "$1" "Set :$2 $3" || plist "$1" "Add :$2 string $3"; }
 info="$in/Info.plist"
-put "$info" CFBundleName LocalMaxxer
-put "$info" CFBundleDisplayName LocalMaxxer
-put "$info" CFBundleExecutable LocalMaxxer
+put "$info" CFBundleName BloodRunner
+put "$info" CFBundleDisplayName BloodRunner
+put "$info" CFBundleExecutable BloodRunner
 put "$info" CFBundleIdentifier "$APP_ID"
 put "$info" CFBundleIconFile icon.icns
-put "$info" CFBundleIconName LocalMaxxer
 put "$info" CFBundleShortVersionString "$version"
 put "$info" CFBundleVersion "$version"
 put "$info" LSApplicationCategoryType public.app-category.productivity
-put "$info" NSHumanReadableCopyright "LocalMaxxer contributors"
-put "$info" NSMicrophoneUsageDescription "LocalMaxxer turns your voice into text on this Mac. The recording never leaves it."
-put "$info" NSAppleEventsUsageDescription "PC Maxxer opens and controls apps when you ask it to."
-put "$info" NSDocumentsFolderUsageDescription "LocalMaxxer keeps the files the AI makes for you in Documents/LocalMaxxer."
+put "$info" NSHumanReadableCopyright "BloodRunner contributors"
+put "$info" NSMicrophoneUsageDescription "BloodRunner turns your voice into text on this Mac. The recording never leaves it."
+put "$info" NSAppleEventsUsageDescription "PC Runner opens and controls apps when you ask it to."
+put "$info" NSDocumentsFolderUsageDescription "BloodRunner keeps the files the AI makes for you in Documents/BloodRunner."
 put "$info" NSDesktopFolderUsageDescription "The AI can work with files on your Desktop when you ask it to."
 put "$info" NSDownloadsFolderUsageDescription "The AI can work with files in your Downloads when you ask it to."
-for k in ElectronAsarIntegrity NSCameraUsageDescription NSBluetoothAlwaysUsageDescription NSBluetoothPeripheralUsageDescription NSAudioCaptureUsageDescription; do plist "$info" "Delete :$k" || true; done
+for k in CFBundleIconName ElectronAsarIntegrity NSCameraUsageDescription NSBluetoothAlwaysUsageDescription NSBluetoothPeripheralUsageDescription NSAudioCaptureUsageDescription; do plist "$info" "Delete :$k" || true; done
 
 for old in "$in/Frameworks/Electron Helper"*.app; do
   kind="$(basename "$old" .app)"
   kind="${kind#Electron Helper}"
-  new="$in/Frameworks/LocalMaxxer Helper$kind.app"
+  new="$in/Frameworks/BloodRunner Helper$kind.app"
   mv "$old" "$new"
-  mv "$new/Contents/MacOS/Electron Helper$kind" "$new/Contents/MacOS/LocalMaxxer Helper$kind"
+  mv "$new/Contents/MacOS/Electron Helper$kind" "$new/Contents/MacOS/BloodRunner Helper$kind"
   tail="$(printf '%s' "$kind" | tr -d ' ()' | tr '[:upper:]' '[:lower:]')"
-  put "$new/Contents/Info.plist" CFBundleName "LocalMaxxer Helper$kind"
-  put "$new/Contents/Info.plist" CFBundleDisplayName "LocalMaxxer Helper$kind"
-  put "$new/Contents/Info.plist" CFBundleExecutable "LocalMaxxer Helper$kind"
+  put "$new/Contents/Info.plist" CFBundleName "BloodRunner Helper$kind"
+  put "$new/Contents/Info.plist" CFBundleDisplayName "BloodRunner Helper$kind"
+  put "$new/Contents/Info.plist" CFBundleExecutable "BloodRunner Helper$kind"
   put "$new/Contents/Info.plist" CFBundleIdentifier "$APP_ID.helper${tail:+.$tail}"
 done
 
@@ -91,7 +90,6 @@ node -e '
 cp -R "$ROOT/app/dist" "$ROOT/app/ui" "$app/"
 cp "$ROOT/app/assets/icon.png" "$app/assets/"
 cp "$ROOT/app/assets/icon.icns" "$res/icon.icns"
-cp "$ROOT/app/assets/icon.car" "$res/Assets.car"
 cp "$engine" "$res/engine/lmx-engine"
 strip -x "$res/engine/lmx-engine" 2>/dev/null || true
 chmod 755 "$res/engine/lmx-engine"
@@ -133,14 +131,14 @@ if [ "$SIGN" = - ]; then echo "Signed without a certificate"; else echo "Signed 
 
 mkdir -p "$OUT"
 if [ -n "${LMX_APP_ONLY:-}" ]; then
-  rm -rf "$OUT/LocalMaxxer.app"
-  ditto "$bundle" "$OUT/LocalMaxxer.app"
-  echo "Done: $OUT/LocalMaxxer.app"
+  rm -rf "$OUT/BloodRunner.app"
+  ditto "$bundle" "$OUT/BloodRunner.app"
+  echo "Done: $OUT/BloodRunner.app"
   exit 0
 fi
 ln -s /Applications "$stage/Applications"
 rm -f "$OUT/$NAME"
-hdiutil create -quiet -volname LocalMaxxer -srcfolder "$stage" -fs HFS+ -format ULMO -ov "$OUT/$NAME"
+hdiutil create -quiet -volname BloodRunner -srcfolder "$stage" -fs HFS+ -format ULMO -ov "$OUT/$NAME"
 (cd "$OUT" && shasum -a 256 "$NAME" > "$NAME.sha256")
 echo "Done: $OUT/$NAME ($(du -m "$OUT/$NAME" | cut -f1) MB)"
 echo "SHA-256: $(cut -d' ' -f1 "$OUT/$NAME.sha256")"

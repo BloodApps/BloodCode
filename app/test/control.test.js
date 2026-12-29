@@ -120,7 +120,7 @@ test('folders follow the environment', () => {
   if (process.platform !== 'linux') return;
   const { XDG_DATA_HOME } = process.env;
   process.env.XDG_DATA_HOME = '/data';
-  assert.equal(defaultModelsDir(true), '/data/LocalMaxxer/models');
+  assert.equal(defaultModelsDir(true), '/data/BloodRunner/models');
   if (XDG_DATA_HOME === undefined) delete process.env.XDG_DATA_HOME;
   else process.env.XDG_DATA_HOME = XDG_DATA_HOME;
 });
@@ -225,7 +225,7 @@ test('a socket left by a crash does not block anyone', posix, async () => {
 
 test('a second command waits, and the app starts even if one holds on', posix, async () => {
   const sock = controlPath(process.env.LMX_PROFILE);
-  const other = net.createServer((s) => s.write('{"localmaxxer":1,"app":false}\n')).listen(sock);
+  const other = net.createServer((s) => s.write('{"bloodrunner":1,"app":false}\n')).listen(sock);
   await once(other, 'listening');
   const l = await link({ waitMs: 200 });
   await assert.rejects(l.run('settings.set', { key: 'theme', value: 'light' }), /Another lmx command/);
@@ -390,7 +390,7 @@ test('a reused pid is never stopped', posix, async () => {
 
 /** Another command that has the files. */
 async function holder() {
-  const s = net.createServer((c) => c.on('error', () => {}).write('{"localmaxxer":1,"app":false}\n')).listen(controlPath(process.env.LMX_PROFILE));
+  const s = net.createServer((c) => c.on('error', () => {}).write('{"bloodrunner":1,"app":false}\n')).listen(controlPath(process.env.LMX_PROFILE));
   servers.push(s);
   await once(s, 'listening');
   return s;
@@ -567,7 +567,7 @@ test('a folder that others can write to is not trusted', posix, async () => {
   fs.mkdirSync(path.dirname(sock));
   fs.chmodSync(path.dirname(sock), 0o777);
   let asked = 0;
-  const s = net.createServer((c) => (asked++, c.on('error', () => {}).write('{"localmaxxer":1,"app":true}\n'))).listen(sock);
+  const s = net.createServer((c) => (asked++, c.on('error', () => {}).write('{"bloodrunner":1,"app":true}\n'))).listen(sock);
   try {
     await once(s, 'listening');
     await assert.rejects(link(), /not a private folder of yours/);

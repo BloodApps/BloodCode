@@ -94,7 +94,7 @@ export async function taken(port: number): Promise<string> {
 function explain(said: string, port: number): string {
   if (!/^cannot bind/.test(said)) return said;
   if (/os error (98|48|10048)\b/.test(said)) return `Port ${port} is in use by another program. Pick another one with lmx launch --port N`;
-  if (/os error (13|10013)\b/.test(said)) return `LocalMaxxer may not use port ${port}. Pick another one, for example: lmx launch --port 8788`;
+  if (/os error (13|10013)\b/.test(said)) return `BloodRunner may not use port ${port}. Pick another one, for example: lmx launch --port 8788`;
   return said;
 }
 

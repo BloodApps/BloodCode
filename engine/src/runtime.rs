@@ -2647,7 +2647,7 @@ pub fn generate_agent(engine: Arc<Engine>, id: String, mut messages: Vec<ChatMes
             messages = s.with(&format!("{PC_TASK}{task}"));
         }
         if first_turn {
-            ipc::send(&Json::obj().set("type", "skill").set("id", &id).set("name", "pc").set("label", "PC Maxxer"));
+            ipc::send(&Json::obj().set("type", "skill").set("id", &id).set("name", "pc").set("label", "PC Runner"));
         }
         1
     } else if video_skill {

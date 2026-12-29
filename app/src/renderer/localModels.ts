@@ -31,7 +31,7 @@ export function localMemory(m: ModelRec, shared: boolean): string {
 }
 
 export function localNotReady(m: ModelRec): string {
-  return m.problem ?? (m.runs === false ? `This model cannot run on this ${PC}.` : 'LocalMaxxer cannot find or read the model file. Check Settings → Models.');
+  return m.problem ?? (m.runs === false ? `This model cannot run on this ${PC}.` : 'BloodRunner cannot find or read the model file. Check Settings → Models.');
 }
 
 function estimate(d: LocalDetails, deps: LocalDeps): string[] {
@@ -49,7 +49,7 @@ function estimate(d: LocalDetails, deps: LocalDeps): string[] {
       ? 'That is more than it has, so parts would be read from disk while it answers, which is slow, or it may not run.'
       : 'That should fit, though chats need some memory too.',
   ];
-  if (d.perLayerBytes > 0) out.push(`The lookup table is another ${fmt(gib(d.perLayerBytes), 1)} GB. LocalMaxxer reads it from disk as needed, so it does not have to fit in memory.`);
+  if (d.perLayerBytes > 0) out.push(`The lookup table is another ${fmt(gib(d.perLayerBytes), 1)} GB. BloodRunner reads it from disk as needed, so it does not have to fit in memory.`);
   return out;
 }
 
@@ -167,7 +167,7 @@ export function createLocalModels(deps: LocalDeps) {
         ...(checking ? [progress] : d.check === 'unverified' ? [button('Check file', 'btn-ghost lm-checkbtn', () => void verify())] : []),
         h('div', { class: 'lm-mem' }, ...estimate(d, deps).map((t) => h('p', { class: 'lm-text' }, t))),
         ...(d.existing ? [h('p', { class: 'lm-text' }, `This file is already in your list as “${d.existing.name}”. Importing it updates that entry.`)] : []),
-        ...(d.erasable ? [h('p', { class: 'lm-text warn' }, 'This file is inside one of LocalMaxxer’s own folders. “Erase everything” in Settings would delete it too.')] : []),
+        ...(d.erasable ? [h('p', { class: 'lm-text warn' }, 'This file is inside one of BloodRunner’s own folders. “Erase everything” in Settings would delete it too.')] : []),
         ...(error ? [note('bad', 'alert', error)] : []),
       );
       sync();
@@ -242,7 +242,7 @@ export function createLocalModels(deps: LocalDeps) {
           deps.use(model.id);
           deps.showChat();
         }));
-      } else status.textContent = rec ? localNotReady(rec) : 'It cannot be used yet. Restart LocalMaxxer if it does not show up.';
+      } else status.textContent = rec ? localNotReady(rec) : 'It cannot be used yet. Restart BloodRunner if it does not show up.';
     });
   }
 

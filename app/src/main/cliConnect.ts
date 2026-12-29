@@ -94,7 +94,7 @@ export async function connect(request: ConnectRequest, c: ConnectContext): Promi
   const ask = !request.write && c.d.tty && !c.json;
   if (!request.write) {
     if (!ask) {
-      c.show({ configDir: dir, baseURL, models, context: context ?? null, written: false }, () => [...plan, `Nothing was written. To add LocalMaxxer to ${clean(path.join(dir, 'opencode.json'))}, run lmx connect opencode --write.`]);
+      c.show({ configDir: dir, baseURL, models, context: context ?? null, written: false }, () => [...plan, `Nothing was written. To add BloodRunner to ${clean(path.join(dir, 'opencode.json'))}, run lmx connect opencode --write.`]);
       return 0;
     }
     plan.forEach((l) => c.print(l));

@@ -125,21 +125,21 @@ export function icon(name: keyof typeof ICONS | string, size = 18): SVGElement {
   return s;
 }
 
-export const LOGO_ORANGE = '#EE6A1F';
-const LOGO_L = 'M12.5 17H18.5V41H27.5V47H12.5Z';
-const LOGO_M = 'M30.5 47V17H36.5L41 29L45.5 17H51.5V47H46V29.5L43 38H39L36 29.5V47Z';
+export const LOGO_RED = '#d0112b';
+const LOGO_DROP = 'M46 10C49 20 53 28 53 36.5A15.5 15.5 0 0 1 22 37.5C22 27 38 21 46 10Z';
+const LOGO_TRAIL = 'M10 27H20V32H10ZM13 37H18V42H13ZM10 47H22V52H10Z';
 
 export function logo(size = 32): SVGElement {
-  const s = svgEl('svg', { viewBox: '0 0 64 64', width: size, height: size, class: 'logo', role: 'img', 'aria-label': 'LocalMaxxer' });
-  s.appendChild(svgEl('rect', { x: 2, y: 2, width: 60, height: 60, rx: 14, fill: LOGO_ORANGE }));
-  s.appendChild(svgEl('path', { d: LOGO_L, fill: '#141413' }));
-  s.appendChild(svgEl('path', { d: LOGO_M, fill: '#141413' }));
+  const s = svgEl('svg', { viewBox: '0 0 64 64', width: size, height: size, class: 'logo', role: 'img', 'aria-label': 'BloodRunner' });
+  s.appendChild(svgEl('rect', { x: 2, y: 2, width: 60, height: 60, rx: 14, fill: LOGO_RED }));
+  s.appendChild(svgEl('path', { d: LOGO_DROP, fill: '#141413' }));
+  s.appendChild(svgEl('path', { d: LOGO_TRAIL, fill: '#141413' }));
   return s;
 }
 
 export function pcMark(size = 18): SVGElement {
   const s = svgEl('svg', { viewBox: '0 0 24 24', width: size, height: size, class: 'pc-mark', 'aria-hidden': 'true' });
-  s.appendChild(svgEl('rect', { x: 2, y: 3.5, width: 20, height: 13.5, rx: 2.6, fill: '#ff6a14' }));
+  s.appendChild(svgEl('rect', { x: 2, y: 3.5, width: 20, height: 13.5, rx: 2.6, fill: '#e01e37' }));
   s.appendChild(svgEl('path', { d: 'M8 21h8M12 17v4', fill: 'none', stroke: 'currentColor', 'stroke-width': 1.8, 'stroke-linecap': 'round' }));
   s.appendChild(svgEl('path', { d: 'M16.05 6.2L12.62 14.3L11.69 10.56L7.95 11.48Z', fill: '#141413', stroke: '#141413', 'stroke-width': 1.1, 'stroke-linejoin': 'round' }));
   return s;

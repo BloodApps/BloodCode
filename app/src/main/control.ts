@@ -18,7 +18,7 @@ export interface Core {
   api: ApiServer;
 }
 
-/** The objects that own the files of LocalMaxxer. The app and `lmx` build them the same way. */
+/** The objects that own the files of BloodRunner. The app and `lmx` build them the same way. */
 export function createCore(dir: () => string, packaged: boolean, workspace: () => string = defaultWorkspace): Core {
   const settings = new SettingsStore(() => path.join(dir(), 'settings.json'), { modelsDir: () => defaultModelsDir(packaged, dir()), agentWorkspace: workspace });
   const models = () => settings.modelsDir();
@@ -151,7 +151,7 @@ export class Control {
   private async set(key: string, value: unknown, signal: AbortSignal): Promise<SettingInfo> {
     const spec = specOf(key);
     if (!spec) throw new Error(/^variant\./.test(key) ? 'Choose the version of a model with: lmx models use' : `There is no setting called "${key}".`);
-    if (spec.readOnly) throw new Error(`${key} can only be changed in the app: open LocalMaxxer and choose the folder in its settings.`);
+    if (spec.readOnly) throw new Error(`${key} can only be changed in the app: open BloodRunner and choose the folder in its settings.`);
     const next = value === undefined ? undefined : parseSetting(spec, value);
     if (key === 'model' && typeof next === 'string') await this.use(next, undefined, signal);
     else {
@@ -504,7 +504,7 @@ const SHAPES: { [K in OpName]: Record<string, [Kind, boolean]> } = {
 const LIMITS: Record<string, [number, number, string]> = { port: [1, 65535, 'The port'], context: [2048, 1 << 20, 'The context size'], idleMins: [0, 100_000, 'The idle time in minutes'] };
 
 function check(op: unknown, args: unknown): asserts op is OpName {
-  if (typeof op !== 'string' || !Object.hasOwn(SHAPES, op)) throw new Error(`LocalMaxxer does not know the request "${String(op).slice(0, 60)}".`);
+  if (typeof op !== 'string' || !Object.hasOwn(SHAPES, op)) throw new Error(`BloodRunner does not know the request "${String(op).slice(0, 60)}".`);
   if (!args || typeof args !== 'object' || Array.isArray(args)) throw new Error(`The request "${op}" is not valid.`);
   const shape = SHAPES[op as OpName];
   const given = args as Record<string, unknown>;
@@ -533,9 +533,9 @@ const sleep = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
 export function controlPath(dir: string): string {
   const at = path.resolve(dir);
   const name = crypto.createHash('sha256').update(process.platform === 'win32' ? `${os.userInfo().username}\n${at.toLowerCase()}` : at).digest('hex').slice(0, 24);
-  if (process.platform === 'win32') return `\\\\.\\pipe\\localmaxxer-${name}`;
+  if (process.platform === 'win32') return `\\\\.\\pipe\\bloodrunner-${name}`;
   const file = path.join(at, 'control.sock');
-  return Buffer.byteLength(file) <= 100 ? file : path.join(os.tmpdir(), `localmaxxer-${process.getuid?.() ?? 0}`, `${name}.sock`);
+  return Buffer.byteLength(file) <= 100 ? file : path.join(os.tmpdir(), `bloodrunner-${process.getuid?.() ?? 0}`, `${name}.sock`);
 }
 
 function readyFolder(sock: string, dir: string): void {
@@ -615,8 +615,8 @@ function look(sock: string): Promise<Seen> {
       s.pause();
       s.off('data', hear);
       try {
-        const m = JSON.parse(text.slice(0, at)) as { localmaxxer?: unknown; app?: unknown };
-        if (m.localmaxxer !== 1) return end({ kind: 'silent' });
+        const m = JSON.parse(text.slice(0, at)) as { bloodrunner?: unknown; app?: unknown };
+        if (m.bloodrunner !== 1) return end({ kind: 'silent' });
         end({ kind: m.app === true ? 'app' : 'cli', socket: s });
       } catch {
         end({ kind: 'silent' });
@@ -626,7 +626,7 @@ function look(sock: string): Promise<Seen> {
   });
 }
 
-/** Listens on the socket. Whoever listens is the only one who writes the files of LocalMaxxer. */
+/** Listens on the socket. Whoever listens is the only one who writes the files of BloodRunner. */
 class Owner {
   private clients = new Set<net.Socket>();
   private ready: Promise<Control>;
@@ -642,7 +642,7 @@ class Owner {
   static listen(sock: string, app: boolean): Promise<Owner | null> {
     return new Promise((resolve, reject) => {
       const server = net.createServer();
-      server.once('error', (e: NodeJS.ErrnoException) => (e.code === 'EADDRINUSE' || (process.platform === 'win32' && e.code === 'EACCES') ? resolve(null) : reject(new Error(`LocalMaxxer could not open its control connection at ${sock} (${e.code ?? e.message}).`))));
+      server.once('error', (e: NodeJS.ErrnoException) => (e.code === 'EADDRINUSE' || (process.platform === 'win32' && e.code === 'EACCES') ? resolve(null) : reject(new Error(`BloodRunner could not open its control connection at ${sock} (${e.code ?? e.message}).`))));
       const owner = new Owner(server, app);
       const mask = process.platform === 'win32' ? 0 : process.umask(0o177);
       try {
@@ -675,7 +675,7 @@ class Owner {
       this.clients.delete(s);
       for (const c of open.values()) c.abort(new Error('The request was stopped.'));
     });
-    say(s, { localmaxxer: 1, app: this.app, pid: process.pid });
+    say(s, { bloodrunner: 1, app: this.app, pid: process.pid });
     onLines(s, MAX_REQUEST, (raw) => {
       const m = raw as { id?: unknown; op?: unknown; args?: unknown; cancel?: unknown } | null;
       if (!m || typeof m !== 'object' || !Number.isSafeInteger(m.id)) {
@@ -685,7 +685,7 @@ class Owner {
       const id = m.id as number;
       if (m.cancel === true) return open.get(id)?.abort(new Error('The request was stopped.'));
       const fail = (error: string) => say(s, { id, error });
-      if (!this.app) return fail('Another lmx command is changing LocalMaxxer right now.');
+      if (!this.app) return fail('Another lmx command is changing BloodRunner right now.');
       if (open.has(id) || open.size >= MAX_OPEN) return fail('Too many requests at once.');
       const stop = new AbortController();
       open.set(id, stop);
@@ -759,7 +759,7 @@ export class ControlHost {
       const got = await own(this.dir(), true, waitMs);
       if (got instanceof Owner) this.owner = got;
       else {
-        console.warn('Another lmx command still holds the settings. LocalMaxxer starts anyway and takes them over when it is done.');
+        console.warn('Another lmx command still holds the settings. BloodRunner starts anyway and takes them over when it is done.');
         void this.retry();
       }
     } catch (e) {
@@ -813,7 +813,7 @@ class Remote {
     };
     onLines(socket, MAX_ANSWER, (raw) => {
       const m = raw as { id?: number | null; result?: unknown; error?: string; progress?: Progress };
-      if (m.id === null) return end(m.error ?? 'LocalMaxxer refused the request.');
+      if (m.id === null) return end(m.error ?? 'BloodRunner refused the request.');
       const o = this.open.get(m.id as number);
       if (!o) return;
       if (m.progress) return o.progress?.(m.progress);
@@ -822,14 +822,14 @@ class Remote {
       else o.done(m.result as never);
     }, end);
     socket.on('error', () => {});
-    socket.on('close', () => end('LocalMaxxer was closed before it answered.'));
-    if (socket.destroyed) end('LocalMaxxer was closed before it answered.');
+    socket.on('close', () => end('BloodRunner was closed before it answered.'));
+    if (socket.destroyed) end('BloodRunner was closed before it answered.');
     else socket.resume();
   }
 
   run<K extends OpName>(op: K, args: Ops[K]['args'], progress?: (p: Progress) => void, signal?: AbortSignal): Promise<Ops[K]['result']> {
     return new Promise((resolve, reject) => {
-      if (this.gone) return reject(new Error('LocalMaxxer was closed before it answered.'));
+      if (this.gone) return reject(new Error('BloodRunner was closed before it answered.'));
       if (signal?.aborted) return reject(signal.reason as Error);
       const id = ++this.seq;
       const stop = () => say(this.socket, { id, cancel: true });
@@ -849,7 +849,7 @@ class Remote {
 /** The app started while `lmx` worked on its own, so the request has to go there. */
 class AppRuns extends Error {
   constructor(readonly socket: net.Socket) {
-    super('LocalMaxxer has started.');
+    super('BloodRunner has started.');
   }
 }
 
@@ -878,7 +878,7 @@ class Link implements ControlLink {
       const seen = await look(sock);
       if (seen.kind === 'app') return (this.remote = new Remote(seen.socket));
       if ('socket' in seen) seen.socket.destroy();
-      if (seen.kind === 'silent') throw new Error('LocalMaxxer is running but does not answer. Try again, or restart it.');
+      if (seen.kind === 'silent') throw new Error('BloodRunner is running but does not answer. Try again, or restart it.');
       if (seen.kind !== 'closed') return null;
       await sleep(50);
     }
@@ -892,7 +892,7 @@ class Link implements ControlLink {
 
   private async alone<T>(change: () => Promise<T>, signal: AbortSignal): Promise<T> {
     const got = await own(userDataDir(), false, this.waitMs, signal);
-    if (!got) throw new Error('Another lmx command is changing LocalMaxxer right now. Try again in a moment.');
+    if (!got) throw new Error('Another lmx command is changing BloodRunner right now. Try again in a moment.');
     if (!(got instanceof Owner)) throw new AppRuns(got);
     try {
       signal.throwIfAborted();

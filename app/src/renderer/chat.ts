@@ -711,9 +711,9 @@ export function runMain(root: HTMLElement, ctx: MainCtx, onRescan: () => void): 
     const pcIc = pcMark(16);
     pcIc.classList.toggle('dim', !pcNow);
     const pcPop = iconPop({
-          icon: pcIc, tip: m?.local ? 'PC Maxxer does not work with your own model files.' : !hasQwen4() ? 'PC Maxxer needs Qwen 4. Download it in Settings.' : !qwenPicked() ? 'PC Maxxer works with Qwen 4 only. Pick Qwen 4 first.' : pcNow ? 'PC Maxxer (Text): on' : 'PC Maxxer (Text): off', on: pcNow, disabled: !!active || !qwenPicked(), width: 320,
+          icon: pcIc, tip: m?.local ? 'PC Runner does not work with your own model files.' : !hasQwen4() ? 'PC Runner needs Qwen 4. Download it in Settings.' : !qwenPicked() ? 'PC Runner works with Qwen 4 only. Pick Qwen 4 first.' : pcNow ? 'PC Runner (Text): on' : 'PC Runner (Text): off', on: pcNow, disabled: !!active || !qwenPicked(), width: 320,
           sections: () => [{
-            title: 'PC Maxxer (Text)',
+            title: 'PC Runner (Text)',
             items: [
               { label: 'On', sub: 'Qwen 4 uses your computer: it reads the screen, clicks, types and opens apps while you watch. Esc stops it.', checked: pcNow, onClick: () => void setChatPc(true) },
               { label: 'Off', sub: 'A normal chat. Tools and files work as usual.', checked: !pcNow, onClick: () => void setChatPc(false) },
@@ -814,7 +814,7 @@ export function runMain(root: HTMLElement, ctx: MainCtx, onRescan: () => void): 
     renderSideTabs();
     renderChatList();
   }
-  const lockBtn = iconBtn('lock', 'Lock LocalMaxxer now', () => void lockOrSetup(), 'side-lock');
+  const lockBtn = iconBtn('lock', 'Lock BloodRunner now', () => void lockOrSetup(), 'side-lock');
   const sidebar = h('aside', { class: 'sidebar' },
     h('div', { class: 'side-top' },
       sideNewBtn,
@@ -1390,7 +1390,7 @@ export function runMain(root: HTMLElement, ctx: MainCtx, onRescan: () => void): 
         draw();
       } catch (err) {
         const name = err instanceof DOMException ? err.name : '';
-        toast(name === 'NotFoundError' ? `No microphone was found on this ${PC}. Plug one in to use voice typing.` : name === 'NotAllowedError' ? window.lmx.platform === 'win32' ? 'The microphone is blocked. Allow desktop apps to use it in Windows Settings → Privacy → Microphone.' : window.lmx.platform === 'darwin' ? 'The microphone is blocked. Allow LocalMaxxer in System Settings → Privacy & Security → Microphone.' : 'The microphone is blocked. Allow it in your sound settings.' : 'LocalMaxxer could not start the microphone.');
+        toast(name === 'NotFoundError' ? `No microphone was found on this ${PC}. Plug one in to use voice typing.` : name === 'NotAllowedError' ? window.lmx.platform === 'win32' ? 'The microphone is blocked. Allow desktop apps to use it in Windows Settings → Privacy → Microphone.' : window.lmx.platform === 'darwin' ? 'The microphone is blocked. Allow BloodRunner in System Settings → Privacy & Security → Microphone.' : 'The microphone is blocked. Allow it in your sound settings.' : 'BloodRunner could not start the microphone.');
       }
     };
     btn.addEventListener('mousedown', (e) => e.preventDefault());
@@ -2012,7 +2012,7 @@ export function runMain(root: HTMLElement, ctx: MainCtx, onRescan: () => void): 
       ),
       sec('privacy', 'lock', 'Privacy & security',
         h('div', { class: 'card set-card' },
-          setRow('App lock', store.vaultOn() ? 'On. LocalMaxxer asks for your PIN when it opens. Chats and jobs are stored encrypted (AES-256, key made from your PIN with scrypt). Three wrong PINs erase everything.' : 'Ask for a PIN when LocalMaxxer opens and keep chats and jobs encrypted on disk. Three wrong PINs erase everything.', h('button', {
+          setRow('App lock', store.vaultOn() ? 'On. BloodRunner asks for your PIN when it opens. Chats and jobs are stored encrypted (AES-256, key made from your PIN with scrypt). Three wrong PINs erase everything.' : 'Ask for a PIN when BloodRunner opens and keep chats and jobs encrypted on disk. Three wrong PINs erase everything.', h('button', {
             class: `switch ${store.vaultOn() ? 'on' : ''}`, role: 'switch', 'aria-checked': String(store.vaultOn()), type: 'button',
             onclick: async () => {
               if (!store.vaultOn()) {
@@ -2022,7 +2022,7 @@ export function runMain(root: HTMLElement, ctx: MainCtx, onRescan: () => void): 
                   if (done) store.useVault(data);
                   return done;
                 });
-                if (ok) toast('App lock is on. LocalMaxxer restarts once to remove the old unencrypted copies.');
+                if (ok) toast('App lock is on. BloodRunner restarts once to remove the old unencrypted copies.');
               } else {
                 const ok = await askPin('Turn off the app lock', 'Enter your PIN. Chats are then stored without encryption.', async (pin) => {
                   store.flushNow();
@@ -2043,7 +2043,7 @@ export function runMain(root: HTMLElement, ctx: MainCtx, onRescan: () => void): 
           store.vaultOn() ? setRow('Lock now', 'Closes your chats until the PIN is entered again.', h('button', { class: 'btn btn-sm btn-ghost', type: 'button', onclick: () => { store.flushNow(); window.setTimeout(() => void window.lmx.lockNow(), 450); } }, icon('lock', 14), 'Lock')) : null,
         ),
         h('div', { class: 'card set-card danger-card' },
-          setRow('Panic: erase everything', `Deletes every downloaded model, all chats and jobs, the agent browser profile, settings and caches from this ${PC}, then restarts LocalMaxxer like new. Files made by AI models in your folders stay.`, h('button', { class: 'btn btn-sm btn-danger', type: 'button', disabled: !!active, onclick: () => void confirmPanic() }, icon('alert', 14), 'Erase everything')),
+          setRow('Panic: erase everything', `Deletes every downloaded model, all chats and jobs, the agent browser profile, settings and caches from this ${PC}, then restarts BloodRunner like new. Files made by AI models in your folders stay.`, h('button', { class: 'btn btn-sm btn-danger', type: 'button', disabled: !!active, onclick: () => void confirmPanic() }, icon('alert', 14), 'Erase everything')),
         ),
       ),
       sec('look', 'palette', 'Appearance',
@@ -2137,7 +2137,7 @@ export function runMain(root: HTMLElement, ctx: MainCtx, onRescan: () => void): 
       notes.textContent = news ? upd!.notes : '';
       side.replaceChildren(...(
         stage === 'load' ? [state('', total ? `${fmt(pct)}% · ${mb(done)} of ${mb(total)} MB` : 'Downloading')]
-        : stage === 'install' ? [state('new', 'Installing. LocalMaxxer restarts by itself.')]
+        : stage === 'install' ? [state('new', 'Installing. BloodRunner restarts by itself.')]
         : stage === 'check' ? [h('button', { class: 'btn btn-sm btn-ghost', type: 'button', disabled: true }, h('span', { class: 'spinner-xs' }), 'Checking')]
         : error ? [state('bad', error), h('button', { class: 'btn btn-sm btn-ghost', type: 'button', onclick: () => void (upd?.newer && upd.installable ? install() : check()) }, icon('refresh', 14), 'Try again')]
         : upd?.newer && upd.asset && upd.installable ? [state('new', `Version ${upd.latest} is here`), h('button', { class: 'btn btn-sm btn-primary', type: 'button', onclick: () => void install() }, icon('download', 14), `Update · ${mb(upd.asset.size)} MB`)]
@@ -2150,7 +2150,7 @@ export function runMain(root: HTMLElement, ctx: MainCtx, onRescan: () => void): 
     return h('div', { class: 'card ver' },
       h('div', { class: 'ver-row' },
         h('div', { class: 'ver-logo' }, logo(46)),
-        h('div', { class: 'ver-main' }, h('div', { class: 'ver-name' }, 'LocalMaxxer'), num),
+        h('div', { class: 'ver-main' }, h('div', { class: 'ver-name' }, 'BloodRunner'), num),
         side),
       notes, bar);
   }
@@ -2295,12 +2295,12 @@ export function runMain(root: HTMLElement, ctx: MainCtx, onRescan: () => void): 
           ok ? h('span', { class: 'pcp-ok' }, 'Allowed') : h('button', { class: 'btn btn-sm', type: 'button', onclick: async () => { await window.lmx.pcPermissionAsk(kind); void recheck(); } }, label),
         );
       const body = h('div', { class: 'pcp-rows' });
-      const status = h('p', { class: 'pcp-note' }, 'After you switch LocalMaxxer on in System Settings, come back and press Check again. Already on? Switch it off and on again.');
+      const status = h('p', { class: 'pcp-note' }, 'After you switch BloodRunner on in System Settings, come back and press Check again. Already on? Switch it off and on again.');
       const render = (st: { accessibility: boolean; microphone: string }) => {
         body.replaceChildren(
           row('Accessibility', 'Required. Lets Qwen 4 read app windows, click and type.', st.accessibility, 'Open Settings', 'accessibility'),
           ...(voice ? [row('Microphone', 'Required for voice. Your voice is turned into text on this Mac.', st.microphone === 'granted', 'Allow', 'microphone')] : []),
-          row('Input Monitoring', 'Optional. Lets the Esc key stop PC Maxxer. The Stop button always works.', false, 'Open Settings', 'input'),
+          row('Input Monitoring', 'Optional. Lets the Esc key stop PC Runner. The Stop button always works.', false, 'Open Settings', 'input'),
         );
       };
       const recheck = async () => {
@@ -2312,7 +2312,7 @@ export function runMain(root: HTMLElement, ctx: MainCtx, onRescan: () => void): 
       render(s);
       const back = h('div', { class: 'modal-back' }, h('div', { class: 'modal pcp' },
         h('button', { class: 'modal-x', type: 'button', 'aria-label': 'Close', onclick: () => finish(false) }, icon('close', 15)),
-        h('div', { class: 'pcp-head' }, pcMark(22), h('h3', null, 'Let PC Maxxer use your Mac')),
+        h('div', { class: 'pcp-head' }, pcMark(22), h('h3', null, 'Let PC Runner use your Mac')),
         h('p', { class: 'pcp-sub' }, 'macOS asks you to allow this once. Everything stays on your Mac.'),
         body,
         status,
@@ -2326,16 +2326,16 @@ export function runMain(root: HTMLElement, ctx: MainCtx, onRescan: () => void): 
     if (!(await pcAllowed(true))) return;
     const q = pcModel();
     if (!q || !hasQwen4()) {
-      toast('PC Maxxer (Voice) needs Qwen 4. Download it in Settings → Models first.');
+      toast('PC Runner (Voice) needs Qwen 4. Download it in Settings → Models first.');
       return;
     }
     if (!qwenPicked()) {
-      toast('PC Maxxer works with Qwen 4 only. Pick Qwen 4 first.');
+      toast('PC Runner works with Qwen 4 only. Pick Qwen 4 first.');
       return;
     }
     const v = voiceVariant();
     if (v === 'off') {
-      toast('Pick a voice model in Settings → Voice so you can talk to PC Maxxer.');
+      toast('Pick a voice model in Settings → Voice so you can talk to PC Runner.');
       openSettingsAt('voice');
       return;
     }
@@ -2346,7 +2346,7 @@ export function runMain(root: HTMLElement, ctx: MainCtx, onRescan: () => void): 
       return;
     }
     if (!(await microphones()).length) {
-      toast(`No microphone was found on this ${PC}. Plug one in to use PC Maxxer (Voice).`);
+      toast(`No microphone was found on this ${PC}. Plug one in to use PC Runner (Voice).`);
       return;
     }
     if (active || imageRun) {
@@ -2360,7 +2360,7 @@ export function runMain(root: HTMLElement, ctx: MainCtx, onRescan: () => void): 
       mic: store.load<string>('micId', 'default'),
       gen: { model: q.id, variant: variantOf(q.id) ?? undefined, context: Math.max(contextLen(), Math.min(PC_MIN_CTX, ctxMax())), turbo: turboOf(q.id), think_limit: THINK[thinkLimit()] },
     });
-    if (!ok) toast('PC Maxxer (Voice) could not start. Is the engine running?');
+    if (!ok) toast('PC Runner (Voice) could not start. Is the engine running?');
   }
   window.addEventListener('lmx:pcvoice', () => void startVoicePc());
   window.addEventListener('lmx:update-now', (e) => {
@@ -2374,11 +2374,11 @@ export function runMain(root: HTMLElement, ctx: MainCtx, onRescan: () => void): 
       const q = pcModel();
       if (!(await pcAllowed(false))) return;
       if (!q || !hasQwen4()) {
-        toast('PC Maxxer needs Qwen 4. Download it in Settings → Models first.');
+        toast('PC Runner needs Qwen 4. Download it in Settings → Models first.');
         return;
       }
       if (!qwenPicked()) {
-        toast('PC Maxxer works with Qwen 4 only. Pick Qwen 4 first.');
+        toast('PC Runner works with Qwen 4 only. Pick Qwen 4 first.');
         return;
       }
     }
@@ -2388,7 +2388,7 @@ export function runMain(root: HTMLElement, ctx: MainCtx, onRescan: () => void): 
     } else {
       pcOn = v;
     }
-    toast(v ? 'PC Maxxer (Text) on: Qwen 4 uses your computer in this chat. Esc stops it.' : 'PC Maxxer (Text) off: back to a normal chat.');
+    toast(v ? 'PC Runner (Text) on: Qwen 4 uses your computer in this chat. Esc stops it.' : 'PC Runner (Text) off: back to a normal chat.');
     renderAll();
   }
   function newChat() {
@@ -2505,11 +2505,11 @@ export function runMain(root: HTMLElement, ctx: MainCtx, onRescan: () => void): 
       const q = pcModel();
       if (!(await pcAllowed(false))) return;
       if (!q || !downloaded.has(q.id)) {
-        toast('PC Maxxer needs Qwen 4. Download it in Settings → Models first.');
+        toast('PC Runner needs Qwen 4. Download it in Settings → Models first.');
         return;
       }
       if (!qwenPicked()) {
-        toast('PC Maxxer works with Qwen 4 only. Pick Qwen 4 first.');
+        toast('PC Runner works with Qwen 4 only. Pick Qwen 4 first.');
         return;
       }
     }
@@ -3191,7 +3191,7 @@ export function runMain(root: HTMLElement, ctx: MainCtx, onRescan: () => void): 
     saveJobs();
     if (status !== 'stopped' && (document.hidden || current !== chat)) {
       try {
-        const n = new Notification(status === 'done' ? `${j.name} is ready` : `${j.name} failed`, { body: msg.text.replace(/[#*`>|_]/g, '').replace(/\s+/g, ' ').trim().slice(0, 160) || 'Open LocalMaxxer to see the result.' });
+        const n = new Notification(status === 'done' ? `${j.name} is ready` : `${j.name} failed`, { body: msg.text.replace(/[#*`>|_]/g, '').replace(/\s+/g, ' ').trim().slice(0, 160) || 'Open BloodRunner to see the result.' });
         n.onclick = () => {
           window.focus();
           openChat(chat);

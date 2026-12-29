@@ -34,7 +34,7 @@ const MEMORY_CHARS = 2400;
 const PRIME_WAIT = 60_000;
 const NOISE = /^(?:\[.*\]|\(.*\)|[\s.!?…]*|(?:thank you|thanks for watching|you|bye|uh+|um+|hm+|mm+)[\s.!?]*)$/i;
 
-const VOICE_NOTE = 'PC Maxxer (Voice): the user speaks to you and sees your reply as a small caption on their screen. Do the task on the computer. When done, reply with at most 8 plain words, like: Done, Paint has a red circle. No markdown, lists or emoji. Any question to the user must be under 10 words.';
+const VOICE_NOTE = 'PC Runner (Voice): the user speaks to you and sees your reply as a small caption on their screen. Do the task on the computer. When done, reply with at most 8 plain words, like: Done, Paint has a red circle. No markdown, lists or emoji. Any question to the user must be under 10 words.';
 
 const webPrefs = (preload: boolean) => ({
   ...(preload ? { preload: path.join(__dirname, 'pcOverlayPreload.js') } : {}),
@@ -191,7 +191,7 @@ export class PcOverlay {
       type: process.platform === 'darwin' ? 'panel' : 'toolbar',
       ...(process.platform === 'darwin' ? { enableLargerThanScreen: true } : {}),
       show: false,
-      title: o.title ?? 'PC Maxxer',
+      title: o.title ?? 'PC Runner',
       webPreferences: webPrefs(o.preload),
     });
     win.setAlwaysOnTop(true, 'screen-saver');
@@ -383,7 +383,7 @@ export class PcOverlay {
     }
     this.orbFor = kind;
     this.wide = false;
-    const o = this.overlayWindow({ w: this.orbWidth(), h: ORB_H, focusable: true, clickThrough: false, url: `pc-overlay.html?orb=${kind}`, preload: true, title: kind === 'voice' ? 'PC Maxxer (Voice)' : 'PC Maxxer (Text)' });
+    const o = this.overlayWindow({ w: this.orbWidth(), h: ORB_H, focusable: true, clickThrough: false, url: `pc-overlay.html?orb=${kind}`, preload: true, title: kind === 'voice' ? 'PC Runner (Voice)' : 'PC Runner (Text)' });
     if (FORWARD) o.setIgnoreMouseEvents(true, { forward: true });
     o.on('closed', () => {
       if (this.orb === o) this.orb = null;

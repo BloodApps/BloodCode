@@ -79,7 +79,7 @@ function engineRequest(msg: Record<string, unknown>, types: string[], ms: number
 const pcOverlay = new PcOverlay(ORIGIN, (m) => engine?.send(m) ?? false, engineRequest, (m) => toUI(m));
 
 const userData = (): string => app.getPath('userData');
-const core = createCore(userData, app.isPackaged, () => path.join(app.getPath('documents'), 'LocalMaxxer'));
+const core = createCore(userData, app.isPackaged, () => path.join(app.getPath('documents'), 'BloodRunner'));
 const { settings, downloads, localModels, api: apiServer } = core;
 const modelsDir = (): string => settings.modelsDir();
 const engineExe = (): string => enginePath(app.isPackaged);
@@ -87,7 +87,7 @@ const answers = new Set<string>();
 const control = new Control(core, {
   app: true,
   engine: engineExe,
-  busy: () => (answers.size || ttsWait.size || pcOverlay.running() ? 'LocalMaxxer is working on an answer right now. Try again when it is done.' : null),
+  busy: () => (answers.size || ttsWait.size || pcOverlay.running() ? 'BloodRunner is working on an answer right now. Try again when it is done.' : null),
   unload: async (model) => {
     if (model !== undefined && loadedModel !== model && wantedModel !== model) return;
     engine?.send({ type: 'unload' });
@@ -181,7 +181,7 @@ const saveDirs = new Map<string, string>();
 function saveRoots(kind: 'Videos' | 'Images'): string[] {
   return ['home', 'documents', 'userData'].flatMap((n) => {
     try {
-      return [path.join(app.getPath(n as 'home'), n === 'userData' ? 'saved' : 'LocalMaxxer', kind)];
+      return [path.join(app.getPath(n as 'home'), n === 'userData' ? 'saved' : 'BloodRunner', kind)];
     } catch {
       return [];
     }
@@ -310,7 +310,7 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 
 function workspace(): string {
   if (settings.data.agentWorkspace) return settings.get('agentWorkspace') as string;
-  const dir = path.join(app.getPath('documents'), 'LocalMaxxer');
+  const dir = path.join(app.getPath('documents'), 'BloodRunner');
   try {
     fsSync.mkdirSync(dir, { recursive: true });
   } catch {
@@ -380,7 +380,7 @@ function createWindow(): void {
     minWidth: 980,
     minHeight: 660,
     show: false,
-    title: 'LocalMaxxer',
+    title: 'BloodRunner',
     ...(iconFile ? { icon: iconFile } : {}),
     backgroundColor: first.back,
     titleBarStyle: mac ? 'hiddenInset' : 'hidden',
@@ -559,8 +559,8 @@ function startEngine(): void {
   engine.start();
 }
 
-app.setName('LocalMaxxer');
-if (process.platform === 'win32') app.setAppUserModelId('LocalMaxxer');
+app.setName('BloodRunner');
+if (process.platform === 'win32') app.setAppUserModelId('BloodRunner');
 app.commandLine.appendSwitch('disable-features', 'MediaRouter,DialMediaRouteProvider,CastMediaRouteProvider,WebRtcHideLocalIpsWithMdns,GlobalMediaControls');
 app.commandLine.appendSwitch('force-webrtc-ip-handling-policy', 'disable_non_proxied_udp');
 const PURGE_FLAG = (): string => path.join(app.getPath('userData'), 'purge-local-storage');
@@ -751,7 +751,7 @@ ipcMain.handle('lmx:videoPrefs', (e, p: unknown) => {
       const id = typeof model === 'string' && model ? model : hfModelId(repo);
       try {
         const info = await repoInfo(repo, id);
-        if (!info.probe?.moe) return { ok: false, error: 'LocalMaxxer only runs mixture-of-experts (MoE) models, and this one is not MoE.' };
+        if (!info.probe?.moe) return { ok: false, error: 'BloodRunner only runs mixture-of-experts (MoE) models, and this one is not MoE.' };
         const v = info.variants.find((x) => x.id === variant);
         if (!v) return { ok: false, error: 'That version is no longer in the repository.' };
         downloads.register(v);

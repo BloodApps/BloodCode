@@ -124,9 +124,9 @@ export function cleanPrefs(all: unknown): Record<string, unknown> {
 
 export function userDataDir(): string {
   if (process.env.LMX_PROFILE) return path.resolve(process.env.LMX_PROFILE);
-  if (process.platform === 'win32') return path.join(process.env.APPDATA || path.join(os.homedir(), 'AppData', 'Roaming'), 'LocalMaxxer');
-  if (process.platform === 'darwin') return path.join(os.homedir(), 'Library', 'Application Support', 'LocalMaxxer');
-  return path.join(process.env.XDG_CONFIG_HOME || path.join(os.homedir(), '.config'), 'LocalMaxxer');
+  if (process.platform === 'win32') return path.join(process.env.APPDATA || path.join(os.homedir(), 'AppData', 'Roaming'), 'BloodRunner');
+  if (process.platform === 'darwin') return path.join(os.homedir(), 'Library', 'Application Support', 'BloodRunner');
+  return path.join(process.env.XDG_CONFIG_HOME || path.join(os.homedir(), '.config'), 'BloodRunner');
 }
 
 const ENGINE = process.platform === 'win32' ? 'lmx-engine.exe' : 'lmx-engine';
@@ -142,9 +142,9 @@ export function enginePath(packaged = isPackaged()): string {
 
 export function defaultModelsDir(packaged = isPackaged(), userData = userDataDir()): string {
   if (!packaged) return process.env.LMX_MODELS ? path.resolve(process.env.LMX_MODELS) : path.join(ROOT, 'models');
-  if (process.platform === 'win32') return path.join(process.env.LOCALAPPDATA ?? userData, 'LocalMaxxer', 'models');
-  if (process.platform === 'darwin') return path.join(os.homedir(), 'Library', 'Application Support', 'LocalMaxxer', 'models');
-  return path.join(process.env.XDG_DATA_HOME || path.join(os.homedir(), '.local', 'share'), 'LocalMaxxer', 'models');
+  if (process.platform === 'win32') return path.join(process.env.LOCALAPPDATA ?? userData, 'BloodRunner', 'models');
+  if (process.platform === 'darwin') return path.join(os.homedir(), 'Library', 'Application Support', 'BloodRunner', 'models');
+  return path.join(process.env.XDG_DATA_HOME || path.join(os.homedir(), '.local', 'share'), 'BloodRunner', 'models');
 }
 
 export function defaultWorkspace(): string {
@@ -157,7 +157,7 @@ export function defaultWorkspace(): string {
     } catch {
     }
   }
-  return path.join(docs, 'LocalMaxxer');
+  return path.join(docs, 'BloodRunner');
 }
 
 export function appVersion(): string {

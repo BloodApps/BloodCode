@@ -15,21 +15,21 @@
 #endif
 
 [Setup]
-AppId={{34B3DE08-3D5C-4257-A22F-D453CB2F9531}
-AppName=LocalMaxxer
+AppId={{F20E0013-5B09-4427-AFCA-EECE2B633554}
+AppName=BloodRunner
 AppVersion={#AppVersion}
-AppVerName=LocalMaxxer {#AppVersion}
-AppPublisher=LocalMaxxer contributors
-AppPublisherURL=https://github.com/LocalMaxxer/LocalMaxxer
-AppSupportURL=https://github.com/LocalMaxxer/LocalMaxxer/issues
-AppUpdatesURL=https://github.com/LocalMaxxer/LocalMaxxer/releases
+AppVerName=BloodRunner {#AppVersion}
+AppPublisher=BloodRunner contributors
+AppPublisherURL=https://github.com/jonathansigg/BloodRunner
+AppSupportURL=https://github.com/jonathansigg/BloodRunner/issues
+AppUpdatesURL=https://github.com/jonathansigg/BloodRunner/releases
 VersionInfoVersion={#AppVersion}
-VersionInfoCompany=LocalMaxxer contributors
-VersionInfoDescription=LocalMaxxer Setup
-VersionInfoProductName=LocalMaxxer
+VersionInfoCompany=BloodRunner contributors
+VersionInfoDescription=BloodRunner Setup
+VersionInfoProductName=BloodRunner
 VersionInfoProductVersion={#AppVersion}
-DefaultDirName={autopf}\LocalMaxxer
-DefaultGroupName=LocalMaxxer
+DefaultDirName={autopf}\BloodRunner
+DefaultGroupName=BloodRunner
 DisableProgramGroupPage=yes
 DisableWelcomePage=no
 DisableDirPage=no
@@ -42,10 +42,10 @@ ArchitecturesInstallIn64BitMode=x64compatible
 MinVersion=10.0
 WizardStyle=classic
 SetupIconFile={#IconFile}
-UninstallDisplayIcon={app}\LocalMaxxer.exe
-UninstallDisplayName=LocalMaxxer
+UninstallDisplayIcon={app}\BloodRunner.exe
+UninstallDisplayName=BloodRunner
 OutputDir={#OutDir}
-OutputBaseFilename=LocalMaxxer-Win64-Setup
+OutputBaseFilename=BloodRunner-Win64-Setup
 Compression=lzma2/ultra64
 SolidCompression=yes
 LZMAUseSeparateProcess=yes
@@ -68,12 +68,12 @@ Type: filesandordirs; Name: "{app}\resources\app"
 Source: "{#Stage}\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
 
 [Icons]
-Name: "{autoprograms}\LocalMaxxer"; Filename: "{app}\LocalMaxxer.exe"; IconFilename: "{app}\resources\app\assets\icon.ico"; Tasks: startmenu
-Name: "{autodesktop}\LocalMaxxer"; Filename: "{app}\LocalMaxxer.exe"; IconFilename: "{app}\resources\app\assets\icon.ico"; Tasks: desktopicon
+Name: "{autoprograms}\BloodRunner"; Filename: "{app}\BloodRunner.exe"; IconFilename: "{app}\resources\app\assets\icon.ico"; Tasks: startmenu
+Name: "{autodesktop}\BloodRunner"; Filename: "{app}\BloodRunner.exe"; IconFilename: "{app}\resources\app\assets\icon.ico"; Tasks: desktopicon
 
 [Run]
-Filename: "{win}\explorer.exe"; Parameters: """{app}\LocalMaxxer.exe"""; Description: "Launch LocalMaxxer"; Flags: nowait postinstall skipifsilent
-Filename: "{win}\explorer.exe"; Parameters: """{app}\LocalMaxxer.exe"""; Flags: nowait; Check: IsUpdate
+Filename: "{win}\explorer.exe"; Parameters: """{app}\BloodRunner.exe"""; Description: "Launch BloodRunner"; Flags: nowait postinstall skipifsilent
+Filename: "{win}\explorer.exe"; Parameters: """{app}\BloodRunner.exe"""; Flags: nowait; Check: IsUpdate
 
 [UninstallDelete]
 Type: filesandordirs; Name: "{app}\resources"
@@ -173,10 +173,10 @@ begin
     SetPath(False);
   if CurUninstallStep = usPostUninstall then
   begin
-    Data := ExpandConstant('{userappdata}\LocalMaxxer');
-    Models := ExpandConstant('{localappdata}\LocalMaxxer');
+    Data := ExpandConstant('{userappdata}\BloodRunner');
+    Models := ExpandConstant('{localappdata}\BloodRunner');
     if (not UninstallSilent) and (DirExists(Data) or DirExists(Models)) then
-      if MsgBox('Do you also want to delete your downloaded AI models, chats and settings?' + #13#10#13#10 + 'They are kept by default, so installing LocalMaxxer again picks them up. Deleting them cannot be undone.', mbConfirmation, MB_YESNO or MB_DEFBUTTON2) = IDYES then
+      if MsgBox('Do you also want to delete your downloaded AI models, chats and settings?' + #13#10#13#10 + 'They are kept by default, so installing BloodRunner again picks them up. Deleting them cannot be undone.', mbConfirmation, MB_YESNO or MB_DEFBUTTON2) = IDYES then
       begin
         DelTree(Data, True, True, True);
         DelTree(Models, True, True, True);

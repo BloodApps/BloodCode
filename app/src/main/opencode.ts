@@ -1,4 +1,4 @@
-// Adds LocalMaxxer as a provider to the user's global opencode config.
+// Adds BloodRunner as a provider to the user's global opencode config.
 // Node built-ins only, so that programs other than the app can use it.
 import * as fs from 'node:fs';
 import * as os from 'node:os';
@@ -16,7 +16,7 @@ export interface OpencodeResult {
   message: string;
 }
 
-const ID = 'localmaxxer';
+const ID = 'bloodrunner';
 /** `context` is what the api gives without being asked, `most` what it can always give. */
 const MODELS: Record<string, { name: string; context: number; most: number }> = {
   'qwen4-35b-a3b': { name: 'Qwen 4 35B-A3B', context: 32768, most: 1048576 },
@@ -68,7 +68,7 @@ const model2 = (id: string, context?: number): Obj => ({ name: MODELS[id].name, 
 
 function entry(baseURL: string, ids: string[], context?: number): Obj {
   const models = ids.map((id) => [id, { name: MODELS[id].name, tool_call: true, modalities: media(), limit: limit(id, context) }]);
-  return { npm: '@ai-sdk/openai-compatible', name: 'LocalMaxxer', options: { baseURL }, models: Object.fromEntries(models) };
+  return { npm: '@ai-sdk/openai-compatible', name: 'BloodRunner', options: { baseURL }, models: Object.fromEntries(models) };
 }
 
 function resolveLinks(file: string): string {
@@ -291,7 +291,7 @@ function hidden(configs: [string, string][]): string {
 export function addToOpencode(baseURL: string, downloaded: string[], dir: string = opencodeDir(), context?: number): OpencodeResult {
   try {
     const ids = downloaded.filter((id) => Object.hasOwn(MODELS, id));
-    if (!ids.length) throw new Refused('No model is downloaded yet. Download one in LocalMaxxer first, then try again.');
+    if (!ids.length) throw new Refused('No model is downloaded yet. Download one in BloodRunner first, then try again.');
     // opencode merges both, and the .jsonc wins.
     const jsonc = read(path.join(dir, 'opencode.jsonc'));
     const json = read(path.join(dir, 'opencode.json'));
@@ -325,13 +325,13 @@ export function addToOpencode(baseURL: string, downloaded: string[], dir: string
     });
     const hint = hidden(after);
 
-    if (!changes.length) return { ok: true, changed: false, files: [main.file], backups: [], message: `${main.file} already has LocalMaxxer at ${baseURL}, nothing changed. If opencode does not show it, restart opencode and pick the model with /models.${hint}` };
+    if (!changes.length) return { ok: true, changed: false, files: [main.file], backups: [], message: `${main.file} already has BloodRunner at ${baseURL}, nothing changed. If opencode does not show it, restart opencode and pick the model with /models.${hint}` };
     const saved = write(changes);
     const kept = saved.length ? ` The old version is saved as ${saved.map((f) => path.basename(f)).join(' and ')}.` : '';
     const files = changes.map(([c]) => c.file);
-    return { ok: true, changed: true, files, backups: saved, message: `Added LocalMaxxer (${baseURL}) to ${files.join(' and ')}.${kept} Restart opencode, then pick the model with /models.${hint}` };
+    return { ok: true, changed: true, files, backups: saved, message: `Added BloodRunner (${baseURL}) to ${files.join(' and ')}.${kept} Restart opencode, then pick the model with /models.${hint}` };
   } catch (e) {
     if (e instanceof Partial) return { ok: false, changed: true, files: e.files, backups: e.backups, message: e.message };
-    return { ok: false, changed: false, files: [], backups: [], message: e instanceof Refused ? `Nothing was added to opencode. ${e.message}` : `Could not add LocalMaxxer to opencode: ${why(e)}` };
+    return { ok: false, changed: false, files: [], backups: [], message: e instanceof Refused ? `Nothing was added to opencode. ${e.message}` : `Could not add BloodRunner to opencode: ${why(e)}` };
   }
 }

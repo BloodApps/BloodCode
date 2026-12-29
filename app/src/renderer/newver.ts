@@ -24,7 +24,7 @@ const LATE = 1500;
 
 type Rgb = [number, number, number];
 
-const TILE: Rgb = [238, 106, 31];
+const TILE: Rgb = [208, 17, 43];
 const clamp = (x: number) => Math.min(1, Math.max(0, x));
 const smooth = (x: number) => x * x * (3 - 2 * x);
 const glide = (x: number) => (x < 0.5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2);
@@ -101,7 +101,7 @@ function stage(canvas: HTMLCanvasElement, text: string, spot: () => DOMRect, lan
         if (soft > 0) lit += 0.5 * soft * Math.exp(-Math.pow((d - 150 - far * u) / (36 + 50 * u), 2)) * Math.pow(1 - u, 1.3) * smooth(clamp(u / 0.12));
         if (lit < 0.03) continue;
         const size = 2 + 4 * lit;
-        g!.fillStyle = paint(blend(TILE, [255, 214, 184], lit * lit), Math.min(1, lit));
+        g!.fillStyle = paint(blend(TILE, [255, 190, 196], lit * lit), Math.min(1, lit));
         g!.fillRect(x + (dx / d) * 12 * lit - size / 2, y + (dy / d) * 12 * lit - size / 2, size, size);
       }
     }
@@ -126,7 +126,7 @@ function stage(canvas: HTMLCanvasElement, text: string, spot: () => DOMRect, lan
         const age = after / s.life;
         if (age >= 1) continue;
         const d = 24 + (s.speed * (1 - Math.exp(-4 * after))) / 2.4;
-        g!.fillStyle = paint(s.hot ? blend([255, 240, 226], TILE, age) : TILE, 1 - age * age);
+        g!.fillStyle = paint(s.hot ? blend([255, 226, 229], TILE, age) : TILE, 1 - age * age);
         g!.fillRect(Math.round(cx + s.side * r.width + Math.cos(s.way) * d), Math.round(cy + Math.sin(s.way) * d + 70 * after * after), s.size, s.size);
       }
     }
@@ -139,7 +139,7 @@ function stage(canvas: HTMLCanvasElement, text: string, spot: () => DOMRect, lan
       if (!calm && t < b.born) continue;
       const arc = Math.sin(Math.PI * k) * b.bend;
       const shine = 0.5 * Math.exp(-Math.pow((b.slot - sweep) / 2.2, 2));
-      const goal = blend(blend(TILE, [255, 236, 220], shine), [255, 246, 238], heat);
+      const goal = blend(blend(TILE, [255, 214, 218], shine), [255, 246, 238], heat);
       const gapless = smooth(clamp((t - b.from - TIME) / 0.2));
       const last = b.tx % BLOCK === BLOCK - FINE ? 2 : 0;
       const low = b.ty % BLOCK === BLOCK - FINE ? 2 : 0;

@@ -13,7 +13,7 @@ interface LockFile {
 export type UnlockResult = { ok: true; data: Record<string, unknown> } | { ok: false; left: number; wipe: boolean; unsaved?: boolean };
 
 const MAX_FAILS = 3;
-const MARKER = process.platform === 'linux' ? path.join(process.env.XDG_CONFIG_HOME || path.join(os.homedir(), '.config'), 'localmaxxer-panic.json') : process.platform === 'darwin' ? path.join(os.homedir(), 'Library', 'Application Support', 'localmaxxer-panic.json') : path.join(os.tmpdir(), 'localmaxxer-panic.json');
+const MARKER = process.platform === 'linux' ? path.join(process.env.XDG_CONFIG_HOME || path.join(os.homedir(), '.config'), 'bloodrunner-panic.json') : process.platform === 'darwin' ? path.join(os.homedir(), 'Library', 'Application Support', 'bloodrunner-panic.json') : path.join(os.tmpdir(), 'bloodrunner-panic.json');
 const MAX_WIPES = 3;
 
 function derive(pin: string, salt: Buffer): Buffer {
@@ -21,7 +21,7 @@ function derive(pin: string, salt: Buffer): Buffer {
 }
 
 function checkOf(key: Buffer): string {
-  return crypto.createHmac('sha256', key).update('localmaxxer-pin-check-v1').digest('hex');
+  return crypto.createHmac('sha256', key).update('bloodrunner-pin-check-v1').digest('hex');
 }
 
 function writeAtomic(file: string, data: Buffer | string): void {
@@ -71,7 +71,7 @@ export class Vault {
   }
 
   private decrypt(buf: Buffer, key: Buffer): Record<string, unknown> {
-    if (buf.subarray(0, 5).toString() !== 'LMXV1') throw new Error('not a LocalMaxxer vault');
+    if (buf.subarray(0, 5).toString() !== 'LMXV1') throw new Error('not a BloodRunner vault');
     const iv = buf.subarray(5, 17);
     const tag = buf.subarray(17, 33);
     const d = crypto.createDecipheriv('aes-256-gcm', key, iv);
@@ -180,7 +180,7 @@ function ownTree(t: string): boolean {
   const holds = (p: string) => p === dir || p.startsWith(dir.endsWith(path.sep) ? dir : dir + path.sep);
   if (holds(home) || holds(path.resolve(os.tmpdir())) || holds(process.execPath)) return false;
   if (process.env.LMX_PROFILE && path.resolve(process.env.LMX_PROFILE) === dir) return true;
-  return dir.split(path.sep).some((x) => x.toLowerCase() === 'localmaxxer');
+  return dir.split(path.sep).some((x) => x.toLowerCase() === 'bloodrunner');
 }
 
 function readWipe(): (WipeJob & { tries: number }) | null {

@@ -16,7 +16,7 @@ const CELLS = 32;
 const CELL = 5;
 const MARK = CELLS * CELL;
 const GRAIN = 2;
-const NAME = 'LocalMaxxer';
+const NAME = 'BloodRunner';
 const JOIN = 2.35;
 const LEAVE = 3.9;
 const HIT = 4.42;
@@ -79,7 +79,7 @@ export async function playIntro(home: () => DOMRect | null): Promise<void> {
   const text = rgb(color('--text'));
   const dust = rgb(color('--muted'));
   const ink: [number, number, number] = [20, 20, 19];
-  const tile: [number, number, number] = [238, 106, 31];
+  const tile: [number, number, number] = [208, 17, 43];
   const font = `600 38px ${color('--font')}`;
   let [w, hgt] = [0, 0];
   const fit = () => {
@@ -137,7 +137,7 @@ export async function playIntro(home: () => DOMRect | null): Promise<void> {
     return c;
   };
   const pixels = blocks(paint(tile, 1), paint(ink, 1));
-  const white = blocks('#fff6ee', '#fff6ee');
+  const white = blocks('#fff0f1', '#fff0f1');
   const stamp = (what: CanvasImageSource, x: number, y: number, size: number, alpha: number) => {
     g.globalAlpha = alpha;
     g.imageSmoothingEnabled = size < MARK;
@@ -166,7 +166,7 @@ export async function playIntro(home: () => DOMRect | null): Promise<void> {
       const ring = k < 1 ? (1 - k) * Math.exp(-Math.pow((Math.hypot(d.sx - w / 2, d.sy - hgt / 2) - t * reach) / 90, 2)) : 0;
       const size = mix(2.5 + 1.5 * ring, d.mark ? CELL - 1 + solid : GRAIN, k);
       const shine = d.mark && t > 2.75 ? 0.45 * Math.exp(-Math.pow((d.slot - sweep) / 5, 2)) : 0;
-      const goal = d.mark ? (d.dark ? ink : blend(tile, [255, 236, 220], shine)) : text;
+      const goal = d.mark ? (d.dark ? ink : blend(tile, [255, 214, 218], shine)) : text;
       const alpha = clamp((t - d.born) / 0.25) * clamp(mix(0.5, 1, k) + ring) * (d.mark ? 1 : 1 - named);
       g.fillStyle = paint(blend(blend(dust, tile, clamp(ring * 1.3)), goal, smooth(clamp(k * 1.4))), alpha);
       g.fillRect(x, y, size, size);
@@ -226,7 +226,7 @@ export async function playIntro(home: () => DOMRect | null): Promise<void> {
         const lit = Math.exp(-Math.pow((d - rim) / (34 + rim * 0.05), 2)) * fade;
         if (lit < 0.04) continue;
         const size = 2 + 4 * lit;
-        g.fillStyle = paint(blend(tile, [255, 214, 184], lit * lit), lit);
+        g.fillStyle = paint(blend(tile, [255, 190, 196], lit * lit), lit);
         g.fillRect(x + (dx / d) * 12 * lit - size / 2, y + (dy / d) * 12 * lit - size / 2, size, size);
       }
     }
@@ -234,7 +234,7 @@ export async function playIntro(home: () => DOMRect | null): Promise<void> {
       const age = u / s.life;
       if (age >= 1) continue;
       const d = to.size * 0.4 + (s.speed * (1 - Math.exp(-4 * u))) / 2.4;
-      g.fillStyle = paint(s.hot ? blend([255, 240, 226], tile, age) : tile, 1 - age * age);
+      g.fillStyle = paint(s.hot ? blend([255, 226, 229], tile, age) : tile, 1 - age * age);
       g.fillRect(Math.round(cx + Math.cos(s.way) * d), Math.round(cy + Math.sin(s.way) * d + 60 * u * u), s.size, s.size);
     }
     const size = to.size * (1 + 0.42 * Math.exp(-7 * u) * Math.sin(17 * u + 0.35));

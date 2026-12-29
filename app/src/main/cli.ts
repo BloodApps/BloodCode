@@ -269,7 +269,7 @@ const COMMANDS: Record<string, Command> = {
       const s = await (await c.link()).run('status', {});
       const busy = s.downloads.filter((x) => x.status !== 'missing' && x.status !== 'done').length;
       c.show(s, () => [
-        `LocalMaxxer ${clean(s.version)}`,
+        `BloodRunner ${clean(s.version)}`,
         `App        ${s.app ? 'running' : 'not running'}`,
         `Chat model ${s.model ? `${clean(s.model)}${s.variant ? ` ${clean(s.variant)}` : ''}` : 'none chosen'}`,
         ...apiLines(s.api),
@@ -299,7 +299,7 @@ export function help(name: string | undefined, color = false): string[] {
     return [cmd.about + '.', '', ...cmd.usage.map((u) => `  lmx ${u}`), ...(cmd.more ? ['', ...cmd.more] : []), '', '--output json prints the result as JSON.'];
   }
   return [
-    `${paint(color, 1, 'lmx')}  LocalMaxxer from the terminal`,
+    `${paint(color, 1, 'lmx')}  BloodRunner from the terminal`,
     '',
     ...table(names.map((n) => [n, COMMANDS[n].about])).map((l) => `  ${l}`),
     '',

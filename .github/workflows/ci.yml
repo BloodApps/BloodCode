@@ -29,9 +29,9 @@ jobs:
       - name: Install
         working-directory: app
         run: npm ci --ignore-scripts
-      - name: Type check and build
+      - name: Type check, build and test
         working-directory: app
-        run: npm run build
+        run: npm test
 
   engine:
     name: engine (${{ matrix.os }})
