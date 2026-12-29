@@ -1,0 +1,5 @@
+Package {
+    name: "tokenizer"
+    caps: [.Fs, .Random]
+    deps: [Dep { name: "gguf", caps: [.Fs] }]
+}
