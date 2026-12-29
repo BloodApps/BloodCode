@@ -1,0 +1,107 @@
+// Generated from the Rust engine by blood/golden. Do not edit.
+namespace quant
+
+struct TypeRow { info: TypeInfo, supported: bool }
+
+const GOLDEN_TYPES: [TypeRow; 30] = [
+    TypeRow { info: TypeInfo { id: 0, name: "F32", block_len: 1, block_bytes: 4 }, supported: true },
+    TypeRow { info: TypeInfo { id: 1, name: "F16", block_len: 1, block_bytes: 2 }, supported: true },
+    TypeRow { info: TypeInfo { id: 2, name: "Q4_0", block_len: 32, block_bytes: 18 }, supported: true },
+    TypeRow { info: TypeInfo { id: 3, name: "Q4_1", block_len: 32, block_bytes: 20 }, supported: true },
+    TypeRow { info: TypeInfo { id: 6, name: "Q5_0", block_len: 32, block_bytes: 22 }, supported: true },
+    TypeRow { info: TypeInfo { id: 7, name: "Q5_1", block_len: 32, block_bytes: 24 }, supported: true },
+    TypeRow { info: TypeInfo { id: 8, name: "Q8_0", block_len: 32, block_bytes: 34 }, supported: true },
+    TypeRow { info: TypeInfo { id: 9, name: "Q8_1", block_len: 32, block_bytes: 36 }, supported: false },
+    TypeRow { info: TypeInfo { id: 10, name: "Q2_K", block_len: 256, block_bytes: 84 }, supported: true },
+    TypeRow { info: TypeInfo { id: 11, name: "Q3_K", block_len: 256, block_bytes: 110 }, supported: true },
+    TypeRow { info: TypeInfo { id: 12, name: "Q4_K", block_len: 256, block_bytes: 144 }, supported: true },
+    TypeRow { info: TypeInfo { id: 13, name: "Q5_K", block_len: 256, block_bytes: 176 }, supported: true },
+    TypeRow { info: TypeInfo { id: 14, name: "Q6_K", block_len: 256, block_bytes: 210 }, supported: true },
+    TypeRow { info: TypeInfo { id: 15, name: "Q8_K", block_len: 256, block_bytes: 292 }, supported: false },
+    TypeRow { info: TypeInfo { id: 16, name: "IQ2_XXS", block_len: 256, block_bytes: 66 }, supported: true },
+    TypeRow { info: TypeInfo { id: 17, name: "IQ2_XS", block_len: 256, block_bytes: 74 }, supported: true },
+    TypeRow { info: TypeInfo { id: 18, name: "IQ3_XXS", block_len: 256, block_bytes: 98 }, supported: true },
+    TypeRow { info: TypeInfo { id: 19, name: "IQ1_S", block_len: 256, block_bytes: 50 }, supported: true },
+    TypeRow { info: TypeInfo { id: 20, name: "IQ4_NL", block_len: 32, block_bytes: 18 }, supported: true },
+    TypeRow { info: TypeInfo { id: 21, name: "IQ3_S", block_len: 256, block_bytes: 110 }, supported: true },
+    TypeRow { info: TypeInfo { id: 22, name: "IQ2_S", block_len: 256, block_bytes: 82 }, supported: true },
+    TypeRow { info: TypeInfo { id: 23, name: "IQ4_XS", block_len: 256, block_bytes: 136 }, supported: true },
+    TypeRow { info: TypeInfo { id: 24, name: "I8", block_len: 1, block_bytes: 1 }, supported: false },
+    TypeRow { info: TypeInfo { id: 25, name: "I16", block_len: 1, block_bytes: 2 }, supported: false },
+    TypeRow { info: TypeInfo { id: 26, name: "I32", block_len: 1, block_bytes: 4 }, supported: false },
+    TypeRow { info: TypeInfo { id: 27, name: "I64", block_len: 1, block_bytes: 8 }, supported: false },
+    TypeRow { info: TypeInfo { id: 28, name: "F64", block_len: 1, block_bytes: 8 }, supported: false },
+    TypeRow { info: TypeInfo { id: 29, name: "IQ1_M", block_len: 256, block_bytes: 56 }, supported: true },
+    TypeRow { info: TypeInfo { id: 30, name: "BF16", block_len: 1, block_bytes: 2 }, supported: true },
+    TypeRow { info: TypeInfo { id: 39, name: "MXFP4", block_len: 32, block_bytes: 17 }, supported: true },
+]
+
+const GOLDEN_F16: u64 = 0x8c8d4b0224882325
+const GOLDEN_BF16: u64 = 0x93eccfede36e2325
+const GOLDEN_E8M0_HALF: u64 = 0x4ee58535b68bb725
+const GOLDEN_KSIGNS: u64 = 0xf19ba8f8c3292ba5
+
+/// `first` holds the bits of the first values.
+@derive(Copy)
+struct Decoded { id: u32, hash: u64, first: [u32; 4] }
+
+const GOLDEN_DEQUANTIZE: [Decoded; 23] = [
+    Decoded { id: 0, hash: 0xb93c84b4de3ab418, first: [0x3618e32d, 0xe7f847a1, 0x5c86ee40, 0x074f8123] },
+    Decoded { id: 1, hash: 0x6072e2af7025f7ed, first: [0xbf01c000, 0xc2c70000, 0x43628000, 0x3f82e000] },
+    Decoded { id: 2, hash: 0x7bff2a9558d02c25, first: [0xc4e46000, 0xc4e46000, 0xc42b4800, 0x44646000] },
+    Decoded { id: 3, hash: 0xc1042e0f290bcf18, first: [0xc641c800, 0xc6062800, 0xc5951000, 0xc4ee8000] },
+    Decoded { id: 6, hash: 0xfda9f2b204ceaa25, first: [0xc0ad9800, 0x40730800, 0xc00ae000, 0xc0505000] },
+    Decoded { id: 7, hash: 0xf3a1dfde01379a83, first: [0xbbeda000, 0xbbd44000, 0xbbc92600, 0xbbe0f000] },
+    Decoded { id: 8, hash: 0xf6c67478a3d47425, first: [0xc76a3a80, 0x472e2b80, 0xc69c2700, 0xc6282a00] },
+    Decoded { id: 10, hash: 0xd9c64cef0ed507b9, first: [0xbbc06c00, 0x80000000, 0x80000000, 0x80000000] },
+    Decoded { id: 11, hash: 0xc82004d5e31d5065, first: [0x3fe2e600, 0x3fe2e600, 0x3f174400, 0x3f974400] },
+    Decoded { id: 12, hash: 0x7da4bd21acb15891, first: [0x3f95216a, 0x3f9413c4, 0x3f95a83d, 0x3f95a83d] },
+    Decoded { id: 13, hash: 0x4deea7b5fa4bac6c, first: [0x47cb3220, 0x45c24c00, 0x47b1b8e0, 0x47e4ab60] },
+    Decoded { id: 14, hash: 0x94ff5677ae7166f1, first: [0x45d97b00, 0xc66f3a80, 0x80000000, 0xc7231c40] },
+    Decoded { id: 16, hash: 0x7f03f65b4dd0aeb5, first: [0xc846a200, 0xc77e4000, 0x477e4000, 0xc77e4000] },
+    Decoded { id: 17, hash: 0x79d544097409b4f5, first: [0x407bf400, 0xc144d6a0, 0x4144d6a0, 0x4144d6a0] },
+    Decoded { id: 18, hash: 0x4d46cce0957db8cd, first: [0xc6881dc0, 0x46173d80, 0xc6a65d40, 0xc5b57d00] },
+    Decoded { id: 19, hash: 0xa05d88fabdd3b905, first: [0xc7bf3c40, 0x47f5dfc0, 0xc7bf3c40, 0xc7bf3c40] },
+    Decoded { id: 20, hash: 0xd312ccc7087ac725, first: [0x3cc36200, 0x3bdb8800, 0x3cc36200, 0x3bdb8800] },
+    Decoded { id: 21, hash: 0x3e32531af2ea2d35, first: [0xc44bc400, 0xc5e53c80, 0x4518d300, 0xc5b24b80] },
+    Decoded { id: 22, hash: 0x9453cf71da449911, first: [0x40b96400, 0xc1f91e60, 0x40b96400, 0xc0b96400] },
+    Decoded { id: 23, hash: 0xe80b5152fa1d9a1f, first: [0xbde5a880, 0xbe12a0c0, 0x3ae22000, 0xbe605bc0] },
+    Decoded { id: 29, hash: 0x1030a45459c467c5, first: [0xbc383380, 0xbaa3bc00, 0xbaa3bc00, 0xbc383380] },
+    Decoded { id: 30, hash: 0x46115f50518ad7ed, first: [0xb7460000, 0xb35b0000, 0xf3dc0000, 0x9d840000] },
+    Decoded { id: 39, hash: 0xa01305a7b9220825, first: [0xd0400000, 0x4f800000, 0xcf800000, 0x00000000] },
+]
+
+struct Refused { id: u32, src: u64, n: u64, out: u64, text: str }
+
+const GOLDEN_REFUSED: [Refused; 20] = [
+    Refused { id: 4, src: 0, n: 0, out: 0, text: "unknown type 4" },
+    Refused { id: 9, src: 36, n: 32, out: 32, text: "Q8_1 is not supported yet" },
+    Refused { id: 15, src: 292, n: 256, out: 256, text: "Q8_K is not supported yet" },
+    Refused { id: 24, src: 1, n: 1, out: 1, text: "I8 is not supported yet" },
+    Refused { id: 25, src: 2, n: 1, out: 1, text: "I16 is not supported yet" },
+    Refused { id: 26, src: 4, n: 1, out: 1, text: "I32 is not supported yet" },
+    Refused { id: 27, src: 8, n: 1, out: 1, text: "I64 is not supported yet" },
+    Refused { id: 28, src: 8, n: 1, out: 1, text: "F64 is not supported yet" },
+    Refused { id: 31, src: 0, n: 0, out: 0, text: "unknown type 31" },
+    Refused { id: 40, src: 0, n: 0, out: 0, text: "unknown type 40" },
+    Refused { id: 4294967295, src: 0, n: 0, out: 0, text: "unknown type 4294967295" },
+    Refused { id: 0, src: 7, n: 2, out: 2, text: "F32: bad sizes (n=2, src=7, out=2)" },
+    Refused { id: 1, src: 4, n: 2, out: 1, text: "F16: bad sizes (n=2, src=4, out=1)" },
+    Refused { id: 2, src: 18, n: 31, out: 32, text: "Q4_0: bad sizes (n=31, src=18, out=32)" },
+    Refused { id: 2, src: 17, n: 32, out: 32, text: "Q4_0: bad sizes (n=32, src=17, out=32)" },
+    Refused { id: 2, src: 18, n: 32, out: 31, text: "Q4_0: bad sizes (n=32, src=18, out=31)" },
+    Refused { id: 39, src: 0, n: 32, out: 32, text: "MXFP4: bad sizes (n=32, src=0, out=32)" },
+    Refused { id: 12, src: 144, n: 128, out: 256, text: "Q4_K: bad sizes (n=128, src=144, out=256)" },
+    Refused { id: 12, src: 287, n: 512, out: 512, text: "Q4_K: bad sizes (n=512, src=287, out=512)" },
+    Refused { id: 29, src: 56, n: 256, out: 255, text: "IQ1_M: bad sizes (n=256, src=56, out=255)" },
+]
+
+/// `Stats` with the bits of its floats.
+@derive(Copy, Eq, Show)
+struct StatsBits { n: u64, min: u32, max: u32, mean: u64, std: u64, non_finite: u64 }
+
+const GOLDEN_STATS_ANY: StatsBits = StatsBits { n: 1024, min: 0xff0b3314, max: 0x7f77b63b, mean: 0x476566c6cf7c6e63, std: 0x47ac357a6d2776bc, non_finite: 4 }
+const GOLDEN_STATS_SMALL: StatsBits = StatsBits { n: 1000, min: 0xc14ccccd, max: 0x414b3333, mean: 0xbf96f006a6e978d5, std: 0x401d71993b6ef7f3, non_finite: 0 }
+const GOLDEN_STATS_ONE: StatsBits = StatsBits { n: 1, min: 0x3fb33333, max: 0x3fb33333, mean: 0x3ff6666660000000, std: 0x0000000000000000, non_finite: 0 }
+const GOLDEN_STATS_NONE: StatsBits = StatsBits { n: 0, min: 0x7f800000, max: 0xff800000, mean: 0x0000000000000000, std: 0x0000000000000000, non_finite: 0 }
+const GOLDEN_STATS_NON_FINITE: StatsBits = StatsBits { n: 3, min: 0x7f800000, max: 0xff800000, mean: 0x0000000000000000, std: 0x0000000000000000, non_finite: 3 }
