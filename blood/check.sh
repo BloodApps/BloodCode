@@ -16,8 +16,6 @@ done
 blood check
 blood lint
 
-blood test engine -k diag --show-output || true # DIAGNOSTIC, to be removed.
-
 # The device tests of blood/sound need a sound server. With `pulseaudio` installed they get
 # private, throwaway ones that no real speaker or microphone is part of.
 sound=skipped
