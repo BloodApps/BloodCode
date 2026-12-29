@@ -4,6 +4,7 @@
     python encode.py places DIR              (DIR has gpu.json, ram.json and ssd.json)
     python encode.py hardware DIR gpu        (DIR has gpu-000.png and so on)
     python encode.py clip DIR NAME [STILL]   (DIR has NAME-000.png and so on; needs ffmpeg)
+    python encode.py floats DIR              (DIR has bead-000.png, tear-000.png and twin-000.png)
     python encode.py still PICTURE.png NAME WIDTH
 """
 
@@ -67,21 +68,25 @@ def places(folder):
         file.write(data)
 
 
-def with_shadow(picture):
-    """A soft warm shadow on the page below the object"""
-    p = picture.convert("RGBA")
-    blur = p.width / 30
-    dark = p.getchannel("A").filter(ImageFilter.GaussianBlur(blur)).point(lambda v: v * 0.4)
-    moved = Image.new("L", p.size)
+def shadow(solid):
+    """A soft shadow below the object. solid says where the object is."""
+    blur = solid.width / 30
+    dark = solid.filter(ImageFilter.GaussianBlur(blur)).point(lambda v: v * 0.4)
+    moved = Image.new("L", solid.size)
     moved.paste(dark, (0, round(blur * 0.9)))
     # Nothing may be cut off at the edge of the picture.
-    y, x = np.mgrid[0 : p.height, 0 : p.width]
-    edge = np.minimum(y, p.height - 1 - y) / (blur * 2)
-    if p.width < p.height * 2:
-        edge = np.minimum(edge, np.minimum(x, p.width - 1 - x) / (blur * 2))
-    moved = Image.fromarray((np.asarray(moved) * edge.clip(0, 1)).astype("uint8"))
+    y, x = np.mgrid[0 : solid.height, 0 : solid.width]
+    edge = np.minimum(y, solid.height - 1 - y) / (blur * 2)
+    if solid.width < solid.height * 2:
+        edge = np.minimum(edge, np.minimum(x, solid.width - 1 - x) / (blur * 2))
+    return np.asarray(moved) * edge.clip(0, 1)
+
+
+def with_shadow(picture):
+    """The object with a soft warm shadow on the page below it"""
+    p = picture.convert("RGBA")
     result = Image.new("RGBA", p.size, SHADOW + (0,))
-    result.putalpha(moved)
+    result.putalpha(Image.fromarray(shadow(p.getchannel("A")).astype("uint8")))
     result.alpha_composite(p)
     return result
 
@@ -100,20 +105,23 @@ def hardware(folder, part):
 
 
 def finish(path, width):
-    """One picture of a clip on the color of the page"""
-    p = with_shadow(Image.open(path))
-    flat = Image.new("RGBA", p.size, PLASMA + (255,))
-    flat.alpha_composite(p)
-    height = round(width * p.height / p.width / 2) * 2
-    return flat.convert("RGB").resize((width, height), Image.LANCZOS)
+    """One picture of a clip. It already stands in front of the color of the page and only gets its shadow."""
+    p = np.asarray(Image.open(path).convert("RGB")).astype(float)
+    page = np.median(np.concatenate([p[0], p[-1]]), axis=0)
+    p += np.array(PLASMA) - page  # The renderer may be off by one.
+    solid = ((np.abs(p - PLASMA).max(axis=2) - 5) / 20).clip(0, 1)
+    dark = shadow(Image.fromarray((solid * 255).astype("uint8"))) / 255 * (1 - solid)
+    p += (np.array(SHADOW) - PLASMA) * dark[..., None]
+    height = round(width * p.shape[0] / p.shape[1] / 2) * 2
+    return Image.fromarray((p.clip(0, 255) + 0.5).astype("uint8")).resize((width, height), Image.LANCZOS)
 
 
 def poster(folder, name, at=0):
     """The still picture of a clip"""
-    finish(os.path.join(folder, f"{name}-{at:03d}.png"), 1600 if name == "pulse" else 960).save(out(f"{name}.webp"), quality=82, method=6)
+    finish(os.path.join(folder, f"{name}-{at:03d}.png"), 2240 if name == "pulse" else 1440).save(out(f"{name}.webp"), quality=80, method=6)
 
 
-def clip(folder, name, still_at=0, small=640, rate=24):
+def clip(folder, name, still_at=0, small=720, rate=24):
     frames = sorted(glob.glob(os.path.join(folder, f"{name}-[0-9][0-9][0-9].png")))
     poster(folder, name, still_at)
     color = ["-vf", "scale=out_color_matrix=bt709:out_range=tv,format=yuv420p", "-colorspace", "bt709", "-color_primaries", "bt709", "-color_trc", "bt709"]
@@ -130,6 +138,21 @@ def clip(folder, name, still_at=0, small=640, rate=24):
                 input=raw, check=True,
             )
             print(target, os.path.getsize(out(target)) // 1000, "kB")
+
+
+def floats(folder):
+    """The drops of blood beside the pictures, and one that is out of focus because it is so near"""
+    for name in ("bead", "tear", "twin"):
+        p = Image.open(os.path.join(folder, f"{name}-000.png")).convert("RGBA")
+        left, top, right, low = p.getbbox()
+        half = max(right - left, low - top) // 2 + 4
+        x, y = (left + right) // 2, (top + low) // 2
+        p = p.crop((x - half, y - half, x + half, y + half)).resize((256, 256), Image.LANCZOS)
+        p.save(out(f"{name}.webp"), quality=84, method=6)
+        if name == "bead":
+            wide = Image.new("RGBa", (320, 320))
+            wide.paste(p.convert("RGBa"), (32, 32))
+            wide.filter(ImageFilter.GaussianBlur(11)).convert("RGBA").save(out("soft.webp"), quality=80, method=6)
 
 
 def still(path, name, width):

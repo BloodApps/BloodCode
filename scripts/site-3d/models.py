@@ -4,7 +4,8 @@ BloodApps: no circuits, no screws, nothing that is not needed to recognize it.
     python models.py --name gpu --out DIR [--width 1200] [--samples 48] [--frames N]
                      [--first 0] [--last 47] [--at 0.5]
 
-Names: gpu, ram, ssd (they turn while the page scrolls), runner, video, pictures, agent, pulse (loops).
+Names: gpu, ram, ssd (they turn while the page scrolls), runner, video, pictures, agent, pulse (loops),
+bead, tear, twin (drops of blood, one picture each).
 Writes DIR/NAME-000.png and so on, and for the hardware DIR/NAME.json with the view of every picture
 and the place of every cell.
 """
@@ -19,6 +20,7 @@ from shapely.ops import substring
 
 from kit import *
 
+PLASMA = "#f2cd78"  # The yellow of the page
 GPU_CELLS, RAM_CELLS, SSD_CELLS = 1920, 5760, 2560
 
 
@@ -30,8 +32,9 @@ def wet():
     return bpy.data.collections.get("wet") or bpy.data.collections.new("wet")
 
 
-def daylight(scale=1.0):
-    """A bright room, so that the clear plastic looks clean on the yellow of the page."""
+def daylight(scale=1.0, page=False):
+    """A bright room, so that the clear plastic looks clean on the yellow of the page.
+    With page the model stands in front of that yellow, also seen through the plastic."""
     s = scale
     softbox((-3.2 * s, -4.0 * s, 5.0 * s), (0, 0, 0), 3.0 * s, 520 * s * s, "#fff6ea")
     softbox((4.6 * s, 0.6 * s, 2.6 * s), (0, 0, 0), 1.2 * s, 260 * s * s, "#ffe9d6", size_y=4 * s)
@@ -56,6 +59,28 @@ def daylight(scale=1.0):
     tree.links.new(path.outputs["Is Transmission Ray"], mirror.inputs[1])
     tree.links.new(mirror.outputs[0], dim.inputs["Value"])
     tree.links.new(dim.outputs["Result"], tree.nodes["Background"].inputs["Strength"])
+    if page:
+        new, link = tree.nodes.new, tree.links.new
+        paper, either, mix = new("ShaderNodeBackground"), new("ShaderNodeMath"), new("ShaderNodeMixShader")
+        paper.inputs["Color"].default_value = (*before_view(PLASMA), 1)
+        either.operation = "MAXIMUM"
+        link(path.outputs["Is Camera Ray"], either.inputs[0])
+        link(path.outputs["Is Transmission Ray"], either.inputs[1])
+        link(either.outputs[0], mix.inputs[0])
+        link(tree.nodes["Background"].outputs[0], mix.inputs[1])
+        link(paper.outputs[0], mix.inputs[2])
+        link(mix.outputs[0], next(n for n in tree.nodes if n.type == "OUTPUT_WORLD").inputs["Surface"])
+
+
+def before_view(color):
+    """The light that the view transform (Khronos PBR Neutral) turns into this color. For bright colors only."""
+    c = np.array(linear(color)[:3])
+    bright = c.max()
+    if bright > 0.76:
+        light = 0.24**2 / (1 - bright) + 0.52
+        gray = 1 - 1 / (0.15 * (light - bright) + 1)
+        c = (c - gray * bright) / (1 - gray) * light / bright
+    return c + 0.04
 
 
 def clear():
@@ -127,7 +152,7 @@ def blood():
     return m
 
 
-def round_corners(points, radius, steps=7):
+def round_corners(points, radius, steps=20):
     """The outline with round corners."""
     out, n = [], len(points)
     for i in range(n):
@@ -142,7 +167,7 @@ def round_corners(points, radius, steps=7):
     return out
 
 
-def circle(x, y, r, steps=72):
+def circle(x, y, r, steps=144):
     return [(x + r * math.cos(2 * math.pi * i / steps), y + r * math.sin(2 * math.pi * i / steps)) for i in range(steps)]
 
 
@@ -162,7 +187,7 @@ class Tank:
         # The bevel comes on top of the outline, so the clear edge lies around the blood.
         shell(outlines, depth, soft, parent)
         self.parent = parent or group("tank")
-        self.room = Polygon(outlines[0], outlines[1:]).buffer(soft - wall, quad_segs=12)
+        self.room = Polygon(outlines[0], outlines[1:]).buffer(soft - wall, quad_segs=24)
         self.low, self.high = self.room.bounds[1], self.room.bounds[3]
         self.left, self.right = self.room.bounds[0], self.room.bounds[2]
         self.thick = thick or depth - 2 * wall
@@ -178,7 +203,7 @@ class Tank:
             self.made = None
         blob = self.room.intersection(region)
         round_ = self.edge
-        blob = blob.buffer(-round_ - 0.05, quad_segs=10).buffer(0.05, quad_segs=10).simplify(0.002)
+        blob = blob.buffer(-round_ - 0.05, quad_segs=20).buffer(0.05, quad_segs=20).simplify(0.0008)
         parts = [g for g in getattr(blob, "geoms", [blob]) if not g.is_empty and g.area > 0.0005]
         if not parts:
             return
@@ -440,19 +465,25 @@ def agent():
     return dict(root=root, move=move, azimuth=(-20, 20), elevation=(8, 8), loop=True)
 
 
-HEARTBEAT = [(-1.9, 0), (-1.55, 0.34), (-1.15, 0), (-0.8, 0), (-0.52, -0.42), (0, 2.5), (0.46, -0.72), (0.78, 0), (1.15, 0), (1.6, 0.5), (2.05, 0)]
+HEARTBEAT = [(-2.05, 0), (-1.62, 0.46), (-1.18, 0), (-0.64, -0.85), (0, 4.7), (0.66, -1.5), (1.24, 0), (1.74, 0.62), (2.24, 0)]
 
 
 class Way:
-    """A line with round corners, and the place after a given length"""
+    """A line whose corners are arcs with the given radius, and the place after a given length"""
 
-    def __init__(self, corners, radius, steps=12):
+    def __init__(self, corners, radius, steps=40):
         p = [np.array(c, float) for c in corners]
+        away = [((a - b) / np.linalg.norm(a - b), (c - b) / np.linalg.norm(c - b)) for a, b, c in zip(p, p[1:], p[2:])]
+        half = [math.acos(np.clip(u @ v, -1, 1)) / 2 for u, v in away]  # Between the corner's middle and its sides
+        # How much of its two sides every arc takes. Where they do not fit next to each other, they get smaller.
+        take = [0, *(radius / math.tan(h) for h in half), 0]
+        fits = [min(1, np.linalg.norm(b - a) / (s + t + 1e-9)) for a, b, s, t in zip(p, p[1:], take, take[1:])]
         line = [p[0]]
-        for a, b, c in zip(p, p[1:], p[2:]):
-            r = min(radius, np.linalg.norm(a - b) * 0.46, np.linalg.norm(c - b) * 0.46)
-            q0, q1 = b + (a - b) / np.linalg.norm(a - b) * r, b + (c - b) / np.linalg.norm(c - b) * r
-            line += [(1 - t) ** 2 * q0 + 2 * t * (1 - t) * b + t * t * q1 for t in np.linspace(0, 1, steps + 1)]
+        for b, (u, v), h, before, after in zip(p[1:], away, half, fits, fits[1:]):
+            r = radius * min(before, after)
+            middle, side = (u + v) / np.linalg.norm(u + v), (u - v) / np.linalg.norm(u - v)
+            centre = b + middle * r / math.sin(h)
+            line += [centre - middle * r * math.cos(t) + side * r * math.sin(t) for t in np.linspace(math.pi / 2 - h, h - math.pi / 2, steps + 1)]
         self.p = np.array(line + [p[-1]])
         self.at = np.concatenate([[0], np.cumsum(np.linalg.norm(np.diff(self.p, axis=0), axis=1))])
         self.length = self.at[-1]
@@ -471,8 +502,8 @@ def pulse():
     upright(root)
     end = 9.5
     way = Way([(-end, 0)] + [(x + a, y) for x in (-2.75, 2.75) for a, y in HEARTBEAT] + [(end, 0)], 0.36)
-    tube([(x, y, 0) for x, y in way.p], 0.3, clear(), root, name="shell")
-    along, around = 1500, 28
+    tube([(x, y, 0) for x, y in way.p], 0.28, clear(), root, name="shell")
+    along, around = 2400, 40
     u = np.linspace(0, way.length, along)
     middle = np.array([way(v) for v in u])
     turn = np.array([way.angle(v) for v in u])
@@ -501,6 +532,33 @@ def pulse():
     # The tube is longer than the picture, so the picture has a fixed place.
     root.location = (0, 0, -0.9)
     return dict(root=root, move=move, azimuth=(-5, 5), elevation=(4, 4), loop=True, distance=26, still=True)
+
+
+def drop(balls, turn=0.0):
+    """Blood that floats: a few balls (x, y, z, radius) that have grown together"""
+    root = group("drop")
+    ball = bpy.data.metaballs.new("liquid")
+    ball.resolution = ball.render_resolution = 0.05
+    ball.threshold = 0.35
+    for x, y, z, r in balls:
+        element = ball.elements.new()
+        element.co, element.radius = (x, y, z), r
+    obj = add(ball, "liquid", blood(), root)
+    wet().objects.link(obj)
+    root.rotation_euler = (0, turn, 0)
+    return dict(root=root, move=None, azimuth=(0, 0), elevation=(6, 6), still=True, distance=9)
+
+
+def bead():
+    return drop([(0, 0, 0, 1.7), (0.25, 0, 0.18, 1.5)])
+
+
+def tear():
+    return drop([(0, 0, -0.6, 1.5), (0.03, 0, 0.0, 1.15), (0.08, 0, 0.6, 0.85), (0.16, 0, 1.12, 0.62)], 0.5)
+
+
+def twin():
+    return drop([(-0.55, 0, -0.35, 1.45), (0.3, 0, 0.28, 0.95), (1.0, 0, 0.75, 0.95)])
 
 
 def look(model, s, lens=70, distance=None):
@@ -574,21 +632,21 @@ def landings(model):
     return sorted(out, key=lambda c: c[3])
 
 
-FRAMES = {"runner": 84, "video": 96, "pictures": 168, "agent": 108, "pulse": 108}  # 24 per second
+FRAMES = {"bead": 1, "tear": 1, "twin": 1, "runner": 84, "video": 96, "pictures": 168, "agent": 108, "pulse": 108}  # 24 per second
 
 
 def main():
     name = argument("name", "gpu")
     out = argument("out", "out")
-    hardware = name in ("gpu", "ram", "ssd")
+    hardware, floats = name in ("gpu", "ram", "ssd"), name in ("bead", "tear", "twin")
     width = argument("width", 1200)
     frames = argument("frames", FRAMES.get(name, 48))
     os.makedirs(out, exist_ok=True)
     began = time.time()
-    new_scene(width, round(width * (5 / 12 if name == "pulse" else 3 / 4)), argument("samples", 48))
+    new_scene(width, round(width * (5 / 12 if name == "pulse" else 1 if floats else 3 / 4)), argument("samples", 48), transparent=hardware or floats)
     # The blood gets a new shape for every picture, and Cycles would mix it up with the shape before.
     bpy.context.scene.render.use_persistent_data = False
-    daylight(argument("light", 1.0))
+    daylight(argument("light", 1.0), page=not (hardware or floats))
     model = globals()[name]()
     fit(model)
     print(name, "distance", round(model["distance"], 2), f"{time.time() - began:.1f} s", flush=True)
