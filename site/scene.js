@@ -765,7 +765,7 @@ async function start() {
       const half = Math.min(r.width / 2, (r.height / 2) * (4 / 3));
       stages.push(...middle(r), half, half * 0.75);
       const part = parts[i];
-      if (r.top < h * 2.5 && r.bottom > -h) part.load();
+      if (r.top < h * (scrollY > 0 ? 2.5 : 1) && r.bottom > -h) part.load(); // Not before the reader scrolls: the first screen stays small.
       part.mix = r.top < h * 1.3 && r.bottom > -h * 0.3 ? part.at(now) : -1;
       part.shown = part.mix < 0 ? 0 : Math.min(1, part.shown + 0.12);
       if (part.shown > 0 && part.shown < 1) setTimeout(ask);

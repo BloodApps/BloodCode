@@ -40,7 +40,7 @@ function load(clip) {
   Object.assign(video, { muted: true, loop: true, playsInline: true, preload: 'auto' });
   video.setAttribute('aria-hidden', 'true'); // The picture below it has the description.
   const small = innerWidth * Math.min(2, devicePixelRatio) < 1000 ? '-small' : '';
-  for (const [type, end] of [['video/webm; codecs="av01.0.05M.08"', 'webm'], ['video/mp4', 'mp4']]) {
+  for (const [type, end] of [['video/webm; codecs="av01.0.08M.08"', 'webm'], ['video/mp4', 'mp4']]) {
     const source = document.createElement('source');
     Object.assign(source, { type, src: `img/3d/${clip.dataset.clip}${small}.${end}` });
     video.append(source);

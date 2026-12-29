@@ -3,7 +3,7 @@
     python encode.py cells ATLAS.png TUMBLE.png
     python encode.py places DIR              (DIR has gpu.json, ram.json and ssd.json)
     python encode.py hardware DIR gpu        (DIR has gpu-000.png and so on)
-    python encode.py clip DIR NAME [STILL]   (DIR has NAME-000.png and so on; needs ffmpeg)
+    python encode.py clip DIR NAME [STILL [WIDTH ON PHONES]]   (DIR has NAME-000.png and so on; needs ffmpeg)
     python encode.py floats DIR              (DIR has bead-000.png, tear-000.png and twin-000.png)
     python encode.py still PICTURE.png NAME WIDTH
 """
@@ -124,6 +124,7 @@ def poster(folder, name, at=0):
 def clip(folder, name, still_at=0, small=720, rate=24):
     frames = sorted(glob.glob(os.path.join(folder, f"{name}-[0-9][0-9][0-9].png")))
     poster(folder, name, still_at)
+    frames = frames[still_at:] + frames[:still_at]  # It starts where the still picture is, so nothing jumps.
     color = ["-vf", "scale=out_color_matrix=bt709:out_range=tv,format=yuv420p", "-colorspace", "bt709", "-color_primaries", "bt709", "-color_trc", "bt709"]
     for end, width in (("", Image.open(frames[0]).width // 2 * 2), ("-small", small)):
         pictures = [finish(f, width) for f in frames]
