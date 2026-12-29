@@ -57,8 +57,8 @@ if missing; then
     sudo apt-get install -qq -y $packages clang-19 lld-19 unzip pkg-config xvfb weston mesa-vulkan-drivers fonts-inter fonts-noto-core fonts-noto-cjk fonts-noto-color-emoji >&2
   else
     echo "The window needs development packages:
-  Ubuntu, Debian: sudo apt install $packages unzip pkg-config
-  Arch, CachyOS:  sudo pacman -S --needed wayland libxcb xcb-imdkit libxkbcommon freetype2 harfbuzz fontconfig fribidi unzip pkgconf" >&2
+  Ubuntu, Debian: sudo apt install $packages clang-19 lld-19 unzip pkg-config
+  Arch, CachyOS:  sudo pacman -S --needed clang lld wayland libxcb xcb-imdkit libxkbcommon freetype2 harfbuzz fontconfig fribidi unzip pkgconf" >&2
     exit 1
   fi
 fi

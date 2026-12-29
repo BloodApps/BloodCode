@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Runs every check of the Blood code, the same way in CI and by hand.
-# Tests and programs need Clang 16 or newer with lld. Blood finds it itself, or set BLOOD_CC.
+# Needs Clang with lld: 19 or newer on Linux (or set BLOOD_WINDOW_CC), 16 or newer elsewhere (or set BLOOD_CC).
 set -euo pipefail
 cd "$(dirname "$0")"
 PATH="$(./setup.sh):$PATH"

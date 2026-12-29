@@ -47,17 +47,18 @@
  #if !UI_LINUX_HAS_TEXT_INPUT
 --- a/linux/shell_linux.h
 +++ b/linux/shell_linux.h
-@@ -167,6 +167,9 @@
+@@ -167,6 +167,10 @@
      bool                              ti_pending_preedit;
      bool                              ti_pending_commit;
      bool                              ti_commit_failed;
 +    UiImeCursor                       ti_cursor;   // what the app last asked for; under mu
 +    bool                              ti_entered;  // the compositor gave us text focus
 +    bool                              ti_enabled;
++    struct BrXim                     *xim;         // the input method on X11 (br_xim.h)
      UiImeBuf                          ti_preedit_pend;
      int32_t                           ti_preedit_pend_begin;
      int32_t                           ti_preedit_pend_end;
-@@ -345,6 +348,7 @@
+@@ -345,6 +349,7 @@
  UI_LINUX_INTERNAL uint64_t fill_wayland_display(const LinuxShell *s, UiDisplayMetrics *out);
  #if UI_LINUX_HAS_TEXT_INPUT
  UI_LINUX_INTERNAL uint64_t wayland_sync_ime_cursor(LinuxShell *s, UiImeCursor next);
@@ -120,7 +121,16 @@
  };
  
  static float srgb_to_lin(uint8_t c) {
-@@ -253,20 +252,20 @@
+@@ -199,6 +198,8 @@
+     if (t->ft) FT_Done_FreeType(t->ft);
+     free(t->shaped);
+     free(t->atlas);
++    free(t->ord);
++    br_free(&t->br);
+     forget_shapes(t);
+     free(t);
+ }
+@@ -253,20 +254,20 @@
  
  // Slot 'slot' at 'size_milli', made on first use and kept in a small LRU; a slot nobody filled
  // is the regular sans.
@@ -149,7 +159,7 @@
      uint32_t key = (slot << 16) | px_q4;
      uint32_t free_ix = FONT_CACHE, cold = FONT_CACHE;
      for (uint32_t i = 0; i < FONT_CACHE; i++) {
-@@ -287,7 +286,8 @@
+@@ -287,7 +288,8 @@
      if (f->used) drop_font(f);
      FT_Face face = NULL;
      if (FT_New_Face(t->ft, ff->path, ff->index, &face) != 0) return NULL;
@@ -159,7 +169,7 @@
          FT_Done_Face(face);
          return NULL;
      }
-@@ -323,6 +323,15 @@
+@@ -323,6 +325,15 @@
      return f;
  }
  
@@ -175,7 +185,7 @@
  static const GlyphEntry *raster(UiText *t, SizedFont *f, uint32_t gid, uint32_t subbin) {
      // slot and size 25 bits | glyph 24 | subpixel bin 2.
      uint64_t key = ((uint64_t)f->key << 26) | ((uint64_t)(gid & 0xFFFFFFu) << 2) | (uint64_t)(subbin & 3u);
-@@ -339,20 +348,45 @@
+@@ -339,20 +350,45 @@
  
      FT_Vector delta = { (FT_Pos)(subbin * 16u), 0 };
      FT_Set_Transform(f->ft, NULL, &delta);
@@ -224,7 +234,7 @@
          return e;
      }
      uint32_t ax = t->shelf_x, ay = t->shelf_y, sh = t->shelf_h;
-@@ -364,6 +398,7 @@
+@@ -364,6 +400,7 @@
      if (ay + gh + 1u >= UI_ATLAS_DIM) {
          // Never wipe here: glyphs this frame already placed name these texels.
          t->atlas_full = true;
@@ -232,7 +242,7 @@
          return NULL;
      }
      for (uint32_t r = 0; r < gh; r++) {
-@@ -381,8 +416,9 @@
+@@ -381,8 +418,9 @@
          .key = key,
          .x = (uint16_t)ax, .y = (uint16_t)ay, .w = (uint16_t)gw, .h = (uint16_t)gh,
          .bx = (int16_t)bl, .by = (int16_t)bt,
@@ -243,7 +253,7 @@
      return e;
  }
  
-@@ -452,42 +488,9 @@
+@@ -452,42 +490,9 @@
              }
          }
      }
@@ -288,7 +298,7 @@
      *width_px = w;
      if (cacheable && victim && count <= SHAPE_CACHE_MAX_GLYPHS && n == count) {
          size_t glyph_bytes = (size_t)n * sizeof(Shaped);
-@@ -548,15 +551,27 @@
+@@ -548,15 +553,27 @@
      g->size = (blood_f16x2){ (_Float16)(e->w * em->zoom), (_Float16)(e->h * em->zoom_y) };
      g->uv_pos = (blood_f16x2){ (_Float16)((float)e->x * inv), (_Float16)((float)e->y * inv) };
      g->uv_size = (blood_f16x2){ (_Float16)((float)e->w * inv), (_Float16)((float)e->h * inv) };
@@ -459,24 +469,33 @@
      if (ui_shell_core_is_visible(&s->core)) {
          xcb_void_cookie_t mc = xcb_map_window(s->xcb, s->xwin);
          s->x11_map_seq = (uint32_t)mc.sequence;
-@@ -1484,10 +1487,11 @@
+@@ -1483,11 +1486,20 @@
+     }
  }
  
++// The inbox drops text when it is full, so the rest waits in the X connection. A clipboard read
++// needs its answer now.
++static bool x11_inbox_has_room(LinuxShell *s, const X11ClipState *cs) {
++    pthread_mutex_lock(&s->mu);
++    uint32_t used = (s->tail + INBOX_CAP - s->head) % INBOX_CAP;
++    pthread_mutex_unlock(&s->mu);
++    return used < INBOX_CAP - 16u || (cs && cs->reading);
++}
++
  UI_LINUX_INTERNAL void pump_x11(LinuxShell *s) {
-+    if (g_xim.ready && s->focused != g_xim.focused) br_xim_sync(s);
      X11ClipState *cs = x11_clip_find(s);
      xcb_generic_event_t *ev;
      bool exposed = false;
 -    while ((ev = xcb_poll_for_event(s->xcb)) != NULL) {
-+    while ((ev = br_xim_next(s)) != NULL) {
++    while (x11_inbox_has_room(s, cs) && (ev = br_xim_next(s)) != NULL) {
          uint8_t type = ev->response_type & 0x7Fu;
          bool synthetic = (ev->response_type & 0x80u) != 0u;
          if (type == XCB_CLIENT_MESSAGE) {
-@@ -1926,6 +1930,7 @@
+@@ -1926,6 +1938,7 @@
              if (s->x11_cursors[i] != XCB_CURSOR_NONE) xcb_free_cursor(s->xcb, s->x11_cursors[i]);
          }
          if (s->x11_cursor_font != (xcb_font_t)XCB_NONE) xcb_close_font(s->xcb, s->x11_cursor_font);
-+        br_xim_stop();
++        br_xim_stop(s);
          if (s->xwin) { xcb_destroy_window(s->xcb, s->xwin); s->xwin = 0; }
          if (s->x11_argb_colormap) xcb_free_colormap(s->xcb, s->x11_argb_colormap);
          xcb_disconnect(s->xcb);

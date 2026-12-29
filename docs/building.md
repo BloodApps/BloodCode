@@ -125,11 +125,20 @@ Install this first:
 
 | System | What you need |
 |---|---|
-| Linux x64 | A CPU with AVX2, `curl`, and Clang 16 or newer with lld. Ubuntu 24.04: `sudo apt install curl clang lld` |
-| macOS 15 or newer, Apple Silicon | Apple's command line tools (`xcode-select --install`) with Clang 16 or newer |
+| Linux x64 | A CPU with AVX2, `git`, `curl`, `unzip`, Clang 19 or newer with lld, a Vulkan driver, and the packages below |
+| macOS 15 or newer, Apple Silicon | Apple's command line tools (`xcode-select --install`), version 16.3 or newer |
 | Windows x64, experimental | A CPU with AVX2, [Git for Windows](https://git-scm.com/downloads/win), [LLVM](https://github.com/llvm/llvm-project/releases) 16 or newer, and the [Visual Studio Build Tools](https://visualstudio.microsoft.com/downloads/) with the C++ desktop workload and a Windows SDK |
 
-Blood finds Clang itself. To use another one, set `BLOOD_CC` to its path. On Windows, run all commands of this section in Git Bash, and keep the path of your clone short: some files of the compiler have long paths.
+On Linux, the window needs these packages. The names for Arch are not tested:
+
+| Distribution | Command |
+|---|---|
+| Ubuntu 24.04 | `sudo apt install git curl unzip pkg-config clang-19 lld-19 mesa-vulkan-drivers libwayland-dev libxcb1-dev libxcb-randr0-dev libxcb-imdkit-dev libxkbcommon-dev libfreetype-dev libharfbuzz-dev libfontconfig-dev libfribidi-dev` |
+| Arch, CachyOS | `sudo pacman -S --needed git curl unzip pkgconf clang lld wayland libxcb xcb-imdkit libxkbcommon freetype2 harfbuzz fontconfig fribidi`, and the Vulkan driver for your card |
+
+If one of the development packages is missing, the scripts print the command and stop. Only in CI (`CI=true`) do they install packages themselves. To see all languages and emoji you also need fonts, on Ubuntu `fonts-noto-core`, `fonts-noto-cjk` and `fonts-noto-color-emoji`.
+
+Blood finds Clang itself. To use another one, set `BLOOD_CC` to its path. On Linux, set `BLOOD_WINDOW_CC` instead, because `blood/check.sh` sets `BLOOD_CC` itself. On Windows, run all commands of this section in Git Bash, and keep the path of your clone short: some files of the compiler have long paths.
 
 Run all checks, the same ones as in CI:
 
@@ -137,18 +146,23 @@ Run all checks, the same ones as in CI:
 blood/check.sh
 ```
 
-The first run downloads the compiler to `blood/build/` and checks its SHA-256. Blood also keeps a cache outside the repository, in `~/.cache/blood` or on Windows in `%LOCALAPPDATA%\blood\cache`.
+It also opens the [window](window.md), types and sends a text, and closes it. On Linux with `xvfb` and `weston` installed, this happens on two hidden desktops, X11 and Wayland. Otherwise the window shows up on your desktop for a moment.
+
+The first run downloads the compiler to `blood/build/` and checks its SHA-256. It also downloads Blood's window library `ui` at a fixed commit and applies our [patch](window.md#the-patch), and on Linux the library `wgpu-native`, with a checksum. Blood also keeps a cache outside the repository, in `~/.cache/blood` or on Windows in `%LOCALAPPDATA%\blood\cache`.
 
 To call `blood` yourself, add it to the `PATH` of your terminal and go to the `blood/` folder:
 
 ```sh
 export PATH="$(blood/setup.sh):$PATH"
 cd blood
-blood check
-blood test
+export BLOOD_CC="$PWD/build/cc/clang"   # only on Linux
+blood check engine cli window
+blood test engine cli window
 blood test -k "adds up"
 blood run cli.main
 ```
+
+On Linux, `blood/setup.sh` writes `build/cc/clang`. It calls Clang and tells it where `wgpu-native` is. Name our packages as above: without names, Blood also looks at `ui`.
 
 `-k` runs only the tests with this text in their name. `blood test --list` shows all names, and `blood guide` explains the language.
 
@@ -158,9 +172,11 @@ blood run cli.main
 |---|---|---|
 | `blood/engine` | The engine. Has an example that calls C | `[.Stdio]` |
 | `blood/cli` | The command | `[.Stdio]` |
-| `blood/window` | The window | `[]` |
+| `blood/window` | The window, a [test](window.md) so far | `[.Env, .Stdio]` |
 
-`caps` in `package.blood` lists what a package may access, such as files (`.Fs`), the network (`.Net`) or the terminal (`.Stdio`). `[]` means nothing. `caps` does not limit C code, or access that a caller passes in. Every package must state its own `caps`: without the line it may access everything, and `blood/check.sh` fails.
+`caps` in `package.blood` lists what a package may access, such as files (`.Fs`), the network (`.Net`), the arguments of the program (`.Env`) or the terminal (`.Stdio`). `[]` means nothing. `caps` does not limit C code, or access that a caller passes in. Every package must state its own `caps`: without the line it may access everything, and `blood/check.sh` fails.
+
+The window takes `ui` from `blood/build/deps/`, where `blood/ui.sh` puts it. `allow_ffi: true` in its `package.blood` allows the C code in `ui`.
 
 Add each new package to `members` in `blood/workspace.blood`. Otherwise `blood check` and `blood test` skip it without a message. `blood/check.sh` fails in that case, and also for a Blood file outside any package.
 
@@ -173,8 +189,16 @@ The version is pinned because new releases come often and can break our code. Bl
 Do these steps on Linux or macOS, because `blood rewrite --to` does not work on Windows. The example moves from 0.0.25 to 0.0.26.
 
 1. Set `toolchain` in `blood/workspace.blood` to the new version. Replace the three checksums in `blood/setup.sh` with the ones from `SHA256SUMS.txt` in the [release](https://github.com/anomalyco/blood/releases).
-2. Commit this. `blood rewrite --apply` needs a clean Git tree.
-3. Install the new version and preview the changes to our code. If `blood/package.lock` exists, run `blood pkg update` before `blood rewrite` and commit the result:
+2. Set `commit` in `blood/ui.sh` to the commit of the same release. This command prints it:
+
+   ```sh
+   git ls-remote https://github.com/anomalyco/blood refs/tags/v0.0.26
+   ```
+
+   If the README of `ui` names another version of `wgpu-native`, change `wgpu` and `wgpu_sha256` too.
+3. Run `blood/setup.sh`. If it says that `ui.patch` does not fit, repair the patch (see below).
+4. Commit this. `blood rewrite --apply` needs a clean Git tree.
+5. Install the new version and preview the changes to our code. If `blood/package.lock` exists, run `blood pkg update` before `blood rewrite` and commit the result:
 
    ```sh
    export PATH="$(blood/setup.sh):$PATH"
@@ -183,14 +207,31 @@ Do these steps on Linux or macOS, because `blood rewrite --to` does not work on 
    ```
 
    Always pass the old version with `--from`. The pin already names the new one, so without `--from` the command finds nothing to change and reports no error.
-4. Write the changes:
+6. Write the changes:
 
    ```sh
    blood rewrite --to 0.0.26 --from 0.0.25 --apply
    ```
 
-5. Read `blood/build/0.0.26/share/migrations/UPGRADE.md`. `blood rewrite` cannot make every change, so do the rest by hand.
-6. Run `blood/check.sh` from the root of the repository and commit.
+7. Read `blood/build/0.0.26/share/migrations/UPGRADE.md`. `blood rewrite` cannot make every change, so do the rest by hand.
+8. Run `blood/check.sh` from the root of the repository and commit.
+
+When the patch does not fit, the new source of `ui` stays in `blood/build/ui-src`. Apply what still fits:
+
+```sh
+cd blood/build/ui-src
+git apply --reject --directory=pkg/ui ../../ui-patch/ui.patch
+```
+
+The parts that failed are in files ending in `.rej`. Make these changes by hand, then write the new patch and try again:
+
+```sh
+git diff --relative=pkg/ui > ../../ui-patch/ui.patch
+cd ../../..
+blood/check.sh
+```
+
+Do not run `blood/setup.sh` before the new patch is written. It deletes `blood/build/ui-src`.
 
 ## Script options
 

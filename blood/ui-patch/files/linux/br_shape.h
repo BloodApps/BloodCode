@@ -59,13 +59,25 @@ static FcFontSet *br_sort(const char *family) {
 static bool br_init(BrText *b) {
     if (b->ready || b->failed) return b->ready;
     b->failed = true;
-    if (FT_Init_FreeType(&b->ft) != 0 || !FcInit()) return false;
+    if (FT_Init_FreeType(&b->ft) != 0) return false;
     b->buf = hb_buffer_create();
+    // Without these lists the text still shows, in the run's own font.
     b->sorted = br_sort("sans-serif");
     b->emoji = br_sort("emoji");
-    b->ready = b->sorted != NULL;
-    b->failed = !b->ready;
-    return b->ready;
+    b->failed = false;
+    return b->ready = true;
+}
+static inline void br_free(BrText *b) {
+    for (uint32_t i = 0; i < BR_SIZED; i++) {
+        if (b->sized[i].hb) hb_font_destroy(b->sized[i].hb);
+        if (b->sized[i].ft) FT_Done_Face(b->sized[i].ft);
+    }
+    if (b->buf) hb_buffer_destroy(b->buf);
+    if (b->sorted) FcFontSetDestroy(b->sorted);
+    if (b->emoji) FcFontSetDestroy(b->emoji);
+    if (b->ft) FT_Done_FreeType(b->ft);
+    free(b->out); free(b->cps); free(b->at); free(b->font); free(b->types); free(b->br); free(b->lv);
+    memset(b, 0, sizeof(*b));
 }
 static uint16_t br_file(BrText *b, FcPattern *p, bool color) {
     FcChar8 *path = NULL; int ix = 0;
@@ -108,7 +120,7 @@ static float br_size_face(FT_Face f, uint32_t px_q4) {
         float h = (float)f->available_sizes[i].y_ppem / 64.0f, k = (float)f->available_sizes[best].y_ppem / 64.0f;
         if ((k < want && h > k) || (h >= want && h < k)) best = i;
     }
-    if (FT_Select_Size(f, best) != 0) return 0.0f;
+    if (f->available_sizes[best].y_ppem <= 0 || FT_Select_Size(f, best) != 0) return 0.0f;
     return want / ((float)f->available_sizes[best].y_ppem / 64.0f);
 }
 static BrSized *br_sized(BrText *b, uint32_t file, uint32_t px_q4) {
@@ -145,17 +157,17 @@ static bool br_extends(uint32_t prev, uint32_t c, uint32_t ri_before) {
 }
 static bool br_grow(BrText *b, uint32_t n) {
     if (n <= b->cap) return true;
-    uint32_t cap = n * 2u + 64u;
+    size_t cap = (size_t)n * 2u + 64u;
     free(b->cps); free(b->at); free(b->font); free(b->types); free(b->br); free(b->lv);
     b->cps = malloc(cap * 4u); b->at = malloc((cap + 1u) * 4u); b->font = malloc(cap * 2u);
     b->types = malloc(cap * sizeof(*b->types)); b->br = malloc(cap * sizeof(*b->br)); b->lv = malloc(cap * sizeof(*b->lv));
-    b->cap = b->cps && b->at && b->font && b->types && b->br && b->lv ? cap : 0u;
+    b->cap = b->cps && b->at && b->font && b->types && b->br && b->lv ? (uint32_t)cap : 0u;
     return b->cap != 0u;
 }
 static bool br_push(BrText *b, uint32_t n, BrGlyph g) {
     if (n >= b->out_cap) {
         uint32_t cap = b->out_cap ? b->out_cap * 2u : 512u;
-        BrGlyph *o = realloc(b->out, cap * sizeof(BrGlyph));
+        BrGlyph *o = realloc(b->out, (size_t)cap * sizeof(BrGlyph));
         if (!o) return false;
         b->out = o; b->out_cap = cap;
     }
@@ -166,7 +178,7 @@ static bool br_push(BrText *b, uint32_t n, BrGlyph g) {
 // br_visual gives the order on screen of any part of them, so lines can be broken first.
 static uint32_t br_shape(BrText *b, FT_Face pft, hb_font_t *phb, uint32_t px_q4, const uint8_t *s, uint32_t len, float *width) {
     *width = 0.0f;
-    if (!br_init(b) || !br_grow(b, len)) return 0;
+    if (len == 0u || !br_init(b) || !br_grow(b, len)) return 0;
     uint32_t n = 0;
     bool plain = true;
     for (uint32_t i = 0; i < len;) {
@@ -176,13 +188,13 @@ static uint32_t br_shape(BrText *b, FT_Face pft, hb_font_t *phb, uint32_t px_q4,
         b->cps[n] = c; b->at[n++] = i; i += k;
     }
     b->at[n] = len;
-    if (n == 0) return 0;
     if (plain) memset(b->lv, 0, n * sizeof(*b->lv));
     else {
         FriBidiParType base = FRIBIDI_PAR_ON;
         fribidi_get_bidi_types(b->cps, (FriBidiStrIndex)n, b->types);
         fribidi_get_bracket_types(b->cps, (FriBidiStrIndex)n, b->types, b->br);
-        if (!fribidi_get_par_embedding_levels_ex(b->types, b->br, (FriBidiStrIndex)n, &base, b->lv)) return 0;
+        if (!fribidi_get_par_embedding_levels_ex(b->types, b->br, (FriBidiStrIndex)n, &base, b->lv))
+            memset(b->lv, 0, n * sizeof(*b->lv)); // out of memory: in the order of the text
     }
     // One font for each grapheme cluster.
     for (uint32_t i = 0, ri = 0; i < n;) {
@@ -231,7 +243,7 @@ static uint32_t br_shape(BrText *b, FT_Face pft, hb_font_t *phb, uint32_t px_q4,
         for (unsigned int k = 0; k < cnt; k++) {
             unsigned int j = (b->lv[i] & 1) ? cnt - 1u - k : k;
             uint8_t ch = in[j].cluster < len ? s[in[j].cluster] : 0u;
-            BrGlyph g = {.gid = in[j].codepoint, .cluster = in[j].cluster, .file = b->font[i], .level = (uint8_t)b->lv[i],
+            BrGlyph g = {.gid = in[j].codepoint, .cluster = in[j].cluster, .file = sz ? b->font[i] : 0u, .level = (uint8_t)b->lv[i],
                 .adv = (float)po[j].x_advance / 64.0f * zoom, .dx = (float)po[j].x_offset / 64.0f * zoom, .dy = (float)po[j].y_offset / 64.0f * zoom};
             if (ch == '\t' || ch == '\r' || ch == '\n') {
                 hb_codepoint_t sp = 0;
