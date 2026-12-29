@@ -131,6 +131,21 @@ fn differing(a: buf<u8>, b: buf<u8>) -> u64 {
     n
 }
 
+/// The last column in which a picture differs from the empty one.
+fn ink_end(empty: buf<u8>, px: buf<u8>, width: u64) -> u64 {
+    let end: u64 = 0
+    for i in 0..px.len() { if px.get(i) != empty.get(i) && i / 4 % width > end { end = i / 4 % width } }
+    end
+}
+
+/// Like `differing`, but only for the columns before `end`.
+fn differing_until(a: buf<u8>, b: buf<u8>, width: u64, end: u64) -> u64 {
+    let n: u64 = 0
+    if a.len() != b.len() { return std.u64.MAX }
+    for i in 0..a.len() { if i / 4 % width < end && a.get(i) != b.get(i) { n += 1 } }
+    n
+}
+
 /// What is wrong with the text the system draws, or `None`.
 fn text_fault() -> Option<str> needs { ui.WindowHost } {
     let sh = ui.Window.open(500.0, 60.0, title(), .Dark, .Headless {})
@@ -149,8 +164,14 @@ fn text_fault() -> Option<str> needs { ui.WindowHost } {
     let letters: f32 = 0.0
     for c in ["س", "ل", "ا", "م"] { letters += sh.measure_text(c, 24.0, ui.FACE_REGULAR, "") }
     if sh.measure_text("سلام", 24.0, ui.FACE_REGULAR, "") > letters * 0.9 { return .Some("Arabic letters are not joined") }
-    // The same picture, once in reading order and once with the letters put in place by hand.
-    if differing(picture(mut sh, mut w, "a אבג b"), picture(mut sh, mut w, "a \u{202D}גבא\u{202C} b")) > 0 { return .Some("right-to-left text is in the wrong order") }
+    // After the "a", the last Hebrew letter must come first. Systems may shift letters by parts of a pixel, so
+    // the start of the line only has to be much closer to the last letter than the first letter is.
+    let last = picture(mut sh, mut w, "a ד")
+    let width = sh.pixel_size().w.to_u64()
+    let end = ink_end(empty, last, width)
+    let off = differing_until(picture(mut sh, mut w, "a אבגד b"), last, width, end)
+    let wrong = differing_until(picture(mut sh, mut w, "a א"), last, width, end)
+    if off * 4 >= wrong { return .Some("right-to-left text is in the wrong order (${off} of ${wrong})") }
     // The theme is grey, so a strongly coloured pixel can only come from a colour emoji.
     let px = picture(mut sh, mut w, "🎉")
     let n: u64 = 0
