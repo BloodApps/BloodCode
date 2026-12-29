@@ -6,7 +6,7 @@ const { pathToFileURL } = require('node:url');
 // A stand-in for the few things of the window that the cells use. The tests run its clock by hand.
 const timers = [];
 const observers = {};
-const less = { matches: false, addEventListener: () => {} };
+const less = { matches: false, addEventListener: (_, run) => (less.change = run) };
 let pictures = 0;
 const brush = new Proxy({}, { get: (_, key) => (key === 'drawImage' ? () => pictures++ : /Gradient$/.test(String(key)) ? () => ({ addColorStop: () => {} }) : () => {}), set: () => true });
 
@@ -93,7 +93,7 @@ test('the clock only runs for bars that are visible and move, and slows down for
   assert.ok(free > 30);
   cellsYieldTo(() => true);
   tick();
-  assert.ok(tick() >= 1000 / 12 - 10, 'at most about 12 pictures per second');
+  assert.ok(tick() >= 1000 / 12, 'at most 12 pictures per second');
   cellsYieldTo(() => false);
   bar.set(0.5, false);
   tick();
@@ -128,6 +128,55 @@ test('reduced motion stops the clock, and the progress still shows', async () =>
     show(it.el, false);
   }
   less.matches = false;
+});
+
+test('reduced motion can be turned on while a bar moves', async () => {
+  const { vessel } = await cells;
+  const bar = vessel('Download');
+  bar.set(0.2);
+  show(bar.el);
+  bar.set(0.9);
+  tick();
+  less.matches = true;
+  const before = pictures;
+  less.change();
+  assert.ok(pictures > before, 'it goes to its place at once');
+  tick();
+  assert.equal(tick(), null);
+  less.matches = false;
+  less.change();
+  assert.ok(tick() > 0, 'and moves again later');
+  show(bar.el, false);
+  tick();
+});
+
+test('nothing is drawn while a bar is out of sight, and it is up to date when it comes back', async () => {
+  const { bloodDrop, vessel } = await cells;
+  for (const make of [vessel, bloodDrop]) {
+    const it = make('Download');
+    it.set(0.2);
+    const before = pictures;
+    it.set(0.6, false);
+    assert.equal(pictures, before);
+    assert.equal(tick(), null);
+    show(it.el);
+    assert.ok(pictures > before);
+    show(it.el, false);
+    tick();
+  }
+});
+
+test('the clock of the drop stops when all cells have landed, also after a step back', async () => {
+  const { bloodDrop } = await cells;
+  const drop = bloodDrop('Image');
+  show(drop.el);
+  drop.set(0.5);
+  for (let i = 0; i < 8; i++) tick();
+  drop.set(0.3);
+  let left = 100;
+  while (tick() !== null && left) left--;
+  assert.ok(left > 0);
+  show(drop.el, false);
 });
 
 test('screen readers get the progress', async () => {

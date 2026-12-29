@@ -168,22 +168,28 @@ function wake(): void {
     before = now;
     for (const m of visible) if (m.moves()) m.draw(step);
     wake();
-  }), 1000 / (working() ? FPS_BUSY : FPS) - 6);
+  }), working() ? 1000 / FPS_BUSY : 1000 / FPS - 6);
 }
 
 const seen = new IntersectionObserver((entries) => {
   for (const e of entries) {
     const m = known.get(e.target);
     if (!m) continue;
-    if (e.isIntersecting) visible.add(m);
-    else visible.delete(m);
+    if (!e.isIntersecting) visible.delete(m);
+    else if (!visible.has(m)) {
+      visible.add(m);
+      m.draw(0); // It may have changed while nobody saw it.
+    }
   }
   wake();
 });
 const sized = new ResizeObserver((entries) => {
   for (const e of entries) known.get(e.target)?.draw(0);
 });
-less.addEventListener('change', wake);
+less.addEventListener('change', () => {
+  for (const m of visible) m.draw(0);
+  wake();
+});
 
 function join(m: Moving): void {
   known.set(m.el, m);
@@ -299,10 +305,11 @@ export function vessel(label: string, opts: { cls?: string; still?: boolean } = 
       if (same && !fresh) return;
       goal = next;
       flows = moving;
+      if (next === null) shown = 0;
       if (next === null) el.removeAttribute('aria-valuenow');
       else el.setAttribute('aria-valuenow', String(Math.floor(next * 100)));
       // Without a running clock, the bar goes to its new place at once.
-      if (fresh || !me.moves() || less.matches) draw(0);
+      if (fresh || (visible.has(me) && (!me.moves() || less.matches))) draw(0);
       fresh = false;
       wake();
     },
@@ -422,7 +429,7 @@ export function bloodDrop(label: string): Vessel {
     const { w, hgt } = box;
     const want = Math.round(goal * cells.length);
     time += step;
-    if (!step) {
+    if (!step || want < landed + falling.length) {
       landed = want;
       falling = [];
       owed = 0;
@@ -462,7 +469,7 @@ export function bloodDrop(label: string): Vessel {
       if (next === goal) return;
       goal = next;
       el.setAttribute('aria-valuenow', String(Math.floor(goal * 100)));
-      if (less.matches || goal * cells.length < landed) draw(0);
+      if (less.matches && visible.has(me)) draw(0);
       wake();
     },
   };

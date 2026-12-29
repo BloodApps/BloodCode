@@ -3501,7 +3501,7 @@ export function runMain(root: HTMLElement, ctx: MainCtx, onRescan: () => void): 
   const FIX_MS = 1600;
   let fixUntil = 0;
   // The local API answers other programs with its own copy of the model, and the app does not see when.
-  cellsYieldTo(() => !!active || loading || !!imageRun || jobStarting || localApi?.state === 'on');
+  cellsYieldTo(() => !!active || loading || !!imageRun || jobStarting || warmT0 > 0 || localApi?.state === 'on');
   const waitBar = vessel('Answer', { cls: 'wait-bar' });
   const waitText = h('span', { class: 'wait-text' });
   const waitBox = h('div', { class: 'wait-box' }, waitBar.el, waitText);
