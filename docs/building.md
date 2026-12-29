@@ -129,6 +129,8 @@ Install this first:
 | macOS 15 or newer, Apple Silicon | Apple's command line tools (`xcode-select --install`) with Clang 16 or newer |
 | Windows x64, experimental | A CPU with AVX2, [Git for Windows](https://git-scm.com/downloads/win), [LLVM](https://github.com/llvm/llvm-project/releases) 16 or newer, and the [Visual Studio Build Tools](https://visualstudio.microsoft.com/downloads/) with the C++ desktop workload and a Windows SDK |
 
+You also need the [Rust](https://rustup.rs/) toolchain, because the checks compare the Blood code with the Rust engine.
+
 Blood finds Clang itself. To use another one, set `BLOOD_CC` to its path. On Windows, run all commands of this section in Git Bash, and keep the path of your clone short: some files of the compiler have long paths.
 
 Run all checks, the same ones as in CI:
@@ -137,7 +139,7 @@ Run all checks, the same ones as in CI:
 blood/check.sh
 ```
 
-The first run downloads the compiler to `blood/build/` and checks its SHA-256. Blood also keeps a cache outside the repository, in `~/.cache/blood` or on Windows in `%LOCALAPPDATA%\blood\cache`.
+The first run downloads the compiler and, for the comparison, about 30 MB of vocabulary files of real models to `blood/build/`, and checks their SHA-256. Blood also keeps a cache outside the repository, in `~/.cache/blood` or on Windows in `%LOCALAPPDATA%\blood\cache`.
 
 To call `blood` yourself, add it to the `PATH` of your terminal and go to the `blood/` folder:
 
@@ -152,6 +154,12 @@ blood run cli.main
 
 `-k` runs only the tests with this text in their name. `blood test --list` shows all names, and `blood guide` explains the language.
 
+### Comparison with the engine
+
+`blood/compare.sh`, which `blood/check.sh` also runs, gives the same files to the Rust code of the engine and to the Blood code. Both must print the same. `blood/reference/main.rs` includes the original Rust files and writes the test files, thousands of damaged ones among them. `blood/compare` is the Blood side.
+
+To compare something new, add a command with the same output to both programs, and its name to the loop at the end of `blood/compare.sh`.
+
 ### Packages
 
 | Package | What it is for | `caps` |
@@ -159,6 +167,8 @@ blood run cli.main
 | `blood/engine` | The engine. Has an example that calls C | `[.Stdio]` |
 | `blood/cli` | The command | `[.Stdio]` |
 | `blood/window` | The window | `[]` |
+| `blood/gguf` | Reads GGUF model files | `[.Fs]` |
+| `blood/compare` | Prints what the Blood code reads, for the comparison with the engine | `[.Fs, .Stdio, .Env]` |
 
 `caps` in `package.blood` lists what a package may access, such as files (`.Fs`), the network (`.Net`) or the terminal (`.Stdio`). `[]` means nothing. `caps` does not limit C code, or access that a caller passes in. Every package must state its own `caps`: without the line it may access everything, and `blood/check.sh` fails.
 

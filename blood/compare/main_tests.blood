@@ -1,0 +1,7 @@
+namespace compare
+
+test "a text keeps every byte" {
+    let out = std.bytes.Bytes.new()
+    put_text(mut out, "a b\"\\\n\u{e4}")
+    assert out.to_str()? == "\"a b\\x22\\x5c\\x0a\\xc3\\xa4\""
+}
