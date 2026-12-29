@@ -159,12 +159,31 @@ blood run cli.main
 | `blood/engine` | The engine. Has an example that calls C | `[.Stdio]` |
 | `blood/cli` | The command | `[.Stdio]` |
 | `blood/window` | The window | `[]` |
+| `blood/vulkan` | Graphics cards: memory, shaders and commands. The only package that uses raw memory | `[]` |
+| `blood/compare` | Runs shaders in Blood and compares the output with the Rust engine | `[.Env, .Fs, .Stdio]` |
 
 `caps` in `package.blood` lists what a package may access, such as files (`.Fs`), the network (`.Net`) or the terminal (`.Stdio`). `[]` means nothing. `caps` does not limit C code, or access that a caller passes in. Every package must state its own `caps`: without the line it may access everything, and `blood/check.sh` fails.
 
 Add each new package to `members` in `blood/workspace.blood`. Otherwise `blood check` and `blood test` skip it without a message. `blood/check.sh` fails in that case, and also for a Blood file outside any package.
 
 To call C, declare the functions in an `extern service`, and list the C files and the allowed function names under `ffi` in `package.blood`. `blood/engine` shows how, and `blood guide ffi` has the details.
+
+### Compare with the Rust engine
+
+`blood/compare.sh` runs five shaders of the engine twice: with the engine's own Rust code and with `blood/vulkan`. Both use the same compiled shaders and the same input. The output must be the same, bit by bit. CI runs this, too, with llvmpipe, a Vulkan driver that computes on the processor.
+
+You need what `blood/check.sh` needs, and also:
+
+- [Rust](https://rustup.rs/)
+- a Vulkan driver. For llvmpipe on Ubuntu: `sudo apt install libvulkan1 mesa-vulkan-drivers`
+- [glslang 16.6.0](https://github.com/KhronosGroup/glslang/releases/tag/16.6.0), and its full path in `BLOOD_GLSLANG`
+
+```sh
+export BLOOD_GLSLANG=/full/path/to/glslang
+blood/compare.sh
+```
+
+The script fails if there is no Vulkan driver. We have run it only on Linux so far. To add a shader, give it the same sizes in `blood/compare/reference/src/main.rs` and `blood/compare/cases.blood`.
 
 ### Move to a new Blood release
 

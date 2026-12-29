@@ -88,3 +88,27 @@ jobs:
       - name: Check, lint, test, build and run
         shell: bash
         run: blood/check.sh
+
+  compare:
+    name: Blood against Rust (llvmpipe)
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+      - name: Vulkan driver without a graphics card
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libvulkan1 mesa-vulkan-drivers
+      - name: glslang
+        env:
+          # The same file as for Linux in the job "engine".
+          ASSET: linux-x86_64-release.tar.gz
+          SHA256: 2c34071f56ecf39d16233294d3739cf43f981fd39080f2fd9dccb782101191ce
+        run: |
+          file="$RUNNER_TEMP/$ASSET"
+          curl -fsSL --retry 3 -o "$file" "https://github.com/KhronosGroup/glslang/releases/download/$GLSLANG/glslang-$GLSLANG-$ASSET"
+          echo "$SHA256  $file" | sha256sum --check
+          mkdir "$RUNNER_TEMP/glslang"
+          tar -xzf "$file" -C "$RUNNER_TEMP/glslang"
+          echo "BLOOD_GLSLANG=$RUNNER_TEMP/glslang/bin/glslang" >> "$GITHUB_ENV"
+      - name: Compare the shader output
+        run: blood/compare.sh

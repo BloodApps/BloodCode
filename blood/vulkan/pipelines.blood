@@ -1,0 +1,125 @@
+namespace vulkan
+
+/// Bytes of push constants. Every card has room for that many.
+priv const PUSH_SIZE: u64 = 128
+
+/// The first number of every SPIR-V file.
+priv const SPIRV_MAGIC: u32 = 0x07230203
+
+priv struct NamedPipeline { handle: u64, name: str }
+
+/// A shader that is ready to run, valid until its `Gpu` is closed.
+@derive(Copy)
+pub struct Pipeline {
+    /// The position in `Gpu.pipelines`.
+    priv index: u64
+    priv handle: u64
+}
+
+/// Makes a pipeline from a compute shader in SPIR-V with the entry `main`. `name` is for errors.
+pub fn Gpu.pipeline(mut gpu: Gpu, name: str, spirv: [u8]) -> Pipeline needs { Host } fails { Error } {
+    if !is_spirv(spirv) { fail .NotSpirv { shader: name.clone() } }
+    // Vulkan reads whole u32 numbers, and Blood does not promise that `spirv` is aligned for them.
+    let code = Vk.allocate(spirv.len())
+    assert code != 0
+    defer Vk.free(code)
+    Vk.write(code, spirv)
+    let shader: u64 = 0
+    check(Vk.create_shader(gpu.device, ShaderModuleCreateInfo { size: spirv.len(), code }, 0, mut shader), "vkCreateShaderModule", name)?
+    defer Vk.destroy_shader(gpu.device, shader, 0)
+
+    let info = ComputePipelineCreateInfo {
+        stage: ShaderStageCreateInfo { stage: SHADER_STAGE_COMPUTE, shader, entry: c"main".as_ptr() }
+        layout: gpu.layout
+    }
+    let handle: u64 = 0
+    check(Vk.create_pipelines(gpu.device, 0, 1, info, 0, mut handle), "vkCreateComputePipelines", name)?
+    gpu.pipelines.push(NamedPipeline { handle, name: name.clone() })
+    Pipeline { index: gpu.pipelines.len() - 1, handle }
+}
+
+/// Vulkan does not check this and may crash with anything else.
+priv fn is_spirv(bytes: [u8]) -> bool {
+    bytes.len() > 0 && bytes.len() % 4 == 0 && std.bytes.load_u32_le(bytes, 0) == SPIRV_MAGIC
+}
+
+/// The layout that all pipelines share: only push constants, because our shaders reach buffers by
+/// their addresses.
+priv fn create_layout(device: u64) -> u64 needs { Vk } fails { Error } {
+    let block = open_block()
+    defer close_block(move block)
+    let range = PushConstantRange { stages: SHADER_STAGE_COMPUTE, offset: 0, size: PUSH_SIZE.to_u32() }
+    let info = PipelineLayoutCreateInfo {
+        range_count: 1
+        ranges: put(mut block, range) { to, from, size => Vk.write_push_range(to, from, size) }
+    }
+    let layout: u64 = 0
+    check(Vk.create_layout(device, info, 0, mut layout), "vkCreatePipelineLayout", "")?
+    layout
+}
+
+/// The push constants of a dispatch, in the order in which the shader declares them:
+/// `Push.new().buffer(x, 0)?.u32(rows).f32(scale)`. There is room for 128 bytes.
+pub struct Push {
+    priv bytes: std.bytes.Bytes
+    /// Whose addresses are in `bytes`, so that `dispatch` can check them.
+    priv buffers: Vec<Buffer>
+}
+
+pub fn Push.new() -> Push {
+    Push { bytes: std.bytes.Bytes.new(), buffers: [] }
+}
+
+/// Adds the address of byte `at` of a buffer. Shaders can read and write past the end of the
+/// buffer, and nothing checks that.
+pub fn Push.buffer(move push: Push, buffer: Buffer, at: u64) -> Push fails { Error } {
+    if at >= buffer.size { fail .OutOfRange { at, size: 1, buffer_size: buffer.size } }
+    push.buffers.push(buffer)
+    push_address(move push, buffer.address + at)
+}
+
+/// Adds the address 0, for a buffer that the shader declares and does not use.
+pub fn Push.no_buffer(move push: Push) -> Push {
+    push_address(move push, 0)
+}
+
+pub fn Push.u32(move push: Push, value: u32) -> Push {
+    push.bytes.push_u32_le(value)
+    push
+}
+
+pub fn Push.f32(move push: Push, value: f32) -> Push {
+    push.u32(std.f32.to_bits(value))
+}
+
+/// Shaders expect addresses at multiples of 8.
+priv fn push_address(move push: Push, address: u64) -> Push {
+    if push.bytes.len() % 8 != 0 { push.bytes.push_u32_le(0) }
+    push.bytes.push_u64_le(address)
+    push
+}
+
+/// Records a run of the shader with `x` times `y` groups. It runs at the next submit. Without
+/// groups nothing happens.
+pub fn Gpu.dispatch(mut gpu: Gpu, pipeline: Pipeline, push: Push, x: u32, y: u32) needs { Host } fails { Error } {
+    check_dispatch(gpu, pipeline, push, x, y)?
+    if x == 0 || y == 0 { return }
+    begin(mut gpu)?
+    let compute: u32 = 1
+    Vk.cmd_bind_pipeline(gpu.commands, compute, pipeline.handle)
+    if push.bytes.len() > 0 {
+        Vk.cmd_push_constants(gpu.commands, gpu.layout, SHADER_STAGE_COMPUTE, 0, push.bytes.len().to_u32(), push.bytes.view_of())
+    }
+    Vk.cmd_dispatch(gpu.commands, x, y, 1)
+}
+
+/// Everything that Vulkan would not notice itself.
+priv fn check_dispatch(gpu: Gpu, pipeline: Pipeline, push: Push, x: u32, y: u32) fails { Error } {
+    let known = pipeline.index < gpu.pipelines.len() && gpu.pipelines[pipeline.index].handle == pipeline.handle
+    if !known { fail .ForeignPipeline }
+    let shader: view str = gpu.pipelines[pipeline.index].name
+    for it in push.buffers { locate(gpu, it, 0, 0)? }
+    if push.bytes.len() > PUSH_SIZE { fail .PushTooLong { shader: shader.to_owned(), size: push.bytes.len() } }
+    let most = gpu.most_groups
+    if x > most[0] || y > most[1] { fail .TooManyGroups { shader: shader.to_owned(), x, y, most_x: most[0], most_y: most[1] } }
+}

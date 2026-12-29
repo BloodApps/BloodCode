@@ -24,11 +24,17 @@ pub enum Error {
     ForeignBuffer
     /// Only upload and readback buffers can be read and written directly.
     NotMapped
+    /// The bytes for a pipeline are not a compiled shader.
+    NotSpirv { shader: str }
+    /// The pipeline was made by another `Gpu`.
+    ForeignPipeline
+    PushTooLong { shader: str, size: u64 }
+    TooManyGroups { shader: str, x: u32, y: u32, most_x: u32, most_y: u32 }
 }
 
 impl std.Show for Error {
-    fn show(x: Error, mut s: str) {
-        s.push(match x {
+    fn show(error: Error, mut s: str) {
+        s.push(match error {
             .NoLoader => if std.os.target() is .MacOs {
                 "Vulkan was not found. Reinstall BloodRunner, or run: brew install molten-vk"
             } else {
@@ -48,7 +54,11 @@ impl std.Show for Error {
             .Misaligned { at, size } => "A fill has to start and end at a multiple of 4 bytes, not at byte $at with $size bytes",
             .Overlap => "The two ranges of a copy inside one buffer overlap",
             .ForeignBuffer => "The buffer belongs to another graphics card or was made before this one was opened",
-            .NotMapped => "Only upload and readback buffers can be read and written directly"
+            .NotMapped => "Only upload and readback buffers can be read and written directly",
+            .NotSpirv { shader } => "The shader $shader is not in the format SPIR-V, or its file is damaged",
+            .ForeignPipeline => "The pipeline belongs to another graphics card or was made before this one was opened",
+            .PushTooLong { shader, size } => "The push constants for the shader $shader have $size bytes, at most $PUSH_SIZE are possible",
+            .TooManyGroups { shader, x, y, most_x, most_y } => "$x x $y groups for the shader $shader are too many, the graphics card can do $most_x x $most_y"
         })
     }
 }

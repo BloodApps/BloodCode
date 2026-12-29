@@ -28,7 +28,7 @@ priv struct Vulkan13Features { kind: u32 = 53, next: u64 = 0, before: [u32; 13] 
 priv struct CoherentMemoryFeaturesAmd { kind: u32 = 1000229000, next: u64 = 0, coherent_memory: u32 }
 
 @repr(C)
-priv struct CardProperties { version: u32 = 0, driver_version: u32 = 0, vendor: u32 = 0, device: u32 = 0, card_kind: u32 = 0, name: [u8; 256] = [0; 256], cache_id: [u8; 16] = [0; 16], limits_and_sparse: [u64; 66] = [0; 66] }
+priv struct CardProperties { version: u32 = 0, driver_version: u32 = 0, vendor: u32 = 0, device: u32 = 0, card_kind: u32 = 0, name: [u8; 256] = [0; 256], cache_id: [u8; 16] = [0; 16], limits: [u64; 27] = [0; 27], shared_memory: u32 = 0, most_groups: [u32; 3] = [0; 3], more_limits: [u64; 37] = [0; 37] }
 
 @repr(C) @derive(Copy)
 priv struct MemoryType { flags: u32 = 0, heap: u32 = 0 }
@@ -81,6 +81,23 @@ priv struct MemoryBarrier { kind: u32 = 46, next: u64 = 0, from: u32, to: u32 }
 @repr(C) @derive(Copy)
 priv struct BufferCopy { from: u64, to: u64, size: u64 }
 
+@repr(C) @derive(Copy)
+priv struct ShaderModuleCreateInfo { kind: u32 = 16, next: u64 = 0, flags: u32 = 0, size: u64, code: u64 }
+
+@repr(C) @derive(Copy)
+priv struct ShaderStageCreateInfo { kind: u32 = 18, next: u64 = 0, flags: u32 = 0, stage: u32, shader: u64, entry: u64, specialization: u64 = 0 }
+
+@repr(C)
+priv struct ComputePipelineCreateInfo { kind: u32 = 29, next: u64 = 0, flags: u32 = 0, stage: ShaderStageCreateInfo, layout: u64, base: u64 = 0, base_index: i32 = 0 }
+
+@repr(C) @derive(Copy)
+priv struct PushConstantRange { stages: u32, offset: u32, size: u32 }
+
+@repr(C) @derive(Copy)
+priv struct PipelineLayoutCreateInfo { kind: u32 = 30, next: u64 = 0, flags: u32 = 0, set_count: u32 = 0, sets: u64 = 0, range_count: u32, ranges: u64 }
+
+priv const SHADER_STAGE_COMPUTE: u32 = 0x20
+
 /// What a call returns that can fail. Pass it to `check`, never drop it.
 @repr(transparent) @derive(Copy)
 priv struct Status { priv code: i32 }
@@ -101,6 +118,7 @@ priv extern service Vk {
     fn write_features13(to: u64, from: Vulkan13Features, size: u64) = "br_vk_write"
     fn write_coherent(to: u64, from: CoherentMemoryFeaturesAmd, size: u64) = "br_vk_write"
     fn write_allocate_flags(to: u64, from: MemoryAllocateFlagsInfo, size: u64) = "br_vk_write"
+    fn write_push_range(to: u64, from: PushConstantRange, size: u64) = "br_vk_write"
     fn read(mut to: [u8], from: u64) = "br_vk_read"
     fn read_f32(@ptr mut to: [f32], size: u64, from: u64) = "br_vk_read"
     fn read_features12(mut to: Vulkan12Features, size: u64, from: u64) = "br_vk_read"
@@ -136,6 +154,13 @@ priv extern service Vk {
     fn bind_memory(device: u64, buffer: u64, memory: u64, offset: u64) -> Status = "br_vk_BindBufferMemory"
     fn map_memory(device: u64, memory: u64, offset: u64, size: u64, flags: u32, mut address: u64) -> Status = "br_vk_MapMemory"
 
+    fn create_shader(device: u64, info: ShaderModuleCreateInfo, none: u64, mut shader: u64) -> Status = "br_vk_CreateShaderModule"
+    fn destroy_shader(device: u64, shader: u64, none: u64) = "br_vk_DestroyShaderModule"
+    fn create_layout(device: u64, info: PipelineLayoutCreateInfo, none: u64, mut layout: u64) -> Status = "br_vk_CreatePipelineLayout"
+    fn destroy_layout(device: u64, layout: u64, none: u64) = "br_vk_DestroyPipelineLayout"
+    fn create_pipelines(device: u64, cache: u64, count: u32, info: ComputePipelineCreateInfo, none: u64, mut pipeline: u64) -> Status = "br_vk_CreateComputePipelines"
+    fn destroy_pipeline(device: u64, pipeline: u64, none: u64) = "br_vk_DestroyPipeline"
+
     fn create_pool(device: u64, info: CommandPoolCreateInfo, none: u64, mut pool: u64) -> Status = "br_vk_CreateCommandPool"
     fn destroy_pool(device: u64, pool: u64, none: u64) = "br_vk_DestroyCommandPool"
     fn allocate_commands(device: u64, info: CommandBufferAllocateInfo, mut commands: u64) -> Status = "br_vk_AllocateCommandBuffers"
@@ -144,6 +169,9 @@ priv extern service Vk {
     fn reset_commands(commands: u64, flags: u32) -> Status = "br_vk_ResetCommandBuffer"
     fn cmd_copy(commands: u64, from: u64, to: u64, count: u32, range: BufferCopy) = "br_vk_CmdCopyBuffer"
     fn cmd_fill(commands: u64, to: u64, at: u64, size: u64, value: u32) = "br_vk_CmdFillBuffer"
+    fn cmd_bind_pipeline(commands: u64, kind: u32, pipeline: u64) = "br_vk_CmdBindPipeline"
+    fn cmd_push_constants(commands: u64, layout: u64, stages: u32, offset: u32, size: u32, @ptr bytes: [u8]) = "br_vk_CmdPushConstants"
+    fn cmd_dispatch(commands: u64, x: u32, y: u32, z: u32) = "br_vk_CmdDispatch"
     fn cmd_barrier(commands: u64, from: u32, to: u32, flags: u32, count: u32, barrier: MemoryBarrier, buffer_count: u32, buffers: u64, image_count: u32, images: u64) = "br_vk_CmdPipelineBarrier"
 
     fn create_fence(device: u64, info: FenceCreateInfo, none: u64, mut fence: u64) -> Status = "br_vk_CreateFence"

@@ -31,6 +31,11 @@ pub linear struct Gpu {
     priv dot_product: bool = false
     /// The property flags of each memory type.
     priv memory_types: Vec<u32>
+    /// How many groups a dispatch can have in each direction.
+    priv most_groups: [u32; 3] = [0; 3]
+    /// Shared by all pipelines.
+    priv layout: u64 = 0
+    priv pipelines: Vec<NamedPipeline> = []
     priv staging: Allocation = Allocation {}
     priv allocations: Vec<Allocation> = []
     priv arena: Vec<Chunk> = []
@@ -47,6 +52,9 @@ pub fn Gpu.open(index: u64) -> Gpu needs { Host } fails { Error } {
     if index >= handles.len() { fail .NoCard { index, count: handles.len() } }
     let handle = handles[index]
     gpu.card = read_card(handle, index)
+    let properties = CardProperties {}
+    Vk.card_properties(handle, mut properties)
+    gpu.most_groups = properties.most_groups
     let memory = MemoryProperties {}
     Vk.card_memory(handle, mut memory)
     gpu.memory_types = [memory.types[i].flags for i in 0..memory.type_count.to_u64()]
@@ -57,6 +65,7 @@ pub fn Gpu.open(index: u64) -> Gpu needs { Host } fails { Error } {
     check(Vk.create_pool(gpu.device, CommandPoolCreateInfo { flags: resettable, family }, 0, mut gpu.pool), "vkCreateCommandPool", "")?
     check(Vk.allocate_commands(gpu.device, CommandBufferAllocateInfo { pool: gpu.pool, count: 1 }, mut gpu.commands), "vkAllocateCommandBuffers", "")?
     check(Vk.create_fence(gpu.device, FenceCreateInfo {}, 0, mut gpu.fence), "vkCreateFence", "")?
+    gpu.layout = create_layout(gpu.device)?
     gpu.staging = allocate(mut gpu, .Upload, STAGING_SIZE)?
     gpu
 }
@@ -76,8 +85,10 @@ pub fn Gpu.card(gpu: Gpu) -> view Card {
 /// Also takes a `Gpu` that is only half open: destroying 0 does nothing, but there has to be a
 /// device to destroy it on.
 priv fn free(move gpu: Gpu) needs { Vk } {
-    let Gpu { instance, device, pool, fence, staging, allocations, .. } = move gpu
+    let Gpu { instance, device, pool, fence, layout, pipelines, staging, allocations, .. } = move gpu
     if device != 0 {
+        for it in pipelines { Vk.destroy_pipeline(device, it.handle, 0) }
+        Vk.destroy_layout(device, layout, 0)
         for it in allocations { free_allocation(device, it) }
         free_allocation(device, staging)
         Vk.destroy_fence(device, fence, 0)

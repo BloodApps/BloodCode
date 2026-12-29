@@ -40,6 +40,12 @@ _Static_assert(sizeof(void *) == 8, "handles must fit in a uint64_t");
     CALL(void, FreeMemory, (uint64_t device, uint64_t memory, const void *allocator), (device, memory, allocator)) \
     CALL(int32_t, BindBufferMemory, (uint64_t device, uint64_t buffer, uint64_t memory, uint64_t offset), (device, buffer, memory, offset)) \
     CALL(int32_t, MapMemory, (uint64_t device, uint64_t memory, uint64_t offset, uint64_t size, uint32_t flags, uint64_t *address), (device, memory, offset, size, flags, address)) \
+    CALL(int32_t, CreateShaderModule, (uint64_t device, const void *info, const void *allocator, uint64_t *shader), (device, info, allocator, shader)) \
+    CALL(void, DestroyShaderModule, (uint64_t device, uint64_t shader, const void *allocator), (device, shader, allocator)) \
+    CALL(int32_t, CreatePipelineLayout, (uint64_t device, const void *info, const void *allocator, uint64_t *layout), (device, info, allocator, layout)) \
+    CALL(void, DestroyPipelineLayout, (uint64_t device, uint64_t layout, const void *allocator), (device, layout, allocator)) \
+    CALL(int32_t, CreateComputePipelines, (uint64_t device, uint64_t cache, uint32_t count, const void *infos, const void *allocator, uint64_t *list), (device, cache, count, infos, allocator, list)) \
+    CALL(void, DestroyPipeline, (uint64_t device, uint64_t pipeline, const void *allocator), (device, pipeline, allocator)) \
     CALL(int32_t, CreateCommandPool, (uint64_t device, const void *info, const void *allocator, uint64_t *pool), (device, info, allocator, pool)) \
     CALL(void, DestroyCommandPool, (uint64_t device, uint64_t pool, const void *allocator), (device, pool, allocator)) \
     CALL(int32_t, AllocateCommandBuffers, (uint64_t device, const void *info, uint64_t *list), (device, info, list)) \
@@ -48,6 +54,9 @@ _Static_assert(sizeof(void *) == 8, "handles must fit in a uint64_t");
     CALL(int32_t, ResetCommandBuffer, (uint64_t commands, uint32_t flags), (commands, flags)) \
     CALL(void, CmdCopyBuffer, (uint64_t commands, uint64_t from, uint64_t to, uint32_t count, const void *regions), (commands, from, to, count, regions)) \
     CALL(void, CmdFillBuffer, (uint64_t commands, uint64_t to, uint64_t offset, uint64_t size, uint32_t value), (commands, to, offset, size, value)) \
+    CALL(void, CmdBindPipeline, (uint64_t commands, uint32_t kind, uint64_t pipeline), (commands, kind, pipeline)) \
+    CALL(void, CmdPushConstants, (uint64_t commands, uint64_t layout, uint32_t stages, uint32_t offset, uint32_t size, const void *bytes), (commands, layout, stages, offset, size, bytes)) \
+    CALL(void, CmdDispatch, (uint64_t commands, uint32_t x, uint32_t y, uint32_t z), (commands, x, y, z)) \
     CALL(void, CmdPipelineBarrier, (uint64_t commands, uint32_t from, uint32_t to, uint32_t flags, uint32_t count, const void *barriers, uint32_t buffer_count, const void *buffers, uint32_t image_count, const void *images), (commands, from, to, flags, count, barriers, buffer_count, buffers, image_count, images)) \
     CALL(int32_t, CreateFence, (uint64_t device, const void *info, const void *allocator, uint64_t *fence), (device, info, allocator, fence)) \
     CALL(void, DestroyFence, (uint64_t device, uint64_t fence, const void *allocator), (device, fence, allocator)) \

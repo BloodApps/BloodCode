@@ -6,6 +6,8 @@ priv fn made_up_gpu() -> Gpu {
         card: Card { index: 0, name: "", kind: .Other, memory: 0, version: 0 }
         memory_types: []
         allocations: [Allocation { handle: 7, size: 4096 }, Allocation { handle: 8, mapped: 1000, size: 4096 }]
+        most_groups: [100, 50, 1]
+        pipelines: [NamedPipeline { handle: 3, name: "mm" }]
     }
 }
 

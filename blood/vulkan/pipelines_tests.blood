@@ -1,0 +1,62 @@
+namespace vulkan
+
+priv const MADE_UP: Allocation = Allocation { handle: 8, address: 0x1122334455660000, size: 4096 }
+
+// `made_up_gpu` is in memory_tests.blood.
+priv fn dispatch_refusal(gpu: Gpu, pipeline: Pipeline, push: Push, x: u32, y: u32) -> str {
+    try { check_dispatch(gpu, pipeline, push, x, y)?; "fine" } catch { e => "$e" }
+}
+
+test "push constants are packed, with addresses at multiples of 8" {
+    let buffer = part_of(0, MADE_UP, 256, 512)
+    let push = Push.new().u32(1).buffer(buffer, 8)?.f32(1.0).no_buffer().u32(0xAABBCCDD)
+    let want: Vec<u8> = [
+        1, 0, 0, 0, 0, 0, 0, 0,
+        0x08, 0x01, 0x66, 0x55, 0x44, 0x33, 0x22, 0x11,
+        0, 0, 0x80, 0x3F, 0, 0, 0, 0,
+        0, 0, 0, 0, 0, 0, 0, 0,
+        0xDD, 0xCC, 0xBB, 0xAA,
+    ]
+    assert push.bytes.view_of().to_vec() == want
+}
+
+test "an address has to be inside its buffer" {
+    let buffer = part_of(0, MADE_UP, 256, 512)
+    let _ = Push.new().buffer(buffer, 511)?
+    assert (try Push.new().buffer(buffer, 512)).is_err()
+    assert (try Push.new().buffer(buffer, std.u64.MAX)).is_err()
+}
+
+test "a dispatch needs a pipeline and buffers of its own card" {
+    let gpu = made_up_gpu()
+    defer drop_gpu(move gpu)
+    let own = Pipeline { index: 0, handle: 3 }
+    let push = Push.new().buffer(part_of(1, MADE_UP, 0, 256), 0)?
+    assert dispatch_refusal(gpu, own, push, 1, 1) == "fine"
+    assert dispatch_refusal(gpu, Pipeline { index: 0, handle: 4 }, push, 1, 1).starts_with("The pipeline belongs to another")
+    assert dispatch_refusal(gpu, Pipeline { index: 1, handle: 3 }, push, 1, 1).starts_with("The pipeline belongs to another")
+    let foreign = push.buffer(part_of(0, Allocation { handle: 9, size: 256 }, 0, 256), 0)?
+    assert dispatch_refusal(gpu, own, foreign, 1, 1).starts_with("The buffer belongs to another")
+}
+
+test "push constants and groups have limits" {
+    let gpu = made_up_gpu()
+    defer drop_gpu(move gpu)
+    let mm = Pipeline { index: 0, handle: 3 }
+    let push = Push.new()
+    for _ in 0..32 { push = push.u32(0) }
+    assert dispatch_refusal(gpu, mm, push, 100, 50) == "fine"
+    assert dispatch_refusal(gpu, mm, push, 0, 0) == "fine"
+    assert dispatch_refusal(gpu, mm, push, 101, 1) == "101 x 1 groups for the shader mm are too many, the graphics card can do 100 x 50"
+    assert dispatch_refusal(gpu, mm, push, 1, 51).contains("too many")
+    push = push.u32(0)
+    assert dispatch_refusal(gpu, mm, push, 1, 1) == "The push constants for the shader mm have 132 bytes, at most 128 are possible"
+}
+
+test "only SPIR-V gets to Vulkan" {
+    assert is_spirv([0x03, 0x02, 0x23, 0x07, 0, 0, 1, 0])
+    assert !is_spirv([])
+    assert !is_spirv([0x03, 0x02, 0x23])
+    assert !is_spirv([0x03, 0x02, 0x23, 0x07, 0])
+    assert !is_spirv([0x07, 0x23, 0x02, 0x03])
+}

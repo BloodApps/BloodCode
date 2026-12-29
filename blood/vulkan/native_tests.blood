@@ -20,6 +20,11 @@ test "structs have the sizes of the C header" {
     assert std.mem.size_of<MemoryAllocateFlagsInfo>() == 24
     assert std.mem.size_of<MemoryAllocateInfo>() == 32
     assert std.mem.size_of<BufferDeviceAddressInfo>() == 24
+    assert std.mem.size_of<ShaderModuleCreateInfo>() == 40
+    assert std.mem.size_of<ShaderStageCreateInfo>() == 48
+    assert std.mem.size_of<ComputePipelineCreateInfo>() == 96
+    assert std.mem.size_of<PushConstantRange>() == 12
+    assert std.mem.size_of<PipelineLayoutCreateInfo>() == 48
     assert std.mem.size_of<CommandPoolCreateInfo>() == 24
     assert std.mem.size_of<CommandBufferAllocateInfo>() == 32
     assert std.mem.size_of<CommandBufferBeginInfo>() == 32
@@ -35,6 +40,9 @@ priv extern service Raw {
     fn write_device(to: u64, from: DeviceCreateInfo, size: u64) = "br_vk_write"
     fn write_buffer(to: u64, from: BufferCreateInfo, size: u64) = "br_vk_write"
     fn write_allocate(to: u64, from: MemoryAllocateInfo, size: u64) = "br_vk_write"
+    fn write_shader(to: u64, from: ShaderModuleCreateInfo, size: u64) = "br_vk_write"
+    fn write_pipeline(to: u64, from: ComputePipelineCreateInfo, size: u64) = "br_vk_write"
+    fn write_layout(to: u64, from: PipelineLayoutCreateInfo, size: u64) = "br_vk_write"
     fn write_pool(to: u64, from: CommandPoolCreateInfo, size: u64) = "br_vk_write"
     fn write_commands(to: u64, from: CommandBufferAllocateInfo, size: u64) = "br_vk_write"
     fn write_submit(to: u64, from: SubmitInfo, size: u64) = "br_vk_write"
@@ -87,6 +95,18 @@ test "fields are where the C header has them" {
         let allocate = bytes_of(MemoryAllocateInfo { next: 1, size: 2, memory_type: 3 }) { to, from, size => Raw.write_allocate(to, from, size) }
         assert (u64_at(allocate, 8), u64_at(allocate, 16), u32_at(allocate, 24)) == (1, 2, 3)
 
+        let shader = bytes_of(ShaderModuleCreateInfo { size: 1, code: 2 }) { to, from, size => Raw.write_shader(to, from, size) }
+        assert (u64_at(shader, 24), u64_at(shader, 32)) == (1, 2)
+        let stage = ShaderStageCreateInfo { stage: 1, shader: 2, entry: 3 }
+        let pipeline = bytes_of(ComputePipelineCreateInfo { stage, layout: 4 }) { to, from, size => Raw.write_pipeline(to, from, size) }
+        // The stage starts at byte 24.
+        assert (u32_at(pipeline, 24), u32_at(pipeline, 24 + 20), u64_at(pipeline, 24 + 24), u64_at(pipeline, 24 + 32)) == (18, 1, 2, 3)
+        assert u64_at(pipeline, 72) == 4
+        let range = bytes_of(PushConstantRange { stages: 1, offset: 2, size: 3 }) { to, from, size => Vk.write_push_range(to, from, size) }
+        assert (u32_at(range, 0), u32_at(range, 4), u32_at(range, 8)) == (1, 2, 3)
+        let layout = bytes_of(PipelineLayoutCreateInfo { range_count: 1, ranges: 2 }) { to, from, size => Raw.write_layout(to, from, size) }
+        assert (u32_at(layout, 32), u64_at(layout, 40)) == (1, 2)
+
         let pool = bytes_of(CommandPoolCreateInfo { flags: 1, family: 2 }) { to, from, size => Raw.write_pool(to, from, size) }
         assert (u32_at(pool, 16), u32_at(pool, 20)) == (1, 2)
         let commands = bytes_of(CommandBufferAllocateInfo { pool: 1, count: 2 }) { to, from, size => Raw.write_commands(to, from, size) }
@@ -107,11 +127,15 @@ test "what Vulkan writes ends up in the right fields" {
         bytes.put_u32_le(0, 0x403000)
         bytes.put_u32_le(16, 2)
         bytes.copy_from_str(20, "Card", 0, 4)
+        bytes.put_u32_le(516, 5)
+        bytes.put_u32_le(520, 6)
+        bytes.put_u32_le(524, 7)
         Vk.write(address, bytes)
         let card = CardProperties {}
         Raw.read_properties(mut card, std.mem.size_of<CardProperties>(), address)
         assert (card.version, card.card_kind) == (0x403000, 2)
         assert c_text(card.name) == "Card"
+        assert (card.most_groups[0], card.most_groups[1], card.most_groups[2]) == (5, 6, 7)
 
         bytes = Vec.zeroed_u8(1024)
         bytes.put_u32_le(0, 32)
