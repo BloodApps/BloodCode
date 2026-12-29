@@ -244,6 +244,7 @@ uniform float uToken; // Seconds since the current token started
 uniform float uStill;
 
 float heat() {
+  if (uStream > 1.5) return 0.0;
   if (uStill > 0.5) return aLit > 0.0 ? 0.9 : 0.0;
   float t = uTime - aLit;
   if (aLit <= 0.0 || t < 0.0) return 0.0;
@@ -755,6 +756,7 @@ function start() {
     pauseButton.hidden = true;
     canvas.remove();
     root.classList.remove('has-3d');
+    dispatchEvent(new Event('scene'));
   });
 
   document.body.prepend(canvas);

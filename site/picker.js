@@ -27,15 +27,14 @@
   for (const table of document.querySelectorAll('.by-card')) {
     const group = document.createElement('optgroup');
     group.label = table.dataset.group;
-    const mac = table.dataset.group === 'Mac';
     for (const row of table.tBodies[0].rows) {
       const [name, speed, source] = cells(row);
       group.append(new Option(name, cards.length));
-      cards.push({ name, mac, rate: Number(speed), tested: source === 'Tested' });
+      cards.push({ name, rate: Number(speed), tested: source === 'Tested', testedWith: row.dataset.memory });
     }
-    if (!mac) {
+    if (table.dataset.group !== 'Mac') {
       group.append(new Option('Another card with 4 GB or more', cards.length));
-      cards.push({ mac, rate: 0 });
+      cards.push({ rate: 0 });
     }
     select.append(group);
   }
@@ -58,11 +57,12 @@
     const card = cards[select.value];
     const small = model.model.startsWith('LFM');
     let rate = card.rate;
-    let source = card.tested ? 'measured by LocalMaxxer' : 'estimate by LocalMaxxer';
+    const tested = card.tested && (!card.testedWith || card.testedWith === model.memory);
+    let source = tested ? 'measured by LocalMaxxer' : 'estimate by LocalMaxxer';
     if (small) {
       // The only published number is for a graphics card with 8 GB.
       rate = card.name?.endsWith(', 8 GB') ? 150 : 0;
-      source = 'on an 8 GB card, by LocalMaxxer';
+      if (!tested) source = 'estimate, based on the 8 GB cards that LocalMaxxer tested';
     }
     const left = document.createElement('div');
     left.append(line('model', model.model), line('', `${model.download} to download`));
@@ -78,6 +78,8 @@
   form.addEventListener('input', update);
   form.addEventListener('submit', (event) => event.preventDefault());
   addEventListener('scene', update);
+  // Browsers restore the choice when you come back to the page, without an input event.
+  addEventListener('pageshow', update);
   form.hidden = result.hidden = false;
   update();
 }

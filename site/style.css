@@ -82,7 +82,7 @@ h1 { margin: 0 0 1.75rem; font-size: clamp(2.7rem, 6vw, 5.25rem); line-height: 0
 @keyframes stay { from { opacity: 0; } }
 
 main > section { padding-top: clamp(5rem, 9vw, 8rem); }
-h2 { margin: 0 0 1.5rem; font-size: clamp(1.9rem, 4.4vw, 3.4rem); line-height: 1.02; letter-spacing: -0.02em; }
+h2 { overflow-wrap: break-word; margin: 0 0 1.5rem; font-size: clamp(1.9rem, 4.4vw, 3.4rem); line-height: 1.02; letter-spacing: -0.02em; }
 h3 { margin: 0 0 0.5rem; font-size: 1rem; }
 .lead { font-size: 1.25rem; line-height: 1.5; margin-bottom: 1.5rem; }
 .note { color: var(--soft); font-size: 0.9375rem; }
@@ -147,7 +147,7 @@ svg:nth-child(3) { --n: 2; }
 svg:nth-child(4) { --n: 3; }
 svg:nth-child(5) { --n: 4; }
 /* Each step stands a little closer than the one before. */
-.steps { display: grid; gap: 0.75rem; margin: 0; padding: 0; list-style: none; perspective: 60rem; perspective-origin: 20% 50%; transform-style: preserve-3d; }
+.steps { display: grid; gap: 0.75rem; margin: 0; padding: 0 0 0 1.75rem; list-style: none; perspective: 60rem; perspective-origin: 20% 50%; transform-style: preserve-3d; }
 .steps li { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 1rem; width: 78%; padding: 0.9rem 1.2rem; border-radius: 0.6rem; background: #4b0d1a; box-shadow: 0.35rem 0.35rem 0 #1a0308; transform: rotateY(-16deg) translateZ(calc(var(--n) * 2rem)); }
 .steps li:nth-child(1) { --n: 0; }
 .steps li:nth-child(2) { --n: 1; }
@@ -194,20 +194,21 @@ select { display: block; width: 100%; min-width: min(18rem, 100%); height: 3rem;
 .nowrap { white-space: nowrap; }
 .result .speed { color: var(--plasma); }
 .flow { height: 1.5rem; }
-.has-3d .flow { height: clamp(8rem, 15vw, 12rem); margin-block: 0.5rem; }
+.still { display: none; }
+.has-3d .flow:not([data-rate="0"]) { height: clamp(8rem, 15vw, 12rem); margin-block: 0.5rem; }
 .tables { margin-block: 1.5rem; }
 caption { padding: 1.5rem 0 0.25rem; text-align: left; font-weight: 700; }
 
 /* The planned rewrite in the language Blood. The window has the color that the code behind it draws. */
 main > .blood { margin-top: clamp(5rem, 9vw, 8rem); padding-block: clamp(3.5rem, 7vw, 6rem); }
-.blood h2 { font-size: clamp(2.6rem, 8vw, 6.5rem); line-height: 0.94; }
+.blood h2 { font-size: clamp(min(2.6rem, 11vw), 8vw, 6.5rem); line-height: 0.94; }
 .move { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr); align-items: center; gap: 1rem 4rem; }
 .move .lifted { height: auto; padding-block: 2rem 4rem; }
 .source { width: min(86%, 33rem); aspect-ratio: 1.35; background: var(--dark); box-shadow: 0.9rem 0.9rem 0 #6d0716; transform: rotateX(28deg) rotateY(-10deg) rotateZ(-8deg); }
 .source pre { margin: 0; padding: 6% 5%; background: none; font-size: clamp(0.62rem, 1.2vw, 0.95rem); color: #fff; }
 .window { --z: 4rem; position: absolute; right: 4%; bottom: -7%; width: 46%; aspect-ratio: 1.6; border-radius: 0.5rem; background: rgb(150 0 20); box-shadow: -1.5rem 1.5rem 1.4rem #0007; transform: translateZ(calc(var(--z) * var(--up))); }
 .window span { display: block; padding: 0.5em 0.7em; border-radius: 0.5rem 0.5rem 0 0; background: var(--text); color: var(--vein); font-weight: 700; font-size: clamp(0.68rem, 1.1vw, 0.85rem); line-height: 1.2; white-space: nowrap; }
-.plan { margin-top: 2rem; }
+.scroll { margin-top: 2rem; overflow-x: auto; }
 .plan th, .plan td { border-color: #fff8; }
 .plan thead th { color: #fff; }
 .plan td { font-size: 1.1875rem; }
@@ -269,7 +270,7 @@ footer p:first-child a { display: inline; margin: 0; }
   .feature:nth-of-type(even) > :first-child { order: 0; }
   .move { grid-template-columns: minmax(0, 1fr); }
   .source { width: 94%; }
-  .steps { perspective-origin: 50% 50%; }
+  .steps { padding: 0; perspective-origin: 50% 50%; }
   .steps li { width: 92%; margin-inline: auto; transform: rotateY(-10deg) translateZ(calc(var(--n) * 0.8rem)); }
   .part { padding: 0 0.6em; gap: 0.5em; font-size: 0.72rem; }
   .p1, .p2, .p3 { --z: 1.6rem; }
@@ -277,4 +278,28 @@ footer p:first-child a { display: inline; margin: 0; }
   th, td { padding-right: 0.75rem; }
   tbody th { font-size: 1rem; }
 }
-@media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }
+@media (prefers-reduced-motion: reduce) {
+  html { scroll-behavior: auto; }
+  .moves { display: none; }
+  .still { display: inline; }
+}
+@media (forced-colors: active) {
+  .choices input:checked + span { forced-color-adjust: none; border-color: Highlight; background: Highlight; color: HighlightText; }
+  .pane, .part, .window, .steps li { border: 1px solid CanvasText; }
+}
+@media print {
+  :root { --text: #141413; --soft: #48171d; --plasma: #8a0c1f; color-scheme: light; }
+  html, .field, main > .how, footer, .tier-text { background: none; }
+  .field, .field a, .btn, .plan thead th { color: var(--text); }
+  .scene, .pause, .skip, .flow, .flow-note, .vessel, .code button { display: none; }
+  .has-3d .drop svg { visibility: visible; }
+  .has-3d .how-intro, .has-3d .tier { min-height: 0; }
+  .has-3d .tier-stage { display: none; }
+  h2, h3 { break-after: avoid; }
+  select, .choices input:checked + span { background: none; color: var(--text); }
+  .tilt .shot, .pane, .film svg, .pictures svg, .day path { animation: none; }
+  .day path { stroke-dasharray: none; }
+  .part, .part b { color: #2a060d; }
+  .pane, .part, .window, .window span, .steps li, .steps li:nth-child(4), pre, .code { background: none; border: 1px solid; box-shadow: none; }
+  .steps li b, .steps li:nth-child(4) b, .source pre { color: inherit; }
+}

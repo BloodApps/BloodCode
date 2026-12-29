@@ -155,9 +155,9 @@
     </div>
     <div class="flow" aria-hidden="true"></div>
     <div class="wrap">
-      <p class="note flow-note" hidden>Each cell is one token. In one second, as many cells pass by as the model writes tokens.</p>
+      <p class="note flow-note" hidden><span class="moves">Each cell is one token. In one second, as many cells pass by as the model writes tokens.</span><span class="still">Each cell is one token. The more cells, the faster the model writes.</span></p>
       <p>DeepSeek V4.1 Flash runs on Windows and Linux with 16 GB of RAM, an 8 GB graphics card and an NVMe drive with 236 GB of free space. LocalMaxxer measured 15 to 20 tokens per second, with peaks of 30.</p>
-      <p class="note">BloodRunner is based on LocalMaxxer 0.3.0, and all speeds come from that project. We have not measured them again. Only the RTX 3060 and RX 6600 with 8 GB and the Mac mini M4 were tested.</p>
+      <p class="note">BloodRunner is based on LocalMaxxer 0.3.0, and all speeds come from that project. We have not measured them again. Only the RTX 3060 and RX 6600 with 8 GB and the Mac mini M4 with 16 GB were tested.</p>
       <details class="tables">
         <summary>All models and speeds as tables</summary>
         <table class="by-memory">
@@ -195,7 +195,7 @@
           <tbody>
             <tr><th scope="row">M1</th><td>23</td><td>Estimate</td></tr>
             <tr><th scope="row">M2 or M3</th><td>33</td><td>Estimate</td></tr>
-            <tr><th scope="row">M4</th><td>40</td><td>Tested</td></tr>
+            <tr data-memory="16 GB"><th scope="row">M4</th><td>40</td><td>Tested</td></tr>
             <tr><th scope="row">M5 or M3 Pro</th><td>50</td><td>Estimate</td></tr>
             <tr><th scope="row">M1 Pro or M2 Pro</th><td>65</td><td>Estimate</td></tr>
             <tr><th scope="row">M4 Pro</th><td>90</td><td>Estimate</td></tr>
@@ -235,7 +235,7 @@
           </div>
         </div>
       </div>
-      <table class="plan">
+      <div class="scroll"><table class="plan">
         <caption class="sr">Languages of BloodRunner today and in the plan</caption>
         <thead><tr><th scope="col">Part</th><th scope="col">Today</th><th scope="col">Plan</th></tr></thead>
         <tbody>
@@ -243,7 +243,7 @@
           <tr><th scope="row">Engine</th><td>Rust</td><td>Blood</td></tr>
           <tr><th scope="row">Programs for the graphics card</th><td>GLSL</td><td>GLSL</td></tr>
         </tbody>
-      </table>
+      </table></div>
       <p>No part of the app is written in Blood yet. The language is a young research project by another developer, and its compiler only builds for Linux so far. The current app stays while we work on the new one.</p>
     </div>
   </section>
@@ -323,7 +323,7 @@
       <details><summary>Which Macs work?</summary><p>Every Mac with Apple Silicon and macOS 13 or newer. Intel Macs do not work, and DeepSeek does not run on a Mac yet.</p></details>
       <details><summary>What is Adrenaline?</summary><p>A way to answer faster. A small model guesses a few tokens ahead, and the big model checks them in one pass. DeepSeek gets much faster this way but less accurate, so you can turn it off.</p></details>
       <details><summary>How is it different from Ollama and LM Studio?</summary><p>Those apps run many models on many kinds of hardware. BloodRunner supports only a few, and concentrates on Mixture-of-Experts models on graphics cards with little memory.</p></details>
-      <details><summary>Can the AI damage my files?</summary><p>With tools on, it can. The default mode does not ask before it edits files or runs commands. Choose <b>Ask first</b> under the message box to approve each step.</p></details>
+      <details><summary>Can the AI damage my files?</summary><p>With tools on, it can. The default mode does not ask before it edits files or runs commands. Choose <b>Ask first</b> under the message box to approve edits, commands and clicks on web pages.</p></details>
       <details><summary>Is BloodRunner written in Blood?</summary><p>Not yet. The app is TypeScript and the engine is Rust. A rewrite <a href="#blood">in the language Blood</a> is planned.</p></details>
       <details><summary>Is it the same as LocalMaxxer?</summary><p>No. It is an independent project that is <a href="#origin">based on LocalMaxxer 0.3.0</a>. You can install both next to each other.</p></details>
     </div>
