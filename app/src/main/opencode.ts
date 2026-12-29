@@ -21,7 +21,7 @@ const ID = 'bloodrunner';
 const MODELS: Record<string, { name: string; context: number; most: number }> = {
   'qwen4-35b-a3b': { name: 'Qwen 4 35B-A3B', context: 32768, most: 1048576 },
   'lfm2.5-8b-a1b': { name: 'LFM2.5 8B-A1B', context: 32768, most: 128000 },
-  // The api may give DeepSeek as little as this, see "Limits" in the README.
+  // The api may give DeepSeek as little as this, see "Limits" in docs/local-api.md.
   'deepseek-v4.1-flash': { name: 'DeepSeek V4.1 Flash', context: 16384, most: 16384 },
 };
 

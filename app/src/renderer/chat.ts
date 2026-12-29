@@ -159,17 +159,17 @@ const DAY = 86_400_000;
 const CTX_STEPS = [4096, 8192, 16384, 32768, 65536, 98304, 131072, 196608, 262144, 393216, 524288, 786432, 1048576];
 
 const GREETINGS: [number, number, string[]][] = [
-  [0, 5, ['Late night maxxing', 'Night owl maxxing', 'Burning the midnight oil?']],
-  [5, 9, ['Early coffee maxxing', 'Rise and maxx', 'Early bird maxxing']],
-  [9, 12, ['Ready for some local maxxing?', 'Morning maxxing', 'Fresh brain, fresh maxxing']],
-  [12, 17, ['Afternoon maxxing', 'Ready for some local maxxing?', 'Midday maxxing']],
-  [17, 22, ['Evening maxxing', 'Ready for some local maxxing?', 'After-hours maxxing']],
-  [22, 24, ['Late night maxxing', 'One more prompt?', 'Night shift maxxing']],
+  [0, 5, ['Night run', 'Night owl mode', 'Burning the midnight oil?']],
+  [5, 9, ['Coffee first, then a run', 'Rise and run', 'Early run']],
+  [9, 12, ['Ready for a local run?', 'Morning run', 'Fresh brain, fresh run']],
+  [12, 17, ['Afternoon run', 'Ready for a local run?', 'Midday run']],
+  [17, 22, ['Evening run', 'Ready for a local run?', 'After-hours run']],
+  [22, 24, ['Late run', 'One more prompt?', 'Night shift']],
 ];
 
 function greeting(): string {
   const hr = new Date().getHours();
-  const set = GREETINGS.find(([a, b]) => hr >= a && hr < b)?.[2] ?? ['Ready for some local maxxing?'];
+  const set = GREETINGS.find(([a, b]) => hr >= a && hr < b)?.[2] ?? ['Ready for a local run?'];
   return set[Math.floor(Math.random() * set.length)];
 }
 

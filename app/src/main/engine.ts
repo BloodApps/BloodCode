@@ -59,7 +59,7 @@ export class EngineProcess extends EventEmitter {
 
   start(): void {
     if (!fs.existsSync(this.exe)) {
-      this.emit('status', { running: false, error: `Engine not found at ${this.exe}. Build it with tools\\dev.ps1.` });
+      this.emit('status', { running: false, error: `Engine not found at ${this.exe}. See docs/building.md.` });
       return;
     }
     this.stopping = false;

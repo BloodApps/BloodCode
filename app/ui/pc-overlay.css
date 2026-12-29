@@ -15,10 +15,10 @@ body.mode-orb { display: grid; place-items: center; }
 .orb-ring { --lvl: 0; position: absolute; inset: -5px; border-radius: 50%; border: 2.5px solid rgba(224, 30, 55, 0.55); pointer-events: none; opacity: 0.4; transition: opacity 0.2s ease, transform 0.08s linear, border-color 0.2s ease; }
 .orb-wrap[data-state="listen"] .orb-ring { animation: orb-breathe 2.6s ease-in-out infinite; }
 .orb-wrap[data-state="talk"] .orb-ring { border-color: #e01e37; opacity: calc(0.65 + var(--lvl) * 0.35); transform: scale(calc(1 + var(--lvl) * 0.14)); }
-.orb-wrap[data-state="talk"] .orb { background: #ff7a2a; }
+.orb-wrap[data-state="talk"] .orb { background: #f0384f; }
 .orb-wrap[data-state="work"] .orb-ring { opacity: 1; border-color: transparent; border-top-color: #e01e37; border-right-color: rgba(224, 30, 55, 0.45); animation: orb-spin 0.9s linear infinite; }
 .orb-wrap[data-state="work"] .pcm-arrow { animation: orb-nudge 0.7s ease-in-out infinite; }
-.orb-wrap[data-state="ask"] .orb-ring { border-color: #ffd5b8; opacity: 1; animation: orb-ask 0.9s ease-in-out infinite; }
+.orb-wrap[data-state="ask"] .orb-ring { border-color: #ffc2c8; opacity: 1; animation: orb-ask 0.9s ease-in-out infinite; }
 .orb-wrap[data-state="done"] .orb-ring { border-color: #e01e37; opacity: 1; }
 .orb-wrap[data-state="error"] .orb-ring { border-color: #8d8b85; opacity: 0.7; }
 .orb-btn { flex: none; width: 0; height: 40px; padding: 0; margin: 0; border-radius: 50%; border: 1px solid transparent; background: #161615; color: #ecebe8; display: grid; place-items: center; cursor: pointer; opacity: 0; overflow: hidden; pointer-events: none; transition: width 0.18s ease, opacity 0.18s ease, border-color 0.15s ease; }
