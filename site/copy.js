@@ -6,7 +6,8 @@ if (navigator.clipboard) {
     const button = document.createElement('button');
     button.type = 'button';
     button.className = 'bleeds';
-    button.textContent = 'Copy';
+    const word = new Text('Copy'); // The button also holds the picture of its blood, see buttons.js.
+    button.append(word);
     const label = pre.getAttribute('aria-label') || document.getElementById(pre.getAttribute('aria-labelledby'))?.textContent;
     const say = document.createElement('span');
     say.className = 'sr';
@@ -20,10 +21,10 @@ if (navigator.clipboard) {
       } catch {
         text = 'Not copied';
       }
-      button.textContent = say.textContent = text;
+      word.data = say.textContent = text;
       clearTimeout(timer);
       timer = setTimeout(() => {
-        button.textContent = 'Copy';
+        word.data = 'Copy';
         say.textContent = '';
       }, 2000);
     });

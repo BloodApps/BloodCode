@@ -54,3 +54,10 @@
 @media print, (forced-colors: active) {
   .btn::before, .btn::after, .bleeds::before, .bleeds::after { display: none; }
 }
+
+/* With buttons.js: a glass body with a liquid that moves. */
+.has-tank { transform: var(--lean, none); box-shadow: 0 0.55em 0.9em -0.45em #2a060da6, 0 0.12em 0.2em #2a060d59; }
+.has-tank:active { transform: var(--lean, none) scale(0.975); }
+.has-tank::before { content: none; }
+.blood-tank { position: absolute; z-index: -1; inset: -1px; width: calc(100% + 2px); height: calc(100% + 2px); pointer-events: none; }
+@media print, (forced-colors: active) { .blood-tank { display: none; } }

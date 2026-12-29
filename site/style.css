@@ -55,7 +55,7 @@ main > #pc { padding-bottom: clamp(6rem, 10vw, 9rem); }
 .coat { fill: var(--coat); }
 .below { fill: var(--blood); }
 .bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.5rem 2rem; padding-block: 1.25rem; }
-.btn.back { --level: 0.35em; display: flex; align-items: center; gap: 0.5rem; padding: 0.3rem 0.8rem 0.3rem 0.5rem; font-size: 1rem; }
+.btn.back { --level: 0.16em; display: flex; align-items: center; gap: 0.5rem; padding: 0.3rem 0.8rem 0.5rem 0.5rem; font-size: 1rem; }
 .back:is(:hover, :focus-visible, :active) path[fill^="#"] { fill: #fff; }
 .brand { margin-right: auto; display: flex; align-items: center; gap: 0.6rem; font-weight: 700; font-size: 1.125rem; text-decoration: none; }
 nav { display: flex; flex-wrap: wrap; gap: 0 1.5rem; }
@@ -73,7 +73,7 @@ h1 span { display: block; font-size: 20cqi; }
 .hero-text > .next { font: 800 1.5rem/1.2 var(--display); }
 .actions { display: flex; flex-wrap: wrap; gap: 0.75rem; margin: 2rem 0 1.25rem; }
 .btn { padding: 0.75rem 1.4rem; border: 2px solid var(--vein); border-radius: 0.5rem; font-weight: 650; text-decoration: none; }
-.btn-dark { --level: 2.75em; background: var(--vein); color: #fff; }
+.btn-dark { --level: 2.3em; background: var(--vein); color: #fff; }
 .hero-text > .status { margin: 0; font-size: 1rem; }
 .figure { margin: 0; }
 .drop { height: clamp(20rem, 72svh, 42rem); }
