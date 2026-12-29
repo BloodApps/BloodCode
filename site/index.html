@@ -31,8 +31,11 @@
     <a class="brand" href="./"><svg viewBox="0 0 64 64" width="30" height="30" aria-hidden="true"><rect x="2" y="2" width="60" height="60" rx="14" fill="#141413"/><path fill="#fff" d="M46 10C49 20 53 28 53 36.5A15.5 15.5 0 0 1 22 37.5C22 27 38 21 46 10ZM10 27H20V32H10ZM13 37H18V42H13ZM10 47H22V52H10Z"/></svg>BloodRunner</a>
     <nav aria-label="Main">
       <a href="#how">How it works</a>
+      <a href="#pc">Your PC</a>
+      <a href="#blood">Blood</a>
       <a href="#api">Bloodline</a>
       <a href="#build">Build</a>
+      <a href="#questions">Questions</a>
       <a href="#contribute">Contribute</a>
     </nav>
   </header>
@@ -41,6 +44,7 @@
     <div class="hero-text">
       <h1 id="title">Run large AI models on the PC you have</h1>
       <p>BloodRunner is an open source desktop app for Mixture-of-Experts models such as Qwen 4 and DeepSeek. The model runs on your own computer.</p>
+      <p class="next"><a href="#blood">Next, we rewrite it in Blood</a>, the programming language.</p>
       <p>It grew out of <a href="https://github.com/LocalMaxxer/LocalMaxxer">LocalMaxxer</a>. <a href="#origin">More about its origin</a></p>
       <div class="actions">
         <a class="btn btn-dark" href="https://github.com/BloodApps/BloodRunner">View on GitHub</a>
@@ -59,8 +63,8 @@
   <section id="how" class="how" aria-labelledby="how-title">
     <div class="wrap">
       <div class="how-intro">
-        <h2 id="how-title">Only a few experts work at a time</h2>
-        <p class="lead">A Mixture-of-Experts model is made of many small parts, called experts. Each token uses only a few. BloodRunner puts each expert where your PC can run it best.</p>
+        <h2 id="how-title">Run 35 billion parameters on an 8 GB card</h2>
+        <p class="lead">Qwen 4 is made of 10,240 small parts, called experts. Each token uses only a few. BloodRunner puts each expert where your PC can run it best.</p>
       </div>
       <ul class="tiers">
         <li class="tier gpu"><div class="tier-text"><h3>Graphics card</h3><p>Keeps the experts your chat uses most. The choice is updated for each conversation.</p></div><div class="tier-stage"></div></li>
@@ -77,27 +81,171 @@
     <h2 id="what-title">What it does</h2>
     <a class="shot-link tilt" href="img/chat.webp"><img class="shot" src="img/chat.webp" width="1920" height="1200" alt="The BloodRunner chat window. Qwen 4 explains how a Mixture-of-Experts model works and shows a short Python example." decoding="async"></a>
     <p class="note">Screenshots on this page show sample chats and sample hardware.</p>
+
+    <div class="feature">
+      <div>
+        <h3>PC Runner works in your apps</h3>
+        <p>Tell Qwen 4 what you want, by text or by voice. It opens apps, clicks and types while you watch.</p>
+        <p>It takes no screenshots. The engine reads the window as a list of buttons, fields and text, and Qwen 4 picks the next step from that list. Press Esc to stop it at any time.</p>
+      </div>
+      <div class="lifted" role="img" aria-label="A window of a notes app in 3D. Its text, field and buttons float above it with labels. The Save button is marked as the next step.">
+        <div class="pane"><i class="titlebar"></i><span class="part p1"><b>Packing list</b> Text</span><span class="part p2"><b>Tent, lamp, boots</b> Field</span><span class="part p3"><b>Cancel</b> Button</span><span class="part p4"><b>Save</b> Next step</span></div>
+      </div>
+    </div>
+    <div class="feature">
+      <div>
+        <h3>Videos written as code</h3>
+        <p>Describe a video of up to 5 minutes. Qwen 4 writes it as a program, and the app draws every frame. It adds music, sound effects and a narrator, then saves an MP4.</p>
+        <p>Change it by asking, for example for slow motion or a shorter ending.</p>
+      </div>
+      <div class="film" role="img" aria-label="Five frames of a film in a row in 3D. A blood cell moves through a vessel and turns from dark to bright red."><svg viewBox="0 0 160 90"><rect width="160" height="90" fill="#2b0a4a"/><path d="M0 70C40 52 100 88 160 66V90H0Z" fill="#fff" opacity=".07"/><path d="M0 24C50 8 110 40 160 20V0H0Z" fill="#000" opacity=".22"/><ellipse cx="18" cy="62" rx="13" ry="11" fill="#7d1022"/><ellipse cx="18" cy="62" rx="6" ry="4.500" fill="#000" opacity=".25"/><circle cx="74" cy="44" r="4" fill="#7d1022" opacity=".6"/><circle cx="126" cy="15" r="6" fill="#7d1022" opacity=".45"/></svg><svg viewBox="0 0 160 90"><rect width="160" height="90" fill="#3a0d3f"/><path d="M0 66C40 49 100 82 160 63V90H0Z" fill="#fff" opacity=".07"/><path d="M0 26C50 12 110 37 160 22V0H0Z" fill="#000" opacity=".22"/><ellipse cx="48" cy="44" rx="13" ry="11" fill="#a01428"/><ellipse cx="48" cy="44" rx="6" ry="4.500" fill="#000" opacity=".25"/><circle cx="14" cy="8" r="4" fill="#a01428" opacity=".6"/><circle cx="36" cy="81" r="6" fill="#a01428" opacity=".45"/></svg><svg viewBox="0 0 160 90"><rect width="160" height="90" fill="#4a0f2f"/><path d="M0 62C40 46 100 76 160 60V90H0Z" fill="#fff" opacity=".07"/><path d="M0 28C50 16 110 34 160 24V0H0Z" fill="#000" opacity=".22"/><ellipse cx="80" cy="50" rx="13" ry="11" fill="#d0112b"/><ellipse cx="80" cy="50" rx="6" ry="4.500" fill="#000" opacity=".25"/><circle cx="110" cy="20" r="4" fill="#d0112b" opacity=".6"/><circle cx="100" cy="3" r="6" fill="#d0112b" opacity=".45"/></svg><svg viewBox="0 0 160 90"><rect width="160" height="90" fill="#5e1322"/><path d="M0 58C40 43 100 70 160 57V90H0Z" fill="#fff" opacity=".07"/><path d="M0 30C50 20 110 31 160 26V0H0Z" fill="#000" opacity=".22"/><ellipse cx="112" cy="38" rx="13" ry="11" fill="#ff3b52"/><ellipse cx="112" cy="38" rx="6" ry="4.500" fill="#000" opacity=".25"/><circle cx="56" cy="76" r="4" fill="#ff3b52" opacity=".6"/><circle cx="14" cy="75" r="6" fill="#ff3b52" opacity=".45"/></svg><svg viewBox="0 0 160 90"><rect width="160" height="90" fill="#7a1a1a"/><path d="M0 54C40 40 100 64 160 54V90H0Z" fill="#fff" opacity=".07"/><path d="M0 32C50 24 110 28 160 28V0H0Z" fill="#000" opacity=".22"/><ellipse cx="142" cy="52" rx="13" ry="11" fill="#ff5c6e"/><ellipse cx="142" cy="52" rx="6" ry="4.500" fill="#000" opacity=".25"/><circle cx="146" cy="24" r="4" fill="#ff5c6e" opacity=".6"/><circle cx="74" cy="5" r="6" fill="#ff5c6e" opacity=".45"/></svg></div>
+    </div>
+    <div class="feature">
+      <div>
+        <h3>Pictures you can talk to</h3>
+        <p>Describe a picture, and Qwen-Image-2.1 Turbo draws it on your graphics card. Then say what should be different. BloodRunner keeps the picture close to the last one, or starts again if you want a new take.</p>
+        <p>Pictures can be square, wide or tall.</p>
+      </div>
+      <div class="pictures" role="img" aria-label="Three pictures behind each other in 3D. A cabin at sunset, the same cabin in snow, and the same cabin at night with a moon."><svg viewBox="0 0 120 120"><rect width="120" height="120" fill="#d9653b"/><path d="M0 74L26 46L48 72L74 38L120 78V120H0Z" fill="#000" opacity=".28"/><path d="M0 84Q40 74 120 88V120H0Z" fill="#4a6b3a"/><path d="M14 92L22 62L30 92ZM96 96L105 64L114 96Z" fill="#1f3a2c"/><path d="M44 72H82V98H44Z" fill="#5a2c1c"/><path d="M38 74L63 52L88 74Z" fill="#3b1a12"/><path d="M50 79H60V89H50ZM68 80H76V98H68Z" fill="#ffc75f"/></svg><svg viewBox="0 0 120 120"><rect width="120" height="120" fill="#7e8db0"/><circle cx="1" cy="4" r="1.6" fill="#fff"/><circle cx="38" cy="27" r="1.6" fill="#fff"/><circle cx="75" cy="50" r="1.6" fill="#fff"/><circle cx="112" cy="73" r="1.6" fill="#fff"/><circle cx="31" cy="16" r="1.6" fill="#fff"/><circle cx="68" cy="39" r="1.6" fill="#fff"/><circle cx="105" cy="62" r="1.6" fill="#fff"/><circle cx="24" cy="5" r="1.6" fill="#fff"/><circle cx="61" cy="28" r="1.6" fill="#fff"/><circle cx="98" cy="51" r="1.6" fill="#fff"/><circle cx="17" cy="74" r="1.6" fill="#fff"/><circle cx="54" cy="17" r="1.6" fill="#fff"/><circle cx="91" cy="40" r="1.6" fill="#fff"/><circle cx="10" cy="63" r="1.6" fill="#fff"/><circle cx="47" cy="6" r="1.6" fill="#fff"/><circle cx="84" cy="29" r="1.6" fill="#fff"/><circle cx="3" cy="52" r="1.6" fill="#fff"/><circle cx="40" cy="75" r="1.6" fill="#fff"/><circle cx="77" cy="18" r="1.6" fill="#fff"/><circle cx="114" cy="41" r="1.6" fill="#fff"/><circle cx="33" cy="64" r="1.6" fill="#fff"/><circle cx="70" cy="7" r="1.6" fill="#fff"/><path d="M0 74L26 46L48 72L74 38L120 78V120H0Z" fill="#000" opacity=".28"/><path d="M0 84Q40 74 120 88V120H0Z" fill="#eef3fa"/><path d="M14 92L22 62L30 92ZM96 96L105 64L114 96Z" fill="#1f3a2c"/><path d="M44 72H82V98H44Z" fill="#5a2c1c"/><path d="M38 74L63 52L88 74Z" fill="#fff"/><path d="M50 79H60V89H50ZM68 80H76V98H68Z" fill="#ffc75f"/></svg><svg viewBox="0 0 120 120"><rect width="120" height="120" fill="#1b2547"/><circle cx="94" cy="22" r="10" fill="#fff1c4"/><circle cx="1" cy="4" r="1.6" fill="#fff"/><circle cx="38" cy="27" r="1.6" fill="#fff"/><circle cx="75" cy="50" r="1.6" fill="#fff"/><circle cx="112" cy="73" r="1.6" fill="#fff"/><circle cx="31" cy="16" r="1.6" fill="#fff"/><circle cx="68" cy="39" r="1.6" fill="#fff"/><circle cx="105" cy="62" r="1.6" fill="#fff"/><circle cx="24" cy="5" r="1.6" fill="#fff"/><circle cx="61" cy="28" r="1.6" fill="#fff"/><circle cx="98" cy="51" r="1.6" fill="#fff"/><circle cx="17" cy="74" r="1.6" fill="#fff"/><circle cx="54" cy="17" r="1.6" fill="#fff"/><circle cx="91" cy="40" r="1.6" fill="#fff"/><circle cx="10" cy="63" r="1.6" fill="#fff"/><circle cx="47" cy="6" r="1.6" fill="#fff"/><circle cx="84" cy="29" r="1.6" fill="#fff"/><circle cx="3" cy="52" r="1.6" fill="#fff"/><circle cx="40" cy="75" r="1.6" fill="#fff"/><circle cx="77" cy="18" r="1.6" fill="#fff"/><circle cx="114" cy="41" r="1.6" fill="#fff"/><circle cx="33" cy="64" r="1.6" fill="#fff"/><circle cx="70" cy="7" r="1.6" fill="#fff"/><path d="M0 74L26 46L48 72L74 38L120 78V120H0Z" fill="#000" opacity=".28"/><path d="M0 84Q40 74 120 88V120H0Z" fill="#b9c8e6"/><path d="M14 92L22 62L30 92ZM96 96L105 64L114 96Z" fill="#1f3a2c"/><path d="M44 72H82V98H44Z" fill="#5a2c1c"/><path d="M38 74L63 52L88 74Z" fill="#dfe8f7"/><path d="M50 79H60V89H50ZM68 80H76V98H68Z" fill="#ffc75f"/></svg></div>
+    </div>
+    <div class="feature">
+      <div>
+        <h3>An agent that finishes the job</h3>
+        <p>Turn on tools and choose a folder. The model reads and writes files, runs commands, searches the web and uses a browser. If a test fails, it can read the error and try again.</p>
+        <p>By default it acts without asking. Choose Ask first if you want to approve each change.</p>
+      </div>
+      <ol class="steps" aria-label="Example of an agent at work">
+        <li><span>Read <code>dates.py</code></span></li>
+        <li>Run the tests <b>1 failed</b></li>
+        <li><span>Edit <code>dates.py</code>, line 14</span></li>
+        <li>Run the tests <b>All passed</b></li>
+      </ol>
+    </div>
+    <div class="feature pulse">
+      <div>
+        <h3>A pulse does your tasks on time</h3>
+        <p>Give BloodRunner a prompt and a schedule. It researches, writes, or makes a picture or a video while the app is running.</p>
+      </div>
+      <div class="day" role="img" aria-label="A heartbeat line for one day with two beats, at 8:00 and at 18:00.">
+        <svg viewBox="0 0 1200 120" preserveAspectRatio="none"><path pathLength="1" d="M0 80H360L376 66L390 80H398L408 96L424 8L440 112L450 80H468L488 62L506 80H860L876 66L890 80H898L908 96L924 8L940 112L950 80H968L988 62L1006 80H1200"/></svg>
+      </div>
+      <ul class="beats">
+        <li><b>Weekdays at 8:00</b> Summarize the new files in my Downloads folder</li>
+        <li><b>Every day at 18:00</b> Write a changelog from today's notes</li>
+      </ul>
+    </div>
+    <p class="note">The pictures of PC Runner, video, images and the agent are drawings for this page, not results of a model.</p>
     <dl class="facts">
       <div><dt>Chat</dt><dd>Attach documents and code, choose how long the model thinks, and see the speed of every reply.</dd></div>
-      <div><dt>Work with tools</dt><dd>Let the model read and edit files in a folder you choose, run commands and use a browser.</dd></div>
-      <div><dt>Make images and videos</dt><dd>Create pictures with Qwen-Image-2.1 Turbo. Qwen 4 makes videos by writing them as code.</dd></div>
-      <div><dt>Keep it private</dt><dd>There is no account and no cloud. A PIN can encrypt your chats and pulses on disk.</dd></div>
+      <div><dt>Skills</dt><dd>Write down in a text file how you want something done, and switch it on for the chats that need it.</dd></div>
+      <div><dt>Voice typing</dt><dd>Speak instead of typing. Whisper turns your voice into text on your computer.</dd></div>
+      <div><dt>Your own model files</dt><dd>Import a Qwen 4 GGUF file that is already on your disk. This is new and not fully tested yet.</dd></div>
     </dl>
     <p><a href="https://github.com/BloodApps/BloodRunner/blob/main/docs/features.md">See all features</a></p>
   </section>
 
-  <section class="wrap" aria-labelledby="models-title">
-    <h2 id="models-title">Models and what they need</h2>
-    <table>
-      <thead><tr><th scope="col">Model</th><th scope="col">Memory</th><th scope="col">Download</th><th scope="col">Speed on an 8 GB card, measured by LocalMaxxer 0.3.0</th></tr></thead>
-      <tbody>
-        <tr><th scope="row">Qwen 4 35B-A3B</th><td data-label="Memory">16 GB of RAM</td><td data-label="Download">23.4 to 49 GB</td><td data-label="Speed on an 8 GB card, measured by LocalMaxxer 0.3.0">100 tokens per second</td></tr>
-        <tr><th scope="row">DeepSeek V4.1 Flash</th><td data-label="Memory">16 GB of RAM, 8 GB graphics card, NVMe drive</td><td data-label="Download">235.9 GB</td><td data-label="Speed on an 8 GB card, measured by LocalMaxxer 0.3.0">15 to 20 tokens per second, with peaks of 30</td></tr>
-        <tr><th scope="row">LFM2.5 8B-A1B</th><td data-label="Memory">8 GB of RAM</td><td data-label="Download">5.2 GB</td><td data-label="Speed on an 8 GB card, measured by LocalMaxxer 0.3.0">See the model guide</td></tr>
-      </tbody>
-    </table>
-    <p class="note">BloodRunner is based on LocalMaxxer 0.3.0. We have not measured these speeds again. DeepSeek does not run on a Mac yet.</p>
-    <p><a href="https://github.com/BloodApps/BloodRunner/blob/main/docs/models.md">Read more about the models</a></p>
+  <section id="pc" aria-labelledby="models-title">
+    <div class="wrap">
+      <h2 id="models-title">What your PC can run</h2>
+      <form class="picker" hidden>
+        <fieldset><legend>Memory (RAM)</legend><div class="choices"></div></fieldset>
+        <label>Graphics card or Mac <select id="card"></select></label>
+      </form>
+      <div class="result" aria-live="polite" hidden></div>
+    </div>
+    <div class="flow" aria-hidden="true"></div>
+    <div class="wrap">
+      <p class="note flow-note" hidden><span class="moves">Each cell is one token. In one second, as many cells pass by as the model writes tokens.</span><span class="still">Each cell is one token. The more cells, the faster the model writes.</span></p>
+      <p>DeepSeek V4.1 Flash runs on Windows and Linux with 16 GB of RAM, an 8 GB graphics card and an NVMe drive with 236 GB of free space. LocalMaxxer measured 15 to 20 tokens per second, with peaks of 30.</p>
+      <p class="note">BloodRunner is based on LocalMaxxer 0.3.0, and all speeds come from that project. We have not measured them again. Only the RTX 3060 and RX 6600 with 8 GB and the Mac mini M4 with 16 GB were tested.</p>
+      <details class="tables">
+        <summary>All models and speeds as tables</summary>
+        <table class="by-memory">
+          <caption>Which model fits your memory</caption>
+          <thead><tr><th scope="col">Memory</th><th scope="col">Model</th><th scope="col">Download</th></tr></thead>
+          <tbody>
+            <tr><th scope="row">8 GB</th><td>LFM2.5 8B-A1B</td><td>5.2 GB</td></tr>
+            <tr><th scope="row">16 GB</th><td>Qwen 4 Compact 2-bit</td><td>23.4 GB</td></tr>
+            <tr><th scope="row">24 GB</th><td>Qwen 4 Standard 4-bit</td><td>32.9 GB</td></tr>
+            <tr><th scope="row">32 GB</th><td>Qwen 4 Standard 4-bit or High 5-bit</td><td>32.9 or 42.4 GB</td></tr>
+            <tr><th scope="row">64 GB</th><td>Qwen 4, any version up to 8-bit</td><td>23.4 to 49 GB</td></tr>
+          </tbody>
+        </table>
+        <table class="by-card" data-group="Windows and Linux">
+          <caption>Qwen 4 on Windows and Linux</caption>
+          <thead><tr><th scope="col">Graphics card</th><th scope="col">Tokens per second</th><th scope="col">Source</th></tr></thead>
+          <tbody>
+            <tr><th scope="row">NVIDIA RTX 3060, 8 GB</th><td>100</td><td>Tested</td></tr>
+            <tr><th scope="row">AMD RX 6600, 8 GB</th><td>100</td><td>Tested</td></tr>
+            <tr><th scope="row">NVIDIA RTX 4060, 8 GB</th><td>115</td><td>Estimate</td></tr>
+            <tr><th scope="row">AMD RX 7600, 8 GB</th><td>120</td><td>Estimate</td></tr>
+            <tr><th scope="row">NVIDIA RTX 3060, 12 GB</th><td>150</td><td>Estimate</td></tr>
+            <tr><th scope="row">NVIDIA RTX 5060 Ti, 16 GB</th><td>185</td><td>Estimate</td></tr>
+            <tr><th scope="row">AMD RX 7800 XT, 16 GB</th><td>260</td><td>Estimate</td></tr>
+            <tr><th scope="row">NVIDIA RTX 5070 Ti, 16 GB</th><td>375</td><td>Estimate</td></tr>
+            <tr><th scope="row">NVIDIA RTX 3090, 24 GB</th><td>390</td><td>Estimate</td></tr>
+            <tr><th scope="row">AMD RX 7900 XTX, 24 GB</th><td>400</td><td>Estimate</td></tr>
+            <tr><th scope="row">NVIDIA RTX 4090, 24 GB</th><td>420</td><td>Estimate</td></tr>
+            <tr><th scope="row">NVIDIA RTX 5090, 32 GB</th><td>745</td><td>Estimate</td></tr>
+          </tbody>
+        </table>
+        <table class="by-card" data-group="Mac">
+          <caption>Qwen 4 on a Mac</caption>
+          <thead><tr><th scope="col">Chip</th><th scope="col">Tokens per second</th><th scope="col">Source</th></tr></thead>
+          <tbody>
+            <tr><th scope="row">M1</th><td>23</td><td>Estimate</td></tr>
+            <tr><th scope="row">M2 or M3</th><td>33</td><td>Estimate</td></tr>
+            <tr data-memory="16 GB"><th scope="row">M4</th><td>40</td><td>Tested</td></tr>
+            <tr><th scope="row">M5 or M3 Pro</th><td>50</td><td>Estimate</td></tr>
+            <tr><th scope="row">M1 Pro or M2 Pro</th><td>65</td><td>Estimate</td></tr>
+            <tr><th scope="row">M4 Pro</th><td>90</td><td>Estimate</td></tr>
+            <tr><th scope="row">M5 Pro</th><td>100</td><td>Estimate</td></tr>
+            <tr><th scope="row">M1 Max or M2 Max</th><td>135</td><td>Estimate</td></tr>
+            <tr><th scope="row">M4 Max</th><td>180</td><td>Estimate</td></tr>
+            <tr><th scope="row">M5 Max</th><td>205</td><td>Estimate</td></tr>
+            <tr><th scope="row">M1, M2 or M3 Ultra</th><td>265</td><td>Estimate</td></tr>
+          </tbody>
+        </table>
+        <p class="note">LFM2.5 writes 150 tokens per second on an 8 GB graphics card. LocalMaxxer gives no number for other hardware.</p>
+      </details>
+      <p><a href="https://github.com/BloodApps/BloodRunner/blob/main/docs/models.md">Read more about the models</a><br><a href="https://github.com/BloodApps/BloodRunner/blob/main/docs/how-it-works.md#how-to-make-it-faster">How to make it faster</a></p>
+    </div>
+  </section>
+
+  <section id="blood" class="field blood" aria-labelledby="blood-title">
+    <div class="wrap">
+      <h2 id="blood-title">Next: BloodRunner in Blood</h2>
+      <div class="move">
+        <div>
+          <p class="lead">Blood is a programming language, and the name fits. We plan to rewrite BloodRunner in it, part by part, and to develop it further there.</p>
+          <p>In Blood, a function declares its effects, and the program notices many uses of freed memory while it runs. There is no garbage collector.</p>
+          <p>Our first test programs already open a window and calculate through Vulkan, both on Linux. The red window here shows what the code behind it does.</p>
+          <p><a href="https://github.com/jkindrix/blood">Blood on GitHub</a></p>
+        </div>
+        <div class="lifted">
+          <div class="pane source">
+            <pre class="excerpt" tabindex="0" aria-label="Part of a test program in Blood"><code>for i in 0..60 {
+    sdl.SDL_PumpEvents();
+    sdl.SDL_SetRenderDrawColor(r, 150, 0, 20, 255);
+    sdl.SDL_RenderClear(r);
+    sdl.SDL_RenderPresent(r);
+    sdl.SDL_Delay(50);
+}</code></pre>
+            <div class="window" aria-hidden="true"><span>BloodRunner in Blood</span></div>
+          </div>
+        </div>
+      </div>
+      <div class="scroll"><table class="plan">
+        <caption class="sr">Languages of BloodRunner today and in the plan</caption>
+        <thead><tr><th scope="col">Part</th><th scope="col">Today</th><th scope="col">Plan</th></tr></thead>
+        <tbody>
+          <tr><th scope="row">App</th><td>TypeScript</td><td>Blood</td></tr>
+          <tr><th scope="row">Engine</th><td>Rust</td><td>Blood</td></tr>
+          <tr><th scope="row">Programs for the graphics card</th><td>GLSL</td><td>GLSL</td></tr>
+        </tbody>
+      </table></div>
+      <p>No part of the app is written in Blood yet. The language is a young research project by another developer, and its compiler only builds for Linux so far. The current app stays while we work on the new one.</p>
+    </div>
   </section>
 
   <section id="api" aria-labelledby="api-title">
@@ -133,12 +281,53 @@
     </div>
   </section>
 
+  <section class="wrap" id="private" aria-labelledby="private-title">
+    <h2 id="private-title">Your chats stay on your PC</h2>
+    <p class="lead">There is no account, no subscription and no cloud. Once a model is downloaded, you can chat without internet.</p>
+    <div class="sides">
+      <div>
+        <h3>Stays on your computer</h3>
+        <ul>
+          <li>Your chats, files and pulses</li>
+          <li>Your voice, which Whisper turns into text on your PC</li>
+          <li>Your PIN. The blood seal (app lock) encrypts chats and pulses with AES-256-GCM</li>
+        </ul>
+      </div>
+      <div>
+        <h3>Goes online only for</h3>
+        <ul>
+          <li>Model downloads and the list of further versions</li>
+          <li>Updates, when you click the button</li>
+          <li>Web tools you have turned on, and pages the AI builds for you that load something from the web</li>
+        </ul>
+      </div>
+    </div>
+    <p>The blood seal is off until you set a PIN. Three wrong PINs erase everything, and a forgotten PIN cannot be recovered.</p>
+  </section>
+
   <section class="wrap" id="build" aria-labelledby="build-title">
     <h2 id="build-title">Build from source</h2>
     <p class="lead">On Linux, one command downloads the source, builds the app and installs it.</p>
     <pre tabindex="0" aria-label="Linux build command"><code>curl -fsSL https://github.com/BloodApps/BloodRunner/raw/main/install.sh | BLOOD_FROM_SOURCE=1 sh</code></pre>
     <p>You need <code>unzip</code> and a C compiler. The script also gets Rust, Node.js and glslang if they are missing.</p>
     <p><a href="https://github.com/BloodApps/BloodRunner/blob/main/docs/building.md">Build guide for all systems</a></p>
+  </section>
+
+  <section class="wrap" id="questions" aria-labelledby="questions-title">
+    <h2 id="questions-title">Questions</h2>
+    <div class="questions">
+      <details><summary>Where can I download it?</summary><p>There is no release yet, so you <a href="#build">build it from source</a>. The first release will be 0.4.0.</p></details>
+      <details><summary>Is it free?</summary><p>Yes. BloodRunner is open source under the MIT license, without a subscription or usage limits. The models have their own licenses.</p></details>
+      <details><summary>Does it work with NVIDIA and AMD?</summary><p>Yes. The engine uses Vulkan. You need a card with at least 4 GB and a driver with Vulkan 1.3.</p></details>
+      <details><summary>Does a larger graphics card help?</summary><p>Yes. BloodRunner fits its expert cache to the graphics memory you have. With more memory, more experts stay on the card.</p></details>
+      <details><summary>Which Macs work?</summary><p>Every Mac with Apple Silicon and macOS 13 or newer. Intel Macs do not work, and DeepSeek does not run on a Mac yet.</p></details>
+      <details><summary>What is Adrenaline?</summary><p>A way to answer faster. A small model guesses a few tokens ahead, and the big model checks them in one pass. DeepSeek gets much faster this way but less accurate, so you can turn it off.</p></details>
+      <details><summary>How is it different from Ollama and LM Studio?</summary><p>Those apps run many models on many kinds of hardware. BloodRunner supports only a few, and concentrates on Mixture-of-Experts models on graphics cards with little memory.</p></details>
+      <details><summary>Can the AI damage my files?</summary><p>With tools on, it can. The default mode does not ask before it edits files or runs commands. Choose <b>Ask first</b> under the message box to approve edits, commands and clicks on web pages.</p></details>
+      <details><summary>Is BloodRunner written in Blood?</summary><p>Not yet. The app is TypeScript and the engine is Rust. A rewrite <a href="#blood">in the language Blood</a> is planned.</p></details>
+      <details><summary>Is it the same as LocalMaxxer?</summary><p>No. It is an independent project that is <a href="#origin">based on LocalMaxxer 0.3.0</a>. You can install both next to each other.</p></details>
+    </div>
+    <p><a href="https://github.com/BloodApps/BloodRunner/blob/main/docs/faq.md">More questions and answers</a></p>
   </section>
 
   <section class="wrap" id="origin" aria-labelledby="origin-title">
@@ -167,6 +356,7 @@
   </div>
 </footer>
 <script src="copy.js" defer></script>
+<script src="picker.js" defer></script>
 <script src="scene.js" type="module"></script>
 </body>
 </html>

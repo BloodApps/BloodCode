@@ -12,11 +12,13 @@ const IN_RAM = 144;
 const TOKEN_EVERY = 2.2; // Seconds
 const TOKEN_TIME = 1.1; // Seconds until a token has passed all layers
 const STREAM_CELLS = 3000;
+const FLOW_TIME = 6; // Seconds a cell needs to cross the screen in the speed display
 
 const root = document.documentElement;
 const dropBox = document.querySelector('.drop');
 const tierBoxes = [...document.querySelectorAll('.tier-stage')];
 const streamBox = document.querySelector('.vessel');
+const flowBox = document.querySelector('.flow');
 const pauseButton = document.querySelector('.pause');
 const texts = [...document.querySelectorAll('.hero-text > *, .figure .only-3d, .how-intro h2, .how-intro .lead, .tier-text')];
 const lessMotion = matchMedia('(prefers-reduced-motion: reduce)');
@@ -226,7 +228,7 @@ uniform mat4 uTier[3];
 uniform vec3 uArrived;
 uniform float uTime;
 uniform vec4 uPointer; // x, y, strength
-uniform float uStream; // 1 while the cells run through the vessel
+uniform float uStream; // 0 drop and hardware, 1 bloodline, 2 speed display
 uniform vec4 uVessel; // Middle y, width, height
 `;
 
@@ -242,6 +244,7 @@ uniform float uToken; // Seconds since the current token started
 uniform float uStill;
 
 float heat() {
+  if (uStream > 1.5) return 0.0;
   if (uStill > 0.5) return aLit > 0.0 ? 0.9 : 0.0;
   float t = uTime - aLit;
   if (aLit <= 0.0 || t < 0.0) return 0.0;
@@ -251,6 +254,19 @@ float heat() {
 // Where the cell is, how big it is, and which way it faces.
 void placeCell(out vec3 position, out float size, out vec3 facing, out float moved, out vec3 surface) {
   vec3 wild = normalize(aChance.xyz - 0.5 + 1e-4);
+  if (uStream > 1.5) {
+    // One cell is one token. All cells are equally fast, so the number of cells sets the tokens per second.
+    float along = fract(CELL_ID * 0.61803399 + uTime / ${FLOW_TIME.toFixed(1)});
+    float angle = aChance.z * 6.2832;
+    float out2 = sqrt(aChance.w) * 0.34;
+    position = vec3((along - 0.5) * uVessel.y * 1.1, uVessel.x + (sin(angle) * out2 + sin(along * 9.0) * 0.07) * uVessel.z, cos(angle) * out2 * uVessel.z);
+    size = uVessel.z * 0.05;
+    float roll = uTime * (0.6 + aChance.y) + aChance.w * 6.28;
+    facing = normalize(wild + 0.9 * vec3(sin(roll), cos(roll), sin(roll * 0.7)));
+    surface = vec3(0.0, sin(angle), cos(angle));
+    moved = 1.0;
+    return;
+  }
   if (uStream > 0.5) {
     float speed = 0.55 + aChance.y * 0.6;
     float along = fract(aChance.x + uTime * speed * 0.045);
@@ -306,6 +322,7 @@ void placeCell(out vec3 position, out float size, out vec3 facing, out float mov
 `;
 
 const CELL_VERTEX = `${COMMON}
+#define CELL_ID float(gl_InstanceID)
 layout(location = 0) in vec3 aVertex;
 layout(location = 1) in vec3 aNormal;
 ${CELL_PLACE}
@@ -379,13 +396,14 @@ void main() {
   // In the drop, cells also follow the light on the whole drop.
   float whole = max(0.0, dot(normalize(vSurface), normalize(vec3(-0.45, 0.8, 0.6))));
   vec3 lit = shade(base, normal, vAt, 0.55);
-  lit *= mix(mix(0.72 + whole * 1.0, 0.2, vDeep), 1.0, vMoved * (1.0 - 0.35 * uStream));
+  lit *= mix(mix(0.72 + whole * 1.0, 0.2, vDeep), 1.0, vMoved * (1.0 - 0.35 * min(uStream, 1.0)));
   vec3 plasma = vec3(1.0, 0.87, 0.62) * (0.8 + 0.3 * max(0.0, dot(normal, normalize(uEye - vAt))));
   color = vec4(mix(lit, plasma, clamp(vHeat * 1.15, 0.0, 1.0)), 1.0) * clearText();
 }`;
 
 // A soft light around each active cell. It also shines through the cells in front of it.
 const GLOW_VERTEX = `${COMMON}
+#define CELL_ID float(gl_VertexID)
 ${CELL_PLACE}
 uniform float uPixels;
 out float vGlow;
@@ -575,7 +593,10 @@ function start() {
     const streamRect = streamBox.getBoundingClientRect();
     const stream = seen(streamRect);
     const journey = dropRect.top < h * 1.1 && tierRects.at(-1).bottom > -h * 0.1;
-    const visible = stream || journey;
+    const flowRect = flowBox.getBoundingClientRect();
+    const rate = Number(flowBox.dataset.rate) || 0;
+    const flow = rate > 0 && seen(flowRect);
+    const visible = stream || journey || flow;
     pauseButton.classList.toggle('away', (!visible || still()) && document.activeElement !== pauseButton);
     if (!visible) {
       if (wasDrawn) {
@@ -624,12 +645,11 @@ function start() {
       return pose(x, y, 0, scale, [0.72, 0.42, 0.7][i] + pointer.tiltY * 0.08, [-0.62, 0.5, -0.45][i] + drift + pointer.tiltX * 0.12);
     });
 
-    const [, sy] = middle(streamRect);
     const textRects = texts.flatMap((text) => {
       const r = text.getBoundingClientRect();
       return [r.left, h - r.bottom, r.right, h - r.top].map((v) => v * ratio);
     });
-    const set = ({ p, uniforms: u }, inVessel) => {
+    const set = ({ p, uniforms: u }, mode, box = streamRect) => {
       gl.useProgram(p);
       gl.uniformMatrix4fv(u.uView, false, view);
       gl.uniformMatrix4fv(u.uDrop ?? null, false, dropPose);
@@ -637,8 +657,8 @@ function start() {
       gl.uniform3fv(u.uArrived ?? null, arrived);
       gl.uniform1f(u.uTime ?? null, time);
       gl.uniform4f(u.uPointer ?? null, pointer.x - w / 2, h / 2 - pointer.y, still() ? 0 : pointer.strength, 0);
-      gl.uniform1f(u.uStream ?? null, Number(inVessel));
-      gl.uniform4f(u.uVessel ?? null, sy, w, streamRect.height, 0);
+      gl.uniform1f(u.uStream ?? null, mode);
+      gl.uniform4f(u.uVessel ?? null, middle(box)[1], w, box.height, 0);
       gl.uniform1f(u.uGap ?? null, cells.gap);
       gl.uniform1f(u.uToken ?? null, time - tokenAt);
       gl.uniform1f(u.uStill ?? null, Number(still()));
@@ -649,26 +669,27 @@ function start() {
     };
 
     if (journey) {
-      set(boardProgram, false);
+      set(boardProgram, 0);
       gl.bindVertexArray(boardArray);
       gl.disable(gl.CULL_FACE);
       gl.drawArraysInstanced(gl.TRIANGLES, 0, 36, boardList.length / 8);
       gl.enable(gl.CULL_FACE);
     }
-    // On a tall screen, the hardware and the vessel can be in view together.
+    // On a tall screen, several groups can be in view together.
     const groups = [];
-    if (journey) groups.push([false, CELLS]);
-    if (stream) groups.push([true, STREAM_CELLS]);
+    if (journey) groups.push([0, CELLS]);
+    if (flow) groups.push([2, Math.round(rate * FLOW_TIME), flowRect]);
+    if (stream) groups.push([1, STREAM_CELLS, streamRect]);
     gl.bindVertexArray(cellArray);
-    for (const [inVessel, count] of groups) {
-      set(cellProgram, inVessel);
+    for (const [mode, count, box] of groups) {
+      set(cellProgram, mode, box);
       gl.drawElementsInstanced(gl.TRIANGLES, mesh.index.length, gl.UNSIGNED_SHORT, 0, count);
     }
     gl.bindVertexArray(glowArray);
     gl.disable(gl.DEPTH_TEST);
     gl.enable(gl.BLEND);
-    for (const [inVessel, count] of groups) {
-      set(glowProgram, inVessel);
+    for (const [mode, count, box] of groups) {
+      set(glowProgram, mode, box);
       gl.drawArrays(gl.POINTS, 0, count);
     }
     gl.disable(gl.BLEND);
@@ -713,6 +734,7 @@ function start() {
   pauseButton.addEventListener('blur', ask);
   addEventListener('scroll', ask, { passive: true });
   addEventListener('resize', ask);
+  addEventListener('ratechange', ask);
   document.addEventListener('visibilitychange', ask);
   lessMotion.addEventListener('change', () => {
     nextToken();
@@ -734,16 +756,18 @@ function start() {
     pauseButton.hidden = true;
     canvas.remove();
     root.classList.remove('has-3d');
+    dispatchEvent(new Event('scene'));
   });
 
   document.body.prepend(canvas);
   root.classList.add('has-3d');
   pauseButton.hidden = false;
+  dispatchEvent(new Event('scene'));
   nextToken();
   ask();
 }
 
-if (dropBox && streamBox && tierBoxes.length === 3) {
+if (dropBox && streamBox && flowBox && tierBoxes.length === 3) {
   try {
     start();
   } catch (error) {
