@@ -7,14 +7,15 @@ use std::fmt::Write;
 
 /// Rows for each case. Each one is multiplied with VECTORS vectors, and the one before the last is all zeros.
 const ROWS: usize = 8;
-const VECTORS: usize = 5;
+const VECTORS: usize = 8;
 
 /// The types with a kernel for `dot_row`, and those with a kernel for `dot_k`.
 pub const ROW_TYPES: [u32; 6] = [0, 30, 2, 8, 39, 12];
 pub const K_TYPES: [u32; 11] = [12, 13, 14, 16, 17, 18, 19, 21, 22, 23, 29];
 
-/// Random blocks with scales that are neither huge nor NaN.
-pub fn rows(ty: u32, seed: u64, blocks: usize) -> Vec<u8> {
+/// Random blocks with scales that are neither huge nor NaN. With `tiny`, every fourth one has the smallest scales there are:
+/// numbers of 16 bits without an exponent, or the bytes 0 and 1 of MXFP4. They are too slow for the measurements.
+pub fn rows(ty: u32, seed: u64, blocks: usize, tiny: bool) -> Vec<u8> {
     let (_, _, bytes) = gguf::type_info(ty).unwrap();
     let mut b = random(seed, blocks * bytes as usize);
     // Where the numbers of 16 bits are that must be small: clears the high bits of the exponent.
@@ -28,12 +29,18 @@ pub fn rows(ty: u32, seed: u64, blocks: usize) -> Vec<u8> {
         29 | 39 => &[],
         _ => &[0],
     };
-    for c in b.chunks_mut(bytes as usize) {
+    for (i, c) in b.chunks_mut(bytes as usize).enumerate() {
+        let tiny = tiny && i % 4 == 3;
         for &at in small {
-            c[at + 1] = c[at + 1] & 0x83 | 0x30;
+            c[at + 1] = c[at + 1] & 0x83 | if tiny { 0 } else { 0x30 };
         }
         match ty {
+            29 if tiny => {
+                c[55] &= 0x8F;
+                c[53] &= 0x3F;
+            }
             29 => c[55] &= 0xBF,
+            39 if tiny => c[0] = (i / 4 % 2) as u8,
             39 => c[0] = 100 + (c[0] & 15),
             _ => {}
         }
@@ -49,7 +56,7 @@ pub fn values(seed: u64, n: usize) -> Vec<f32> {
 pub fn file() -> String {
     let mut s = crate::note("kernels.bench");
     s.push_str("\n/// The hash of all results for `cols` values. `first` holds the bits of the first row with each vector.\n");
-    s.push_str("@derive(Copy)\nstruct Products { id: u32, cols: u64, hash: u64, first: [u32; 5] }\n");
+    writeln!(s, "@derive(Copy)\nstruct Products {{ id: u32, cols: u64, hash: u64, first: [u32; {VECTORS}] }}").unwrap();
     k_products(&mut s);
     row_products(&mut s);
     decoded(&mut s);
@@ -89,7 +96,7 @@ fn k_products(s: &mut String) {
     for ty in K_TYPES {
         for cols in [256, 768, 4096] {
             assert!(kernels::k_path(ty, cols));
-            let m = rows(ty, ty as u64, ROWS * cols / 256);
+            let m = rows(ty, ty as u64, ROWS * cols / 256, true);
             let x = vectors(cols);
             let q: Vec<Q8K> = x.chunks(cols).map(kernels::quantize_k).collect();
             let q: Vec<&Q8K> = q.iter().collect();
@@ -112,7 +119,7 @@ fn k_products(s: &mut String) {
     table(s, "K", &cases);
 }
 
-/// `dot_row` with quantized vectors, and `dot_rows_multi` with one to five vectors, one after the other.
+/// `dot_row` with quantized vectors, and `dot_rows_multi` with one to eight vectors, one after the other.
 fn row_products(s: &mut String) {
     let (mut one, mut several) = (Vec::new(), Vec::new());
     for ty in ROW_TYPES {
@@ -123,7 +130,7 @@ fn row_products(s: &mut String) {
             _ => &[256, 768, 4096],
         };
         for &cols in sizes {
-            let m = rows(ty, ty as u64 + 1, ROWS * cols / len as usize);
+            let m = rows(ty, ty as u64 + 1, ROWS * cols / len as usize, true);
             let x = vectors(cols);
             let x: Vec<&[f32]> = x.chunks(cols).collect();
             let q: Vec<Q8Act> = x.iter().map(|x| kernels::quantize(x)).collect();
@@ -151,7 +158,7 @@ fn decoded(s: &mut String) {
     for ty in (0..=255).filter(|&t| quant::supported(t)) {
         let (_, len, _) = gguf::type_info(ty).unwrap();
         let cols = 3 * len as usize;
-        let m = rows(ty, ty as u64 + 2, 3 * ROWS);
+        let m = rows(ty, ty as u64 + 2, 3 * ROWS, true);
         let x = vectors(cols);
         let all = m.chunks(m.len() / ROWS).flat_map(|row| x.chunks(cols).map(|x| kernels::dot_row(ty, row, x, None, &mut Vec::new())).collect::<Vec<_>>());
         cases.push((ty, cols, all.collect()));

@@ -50,6 +50,7 @@ pub fn needs_q8(id: u32, exact: bool) -> bool {
 /// `row` times each of the vectors number `at` in `x`, for the types of `k_path`.
 /// The numbers do not depend on how many vectors there are, but several at once are faster.
 pub fn dot_k_multi(id: u32, row: [u8], x: Q8K, at: [u64], mut out: [f32]) needs { Avx512 } {
+    assert k_path(id, 256, false)
     check_sizes(id, row, 1, 1, x.d.len(), at)
     assert out.len() == at.len()
     // The call into the library costs 20 ns, more than AVX-512 gains with a single vector.
@@ -98,14 +99,17 @@ pub fn dot_rows_multi(id: u32, row: [u8], cols: u64, x: [f32], q: Option<Q8>, at
 }
 
 /// The rows of a matrix times `x`, one result for each place in `out`. `q` is as for `dot_row`, with one vector.
-/// With `parallel`, all threads share the work, except for matrices so small that this would take longer.
+/// With `parallel`, all threads share the work, but not more than 64, the limit of `par_for_chunks_mut`.
+/// Matrices so small that this would take longer stay on one thread.
 pub fn mv_rows(id: u32, rows: [u8], x: [f32], q: Option<Q8>, parallel: bool, mut out: [f32]) needs { Avx512, std.tasks.Tasks } {
     let n = out.len()
     if n == 0 { return }
     assert rows.len() % n == 0
     let size = rows.len() / n
-    // Waking the threads costs about 30 us, as long as one thread needs for this many values of Q4_K or F32.
-    if !parallel || n * x.len() < 524288 { return some_rows(id, rows, x, q, mut out) }
+    // Waking the threads costs about 30 us. In this time one thread can multiply 524288 values of Q4_K or F32,
+    // but far fewer of a type without a kernel here, because it decodes them first.
+    let kernel = id == 0 || id == 30 || needs_q8(id, false) && q is .Some(_)
+    if !parallel || n * x.len() < if kernel { 524288 } else { 65536 } { return some_rows(id, rows, x, q, mut out) }
     // Four parts for each thread, so that a slow core does not hold up the others for long.
     let tasks = std.num.min(4 * std.tasks.Tasks.width(), n)
     let chunk = (n + tasks - 1) / tasks

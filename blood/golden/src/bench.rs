@@ -28,7 +28,7 @@ pub fn run() {
     let line = |name: &str, n: usize, ns: f64| println!("{name}/{n} {:.1}", ns / n as f64);
     for ty in ROW_TYPES {
         let (name, len, _) = gguf::type_info(ty).unwrap();
-        let row = rows(ty, 7, COLS / len as usize);
+        let row = rows(ty, 7, COLS / len as usize, false);
         line(name, 1, best(500, || out[0] = kernels::dot_row(ty, black_box(&row), black_box(xs[0]), Some(&q[0]), &mut scratch)));
         if ty == 12 {
             let some: Vec<Option<&Q8Act>> = q.iter().map(Some).collect();
@@ -38,12 +38,18 @@ pub fn run() {
     let all: Vec<&Q8K> = k.iter().collect();
     for ty in K_TYPES {
         let name = format!("{}_k", gguf::type_info(ty).unwrap().0);
-        let row = rows(ty, 7, COLS / 256);
+        let row = rows(ty, 7, COLS / 256, false);
         for n in [1, 4] {
             line(&name, n, best(500, || kernels::dot_k_multi(ty, black_box(&row), &all[..n], black_box(&mut out[..n]))));
         }
         if ty == 16 {
             line("IQ2_XXS_deep", 4, best(500, || kernels::dot_deep(ty, black_box(&row), &all, black_box(&mut out))));
+        }
+    }
+    for ty in [16, 19] {
+        let name = gguf::type_info(ty).unwrap().0;
+        for n in [1, 4] {
+            line(&format!("{name}_memory"), n, from_memory(ty, &all[..n]));
         }
     }
     let mut y = values(2, COLS);
@@ -55,12 +61,27 @@ pub fn run() {
     products();
 }
 
+/// The time for a row that is not in the cache, as in a real model. Every call of `best` gets other rows.
+fn from_memory(ty: u32, x: &[&Q8K]) -> f64 {
+    let some = rows(ty, 7, COLS / 256 * 1024, false);
+    let m = some.repeat(200);
+    let n = 200 * 1024 / 15;
+    let mut parts = m.chunks(some.len() / 1024 * n);
+    let mut out = [0f32; 4];
+    let ns = best(1, || {
+        for row in parts.next().unwrap().chunks(some.len() / 1024) {
+            kernels::dot_deep(ty, row, x, black_box(&mut out[..x.len()]));
+        }
+    });
+    ns / n as f64
+}
+
 /// `mv_rows` of engine/src/model.rs. That one needs a whole model, so its loop is repeated here.
 fn products() {
-    for (ty, rows_n) in [(12, 4096), (12, 512), (12, 64), (0, 1024)] {
+    for (ty, rows_n) in [(12, 4096), (12, 512), (12, 64), (0, 1024), (14, 120)] {
         let (name, len, bytes) = gguf::type_info(ty).unwrap();
         let size = COLS / len as usize * bytes as usize;
-        let m = rows(ty, 7, COLS / len as usize * rows_n);
+        let m = rows(ty, 7, COLS / len as usize * rows_n, false);
         let x = values(1, COLS);
         for threads in [1, 2, 4] {
             let pool = pool::Pool::keen(threads, std::time::Duration::from_micros(50));

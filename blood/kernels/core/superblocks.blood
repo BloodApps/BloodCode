@@ -46,6 +46,8 @@ priv fn superblocks(id: u32, size: u64, n: u64, row: [u8], q: [u8], d: [f32], bs
     let xs: [[u8]; 4] = [vector(q, at, 0, 256 * blocks), vector(q, at, 1, 256 * blocks), vector(q, at, 2, 256 * blocks), vector(q, at, 3, 256 * blocks)]
     let ds: [[f32]; 4] = [vector(d, at, 0, blocks), vector(d, at, 1, blocks), vector(d, at, 2, blocks), vector(d, at, 3, blocks)]
     let bs: [[i16]; 4] = [vector(bsum, at, 0, 8 * blocks), vector(bsum, at, 1, 8 * blocks), vector(bsum, at, 2, 8 * blocks), vector(bsum, at, 3, 8 * blocks)]
+    // Larger blocks gain less or even lose, and in the cache it costs them more.
+    if size < 128 { touch(row) }
     for sb in 0..blocks {
         // First of all, because a check between a weight and its products would keep Clang from finding the fast instruction.
         let x: [[u8]; 4] = [part(xs, 0, sb), part(xs, 1, sb), part(xs, 2, sb), part(xs, 3, sb)]
@@ -81,6 +83,18 @@ priv fn superblocks(id: u32, size: u64, n: u64, row: [u8], q: [u8], d: [f32], bs
             _ => hsum(acc[t]),
         }
     }
+}
+
+/// Reads a byte of every cache line, so that they all come from memory at the same time.
+/// Otherwise the kernel waits for one after the other, because it reads a line for longer than the CPU looks ahead.
+@inline(always)
+priv fn touch(row: [u8]) {
+    let (i, all) = (0u64, 0u8)
+    while i < row.len() {
+        all = all | row[i]
+        i += 64
+    }
+    let _ = all.black_box()
 }
 
 /// The vector number `at[t]`, or the last one if there are fewer.

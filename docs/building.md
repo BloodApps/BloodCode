@@ -191,7 +191,7 @@ BLOOD_ENGINE="$PWD/blood/build/bin/engine" BLOOD_PROFILE=/tmp/bloodrunner-dev bl
 | `blood/window` | The window | `[]` |
 | `blood/quant` | The number formats of the models | `[]` |
 | `blood/kernels` | The math on the CPU | `[]` |
-| `blood/kernels/bench` | Tests and speed measurements for it | `[.Stdio, .Scheduler, .Env]` |
+| `blood/kernels/bench` | Tests and speed measurements for it | `[.Stdio, .Scheduler, .Env, .Fs]` |
 
 `caps` in `package.blood` lists what a package may access, such as files (`.Fs`), the network (`.Net`) or the terminal (`.Stdio`). `[]` means nothing. `caps` does not limit C code, or access that a caller passes in. Every package must state its own `caps`: without the line it may access everything, and `blood/check.sh` fails.
 

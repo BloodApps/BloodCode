@@ -29,7 +29,10 @@ for program in $programs; do
   "build/bin/$program$exe" </dev/null
 done
 # The same program must start on a CPU without AVX-512. `qemu-user` can pretend to be one.
-if [ "$(uname -s)" = Linux ] && command -v qemu-x86_64 >/dev/null; then qemu-x86_64 -cpu Haswell build/bin/kernels.bench; fi
+if [ "$(uname -s)" = Linux ]; then
+  if command -v qemu-x86_64 >/dev/null; then qemu-x86_64 -cpu Haswell build/bin/kernels.bench
+  else echo "Skipped the run without AVX-512, because qemu-x86_64 is not installed"; fi
+fi
 
 rust="${BLOOD_RUST_ENGINE:-$PWD/../engine/target/debug/blood-engine$exe}"
 if [ -n "${BLOOD_RUST_ENGINE:-}" ] || [ -f "$rust" ]; then

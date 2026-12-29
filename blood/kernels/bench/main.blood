@@ -31,15 +31,16 @@ fn agree() needs { std.sys.Stdio, kernels.Avx512, std.tasks.Tasks } fails { std.
         let scratch: Vec<f32> = []
         let (out, h) = ([0.0f32; 4], FNV)
         for id in ROW_TYPES {
-            kernels.dot_rows_multi(id, matrix(id, 7, COLS, 1), COLS, x, q, [0, 1, 2, 3], mut out, mut scratch)
+            kernels.dot_rows_multi(id, matrix(id, 7, COLS, 1, false), COLS, x, q, [0, 1, 2, 3], mut out, mut scratch)
             h = fnv(h, hash(out).to_u32())
         }
         for id in K_TYPES {
-            kernels.dot_k_multi(id, matrix(id, 7, COLS, 1), k, [0, 1, 2, 3], mut out)
+            kernels.dot_k_multi(id, matrix(id, 7, COLS, 1, false), k, [0, 1, 2, 3], mut out)
             h = fnv(h, hash(out).to_u32())
         }
-        let many = Vec.filled<f32>(64, 0.0)
-        kernels.mv_rows(12, matrix(12, 7, COLS, 64), x[..COLS], q, true, mut many)
+        // Large enough for all threads.
+        let many = Vec.filled<f32>(256, 0.0)
+        kernels.mv_rows(12, matrix(12, 7, COLS, 256, false), x[..COLS], q, true, mut many)
         hashes.push(fnv(h, hash(many).to_u32()))
     }
     let names = if hashes.len() == 2 { "AVX2 and AVX-512" } else { "AVX2 or NEON, no AVX-512" }
@@ -76,7 +77,7 @@ fn measure(wide: bool) needs { std.sys.Stdio, kernels.Avx512 } fails { std.sys.I
     let scratch: Vec<f32> = []
     for id in ROW_TYPES {
         let name = quant.type_info(id).get()?.name
-        let row = matrix(id, 7, COLS, 1)
+        let row = matrix(id, 7, COLS, 1, false)
         line("$name$suffix", 1, best(500, { => kernels.dot_row(id, row, x[..COLS], q, 0, mut scratch) }))?
         if id == 12 {
             line("$name$suffix", 4, best(500, { => kernels.dot_rows_multi(id, row, COLS, x, q, at, mut out, mut scratch); out[0] }))?
@@ -84,10 +85,14 @@ fn measure(wide: bool) needs { std.sys.Stdio, kernels.Avx512 } fails { std.sys.I
     }
     for id in K_TYPES {
         let name = quant.type_info(id).get()?.name
-        let row = matrix(id, 7, COLS, 1)
+        let row = matrix(id, 7, COLS, 1, false)
         for n in [1u64, 4] {
             line("${name}_k$suffix", n, best(500, { => kernels.dot_k_multi(id, row, k, at[..n], mut out[..n]); out[0] }))?
         }
+    }
+    for id in [16u32, 19] {
+        let name = quant.type_info(id).get()?.name
+        for n in [1u64, 4] { line("${name}_memory$suffix", n, from_memory(id, k, at[..n]))? }
     }
     if wide { return }
     let y = values(2, COLS)
@@ -97,11 +102,25 @@ fn measure(wide: bool) needs { std.sys.Stdio, kernels.Avx512 } fails { std.sys.I
     line("quantize_k", 1, best(500, { => if kernels.quantize_k(x[..COLS]).wide { 1.0 } else { 0.0 } }))?
 }
 
+/// The time for a row that is not in the cache, as in a real model. Every call of `best` gets other rows.
+fn from_memory(id: u32, x: kernels.Q8K, at: [u64]) -> f64 needs { kernels.Avx512 } {
+    let some = matrix(id, 7, COLS, 1024, false)
+    let m: Vec<u8> = Vec.with_capacity<u8>(200 * some.len())
+    for _ in 0..200u64 { m.append_copy(some) }
+    let (size, first, n) = (some.len() / 1024, 0u64, 200 * 1024 / 15u64)
+    let out = [0.0f32; 4]
+    best(1, { =>
+        for r in first..first + n { kernels.dot_k_multi(id, m[r * size..][..size], x, at, mut out[..at.len()]) }
+        first += n
+        out[0]
+    }) / n.to_f64()
+}
+
 /// Matrix-vector products on as many threads as BLOOD_THREADS says.
 fn products(wide: bool) needs { std.sys.Stdio, kernels.Avx512, std.tasks.Tasks } fails { std.sys.IoError, std.NotFound } {
     let x = values(1, COLS)
-    for (id, n) in [(12u32, 4096u64), (12, 512), (12, 64), (0, 1024)] {
-        let m = matrix(id, 7, COLS, n)
+    for (id, n) in [(12u32, 4096u64), (12, 512), (12, 64), (0, 1024), (14, 120)] {
+        let m = matrix(id, 7, COLS, n, false)
         let ns = best(if n > 512 { 5 } else { 50 }, { =>
             let q = kernels.quantize(x)
             q.wide = wide
