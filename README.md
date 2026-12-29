@@ -17,7 +17,7 @@
 </p>
 
 <p align="center">
-  <a href="https://bloodapps.github.io/BloodRunner/">Website</a> ·
+  <a href="https://bloodrunner.bloodapps.org/">Website</a> ·
   <a href="docs/README.md">Documentation</a> ·
   <a href="CONTRIBUTING.md">Contributing</a> ·
   <a href="https://github.com/BloodApps/BloodRunner/discussions">Discussions</a>
