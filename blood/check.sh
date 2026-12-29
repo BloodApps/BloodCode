@@ -16,6 +16,10 @@ done
 for manifest in $(find . -path ./build -prune -o -name package.blood -print); do
   grep -q '^    caps:' "$manifest" || { echo "blood/${manifest#./} has no caps" >&2; exit 1; }
 done
+# Raw memory stays in one package.
+if grep -rl --include='*.blood' --exclude-dir=build --exclude-dir=vulkan 'std\.Unsafe' .; then
+  echo "Only blood/vulkan may use std.Unsafe" >&2; exit 1
+fi
 blood check
 # Only our packages: ui is checked by its own project.
 ours=$(sed '/^ *\/\//d' workspace.blood | tr -d '\r\n' | sed 's/.*members: *\[\([^]]*\)\].*/\1/' | tr ',' '\n' | tr -d ' "' | grep -v '^build/deps/' | tr '\n' ' ')

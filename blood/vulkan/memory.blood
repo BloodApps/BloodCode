@@ -1,0 +1,226 @@
+namespace vulkan
+
+priv const STAGING_SIZE: u64 = 67108864
+priv const ARENA_CHUNK: u64 = 1073741824
+priv const SMALLEST_BUFFER: u64 = 256
+
+/// Everything a buffer can be used for: copies in both directions, shaders, device addresses.
+priv const BUFFER_USAGE: u32 = 0x20023
+priv const WHOLE_SIZE: u64 = std.u64.MAX
+
+/// A buffer of Vulkan with its memory.
+@derive(Copy)
+priv struct Allocation {
+    handle: u64 = 0
+    memory: u64 = 0
+    /// Where shaders find it.
+    address: u64 = 0
+    /// Where the processor finds it, or 0.
+    mapped: u64 = 0
+    size: u64 = 0
+}
+
+/// A large allocation of the arena. The bytes from `used` on are free.
+@derive(Copy)
+priv struct Chunk { allocation: u64, used: u64 }
+
+/// Memory on a graphics card, valid until its `Gpu` is closed. Offsets into it start at 0.
+@derive(Copy)
+pub struct Buffer {
+    /// `Gpu.id`
+    priv gpu: u64
+    /// The position in `Gpu.allocations`.
+    priv allocation: u64
+    priv handle: u64
+    priv offset: u64
+    priv address: u64
+    priv size: u64
+}
+
+pub fn Buffer.size(buffer: Buffer) -> u64 {
+    buffer.size
+}
+
+/// Makes a buffer of at least 256 bytes. The content is undefined.
+pub fn Gpu.buffer(mut gpu: Gpu, kind: MemoryKind, size: u64) -> Buffer needs { Host } fails { Error } {
+    let made = allocate(mut gpu, kind, std.num.max(size, SMALLEST_BUFFER))?
+    gpu.allocations.push(made)
+    part_of(gpu.id, gpu.allocations.len() - 1, made, 0, made.size)
+}
+
+/// Takes a device buffer out of a large shared one. That is faster than `buffer`, and cards limit
+/// how many buffers there can be.
+pub fn Gpu.arena_buffer(mut gpu: Gpu, size: u64) -> Buffer needs { Host } fails { Error } {
+    // No card has that much, and the largest sizes would overflow when rounded up.
+    let rounded = round_up(std.num.clamp(size, 1, std.u64.MAX - SMALLEST_BUFFER), SMALLEST_BUFFER)
+    for chunk in mut gpu.arena {
+        let made = gpu.allocations[chunk.allocation]
+        if rounded <= made.size - chunk.used {
+            let offset = chunk.used
+            chunk.used += rounded
+            return part_of(gpu.id, chunk.allocation, made, offset, rounded)
+        }
+    }
+    let made = allocate_chunk(mut gpu, rounded)?
+    gpu.allocations.push(made)
+    let allocation = gpu.allocations.len() - 1
+    gpu.arena.push(Chunk { allocation, used: rounded })
+    part_of(gpu.id, allocation, made, 0, rounded)
+}
+
+/// Tries smaller chunks if the card has no room for a full one.
+priv fn allocate_chunk(mut gpu: Gpu, size: u64) -> Allocation needs { Vk } fails { Error } {
+    let wanted = std.num.max(ARENA_CHUNK, size)
+    while wanted > size {
+        let made = try allocate(mut gpu, .Device, wanted)
+        if made is .Ok(chunk) { return chunk }
+        wanted = std.num.max(wanted / 2, size)
+    }
+    allocate(mut gpu, .Device, size)?
+}
+
+/// Bytes of all device buffers, with the free parts of the arena.
+pub fn Gpu.device_bytes(gpu: Gpu) -> u64 {
+    gpu.device_bytes
+}
+
+/// Copies `data` into a buffer of any kind, from byte `at` on. Submits what was recorded before
+/// and waits for it, too.
+pub fn Gpu.upload(mut gpu: Gpu, to: Buffer, at: u64, data: [u8]) needs { Host } fails { Error } {
+    let offset = locate(gpu, to, at, data.len())?
+    gpu.submit_wait()?
+    let done: u64 = 0
+    while done < data.len() {
+        let size = std.num.min(data.len() - done, STAGING_SIZE)
+        begin(mut gpu)?
+        Vk.write(gpu.staging.mapped, data[done..done + size])
+        Vk.cmd_copy(gpu.commands, gpu.staging.handle, to.handle, 1, BufferCopy { from: 0, to: offset + done, size })
+        gpu.submit_wait()?
+        done += size
+    }
+}
+
+/// `upload` for numbers. `at` counts bytes.
+pub fn Gpu.upload_f32(mut gpu: Gpu, to: Buffer, at: u64, data: [f32]) needs { Host } fails { Error } {
+    let offset = locate(gpu, to, at, data.len() * 4)?
+    gpu.submit_wait()?
+    let done: u64 = 0
+    while done < data.len() {
+        let count = std.num.min(data.len() - done, STAGING_SIZE / 4)
+        begin(mut gpu)?
+        Vk.write_f32(gpu.staging.mapped, data[done..done + count], count * 4)
+        Vk.cmd_copy(gpu.commands, gpu.staging.handle, to.handle, 1, BufferCopy { from: 0, to: offset + done * 4, size: count * 4 })
+        gpu.submit_wait()?
+        done += count
+    }
+}
+
+/// Fills `out` from a buffer of any kind, from byte `at` on. Submits what was recorded before and
+/// waits for it, too.
+pub fn Gpu.download(mut gpu: Gpu, from: Buffer, at: u64, mut out: [u8]) needs { Host } fails { Error } {
+    let offset = locate(gpu, from, at, out.len())?
+    gpu.submit_wait()?
+    let done: u64 = 0
+    while done < out.len() {
+        let size = std.num.min(out.len() - done, STAGING_SIZE)
+        fetch(mut gpu, from, offset + done, size)?
+        Vk.read(mut out[done..done + size], gpu.staging.mapped)
+        done += size
+    }
+}
+
+/// `download` for numbers. `at` counts bytes.
+pub fn Gpu.download_f32(mut gpu: Gpu, from: Buffer, at: u64, mut out: [f32]) needs { Host } fails { Error } {
+    let offset = locate(gpu, from, at, out.len() * 4)?
+    gpu.submit_wait()?
+    let done: u64 = 0
+    while done < out.len() {
+        let count = std.num.min(out.len() - done, STAGING_SIZE / 4)
+        fetch(mut gpu, from, offset + done * 4, count * 4)?
+        Vk.read_f32(mut out[done..done + count], count * 4, gpu.staging.mapped)
+        done += count
+    }
+}
+
+/// Copies a piece of a buffer to the staging buffer and waits for it.
+priv fn fetch(mut gpu: Gpu, from: Buffer, offset: u64, size: u64) needs { Vk } fails { Error } {
+    begin(mut gpu)?
+    Vk.cmd_copy(gpu.commands, from.handle, gpu.staging.handle, 1, BufferCopy { from: offset, to: 0, size })
+    gpu.submit_wait()?
+}
+
+/// Writes into an upload or readback buffer at once, without the card. The card must not use these
+/// bytes at that time.
+pub fn Gpu.write(gpu: Gpu, to: Buffer, at: u64, data: [u8]) needs { Host } fails { Error } {
+    let address = locate_mapped(gpu, to, at, data.len())?
+    if data.len() > 0 { Vk.write(address, data) }
+}
+
+/// Reads from an upload or readback buffer at once. `wait` for the commands that fill it first.
+pub fn Gpu.read(gpu: Gpu, from: Buffer, at: u64, mut out: [u8]) needs { Host } fails { Error } {
+    let address = locate_mapped(gpu, from, at, out.len())?
+    if out.len() > 0 { Vk.read(mut out, address) }
+}
+
+priv fn locate_mapped(gpu: Gpu, buffer: Buffer, at: u64, size: u64) -> u64 fails { Error } {
+    let offset = locate(gpu, buffer, at, size)?
+    let mapped = gpu.allocations[buffer.allocation].mapped
+    if mapped == 0 { fail .NotMapped }
+    mapped + offset
+}
+
+/// Checks that the buffer is from this `Gpu` and has these bytes. Returns where they start in the
+/// buffer of Vulkan. Everything that reads or writes a `Buffer` has to ask here first.
+priv fn locate(gpu: Gpu, buffer: Buffer, at: u64, size: u64) -> u64 fails { Error } {
+    if buffer.gpu != gpu.id { fail .ForeignBuffer }
+    if size > buffer.size || at > buffer.size - size {
+        fail .OutOfRange { at, size, buffer_size: buffer.size }
+    }
+    buffer.offset + at
+}
+
+priv fn part_of(gpu: u64, allocation: u64, made: Allocation, offset: u64, size: u64) -> Buffer {
+    Buffer { gpu, allocation, handle: made.handle, offset, address: made.address + offset, size }
+}
+
+priv fn allocate(mut gpu: Gpu, kind: MemoryKind, size: u64) -> Allocation needs { Vk } fails { Error } {
+    let device = gpu.device
+    let made = Allocation { size }
+    errdefer free_allocation(device, made)
+    // After a failure a handle can be anything, so it goes into `made`, which gets freed, only later.
+    let handle: u64 = 0
+    check(Vk.create_buffer(device, BufferCreateInfo { size, usage: BUFFER_USAGE }, 0, mut handle), "vkCreateBuffer", size_text(size))?
+    made.handle = handle
+    let needed = MemoryRequirements {}
+    Vk.buffer_requirements(device, made.handle, mut needed)
+    let .Some(memory_type) = memory_type(gpu.memory_types, needed.types, kind) else { fail .NoMemoryType { kind } }
+
+    let block = open_block()
+    defer close_block(move block)
+    let with_address: u32 = 2
+    let info = MemoryAllocateInfo {
+        next: put(mut block, MemoryAllocateFlagsInfo { flags: with_address }) { to, from, size => Vk.write_allocate_flags(to, from, size) }
+        size: needed.size
+        memory_type
+    }
+    let memory: u64 = 0
+    check(Vk.allocate_memory(device, info, 0, mut memory), "vkAllocateMemory", "${size_text(size)} for ${kind_text(kind)}")?
+    made.memory = memory
+    check(Vk.bind_memory(device, made.handle, made.memory, 0), "vkBindBufferMemory", "")?
+    made.address = Vk.buffer_address(device, BufferDeviceAddressInfo { buffer: made.handle })
+    if kind is .Device {
+        gpu.device_bytes += needed.size
+    } else {
+        check(Vk.map_memory(device, made.memory, 0, WHOLE_SIZE, 0, mut made.mapped), "vkMapMemory", size_text(size))?
+    }
+    made
+}
+
+priv fn free_allocation(device: u64, it: Allocation) needs { Vk } {
+    Vk.destroy_buffer(device, it.handle, 0)
+    Vk.free_memory(device, it.memory, 0)
+}
+
+priv fn size_text(size: u64) -> str {
+    if size < 1048576 { "$size bytes" } else { "${size >> 20} MB" }
+}

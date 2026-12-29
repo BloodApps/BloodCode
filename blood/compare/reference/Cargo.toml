@@ -1,0 +1,10 @@
+[package]
+name = "reference"
+version = "0.0.0"
+edition = "2021"
+publish = false
+description = "Runs shaders with the engine's own code and writes down what goes in and comes out"
+
+[dependencies]
+# The same version as in engine/Cargo.toml.
+ash = { version = "=0.38.0", default-features = false, features = ["std"] }

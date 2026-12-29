@@ -160,7 +160,7 @@ cd blood
 export BLOOD_CC="$PWD/build/cc/clang"   # only on Linux
 blood check engine
 blood test engine
-blood test -k "adds up"
+blood test engine -k "adds up"
 blood run cli.main
 ```
 
@@ -217,6 +217,8 @@ BLOOD_ENGINE="$PWD/blood/build/bin/engine" BLOOD_PROFILE=/tmp/bloodrunner-dev bl
 | `blood/engine` | The engine. Speaks the messages of the app, but cannot run a model yet. Has an example that calls C | `[.Env, .Process, .Stdio]` |
 | `blood/cli` | The command | `[.Stdio]` |
 | `blood/window` | The window, a [test](window.md) so far | `[.Env, .Stdio]` |
+| `blood/vulkan` | Graphics cards: memory, shaders and commands. The only package that may use raw memory (`std.Unsafe`); `blood/check.sh` refuses it elsewhere | `[]` |
+| `blood/compare` | Runs shaders in Blood and compares the output with the Rust engine | `[.Env, .Fs, .Stdio]` |
 | `blood/gguf` | Reads GGUF model files | `[.Fs]` |
 | `blood/tokenizer` | Turns text into the tokens of a model and back | `[.Fs, .Random]` |
 | `blood/compare_files` | Prints what the Blood code reads, for the comparison with the engine | `[.Fs, .Stdio, .Env, .Random]` |
@@ -228,6 +230,23 @@ The window takes `ui` from `blood/build/deps/`, where `blood/ui.sh` puts it. `al
 Add each new package to `members` in `blood/workspace.blood`. Otherwise `blood check` and `blood test` skip it without a message. `blood/check.sh` fails in that case, and also for a Blood file outside any package.
 
 To call C, declare the functions in an `extern service`, and list the C files and the allowed function names under `ffi` in `package.blood`. `blood/engine` shows how, and `blood guide ffi` has the details.
+
+### Compare the shaders with the Rust engine
+
+`blood/compare.sh` runs five shaders of the engine twice: with the engine's own Rust code and with `blood/vulkan`. Both use the same compiled shaders and the same input. The output must be the same, bit by bit. CI runs this, too, with llvmpipe, a Vulkan driver that computes on the processor.
+
+You need what `blood/check.sh` needs, and also:
+
+- [Rust](https://rustup.rs/)
+- a Vulkan driver. For llvmpipe on Ubuntu: `sudo apt install libvulkan1 mesa-vulkan-drivers`
+- [glslang 16.6.0](https://github.com/KhronosGroup/glslang/releases/tag/16.6.0), and its full path in `BLOOD_GLSLANG`
+
+```sh
+export BLOOD_GLSLANG=/full/path/to/glslang
+blood/compare.sh
+```
+
+The script fails if there is no Vulkan driver. We have run it only on Linux so far. To add a shader, give it the same sizes in `blood/compare/reference/src/main.rs` and `blood/compare/cases.blood`.
 
 ### Move to a new Blood release
 

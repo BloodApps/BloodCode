@@ -1,0 +1,163 @@
+namespace vulkan
+
+// The numbers are from `sizeof` and `offsetof` in C with vulkan_core.h 1.3.275.
+
+test "structs have the sizes of the C header" {
+    assert std.mem.size_of<ApplicationInfo>() == 48
+    assert std.mem.size_of<InstanceCreateInfo>() == 64
+    assert std.mem.size_of<DeviceQueueCreateInfo>() == 40
+    assert std.mem.size_of<DeviceCreateInfo>() == 72
+    assert std.mem.size_of<Features2>() == 240
+    assert std.mem.size_of<Vulkan12Features>() == 208
+    assert std.mem.size_of<Vulkan13Features>() == 80
+    assert std.mem.size_of<CoherentMemoryFeaturesAmd>() == 24
+    assert std.mem.size_of<CardProperties>() == 824
+    assert std.mem.size_of<MemoryProperties>() == 520
+    assert std.mem.size_of<QueueFamily>() == 24
+    assert std.mem.size_of<Extension>() == 260
+    assert std.mem.size_of<BufferCreateInfo>() == 56
+    assert std.mem.size_of<MemoryRequirements>() == 24
+    assert std.mem.size_of<MemoryAllocateFlagsInfo>() == 24
+    assert std.mem.size_of<MemoryAllocateInfo>() == 32
+    assert std.mem.size_of<BufferDeviceAddressInfo>() == 24
+    assert std.mem.size_of<ShaderModuleCreateInfo>() == 40
+    assert std.mem.size_of<ShaderStageCreateInfo>() == 48
+    assert std.mem.size_of<ComputePipelineCreateInfo>() == 96
+    assert std.mem.size_of<PushConstantRange>() == 12
+    assert std.mem.size_of<PipelineLayoutCreateInfo>() == 48
+    assert std.mem.size_of<CommandPoolCreateInfo>() == 24
+    assert std.mem.size_of<CommandBufferAllocateInfo>() == 32
+    assert std.mem.size_of<CommandBufferBeginInfo>() == 32
+    assert std.mem.size_of<FenceCreateInfo>() == 24
+    assert std.mem.size_of<SubmitInfo>() == 72
+    assert std.mem.size_of<MemoryBarrier>() == 24
+    assert std.mem.size_of<BufferCopy>() == 24
+}
+
+/// More types for the C functions that copy.
+priv extern service Raw {
+    fn write_instance(to: u64, from: InstanceCreateInfo, size: u64) = "br_vk_write"
+    fn write_device(to: u64, from: DeviceCreateInfo, size: u64) = "br_vk_write"
+    fn write_buffer(to: u64, from: BufferCreateInfo, size: u64) = "br_vk_write"
+    fn write_allocate(to: u64, from: MemoryAllocateInfo, size: u64) = "br_vk_write"
+    fn write_shader(to: u64, from: ShaderModuleCreateInfo, size: u64) = "br_vk_write"
+    fn write_pipeline(to: u64, from: ComputePipelineCreateInfo, size: u64) = "br_vk_write"
+    fn write_layout(to: u64, from: PipelineLayoutCreateInfo, size: u64) = "br_vk_write"
+    fn write_pool(to: u64, from: CommandPoolCreateInfo, size: u64) = "br_vk_write"
+    fn write_commands(to: u64, from: CommandBufferAllocateInfo, size: u64) = "br_vk_write"
+    fn write_submit(to: u64, from: SubmitInfo, size: u64) = "br_vk_write"
+    fn write_barrier(to: u64, from: MemoryBarrier, size: u64) = "br_vk_write"
+    fn read_properties(mut to: CardProperties, size: u64, from: u64) = "br_vk_read"
+    fn read_memory(mut to: MemoryProperties, size: u64, from: u64) = "br_vk_read"
+    fn read_requirements(mut to: MemoryRequirements, size: u64, from: u64) = "br_vk_read"
+}
+
+/// The bytes that C sees for `value`.
+priv fn bytes_of<T>(value: T, write: (u64, T, u64) -> ()) -> Vec<u8> needs { Vk } {
+    let block = open_block()
+    defer close_block(move block)
+    let address = put(mut block, value, write)
+    let bytes = Vec.zeroed_u8(std.mem.size_of<T>())
+    Vk.read(mut bytes, address)
+    bytes
+}
+
+priv fn u32_at(bytes: [u8], at: u64) -> u32 { std.bytes.load_u32_le(bytes, at) }
+priv fn u64_at(bytes: [u8], at: u64) -> u64 { std.bytes.load_u64_le(bytes, at) }
+
+test "fields are where the C header has them" {
+    provide { Vk, Raw } {
+        let application = bytes_of(ApplicationInfo { name: 1, version: 2, engine: 3, engine_version: 4, api_version: 5 }) { to, from, size => Vk.write_application(to, from, size) }
+        assert (u64_at(application, 16), u32_at(application, 24), u64_at(application, 32)) == (1, 2, 3)
+        assert (u32_at(application, 40), u32_at(application, 44)) == (4, 5)
+
+        let instance = bytes_of(InstanceCreateInfo { flags: 1, application: 2, extension_count: 3, extensions: 4 }) { to, from, size => Raw.write_instance(to, from, size) }
+        assert (u32_at(instance, 16), u64_at(instance, 24), u32_at(instance, 48), u64_at(instance, 56)) == (1, 2, 3, 4)
+
+        let queue = bytes_of(DeviceQueueCreateInfo { family: 1, count: 2, priorities: 3 }) { to, from, size => Vk.write_queue(to, from, size) }
+        assert (u32_at(queue, 20), u32_at(queue, 24), u64_at(queue, 32)) == (1, 2, 3)
+
+        let device = bytes_of(DeviceCreateInfo { next: 1, queue_count: 2, queues: 3, extension_count: 4, extensions: 5, features: 6 }) { to, from, size => Raw.write_device(to, from, size) }
+        assert (u64_at(device, 8), u32_at(device, 20), u64_at(device, 24)) == (1, 2, 3)
+        assert (u32_at(device, 48), u64_at(device, 56), u64_at(device, 64)) == (4, 5, 6)
+
+        let features12 = bytes_of(Vulkan12Features { buffer_device_address: 1 }) { to, from, size => Vk.write_features12(to, from, size) }
+        assert u32_at(features12, 168) == 1
+        let features13 = bytes_of(Vulkan13Features { integer_dot_product: 1 }) { to, from, size => Vk.write_features13(to, from, size) }
+        assert u32_at(features13, 68) == 1
+        let coherent = bytes_of(CoherentMemoryFeaturesAmd { coherent_memory: 1 }) { to, from, size => Vk.write_coherent(to, from, size) }
+        assert u32_at(coherent, 16) == 1
+
+        let buffer = bytes_of(BufferCreateInfo { size: 1, usage: 2 }) { to, from, size => Raw.write_buffer(to, from, size) }
+        assert (u64_at(buffer, 24), u32_at(buffer, 32)) == (1, 2)
+        let flags = bytes_of(MemoryAllocateFlagsInfo { flags: 1 }) { to, from, size => Vk.write_allocate_flags(to, from, size) }
+        assert u32_at(flags, 16) == 1
+        let allocate = bytes_of(MemoryAllocateInfo { next: 1, size: 2, memory_type: 3 }) { to, from, size => Raw.write_allocate(to, from, size) }
+        assert (u64_at(allocate, 8), u64_at(allocate, 16), u32_at(allocate, 24)) == (1, 2, 3)
+
+        let shader = bytes_of(ShaderModuleCreateInfo { size: 1, code: 2 }) { to, from, size => Raw.write_shader(to, from, size) }
+        assert (u64_at(shader, 24), u64_at(shader, 32)) == (1, 2)
+        let stage = ShaderStageCreateInfo { stage: 1, shader: 2, entry: 3 }
+        let pipeline = bytes_of(ComputePipelineCreateInfo { stage, layout: 4 }) { to, from, size => Raw.write_pipeline(to, from, size) }
+        // The stage starts at byte 24.
+        assert (u32_at(pipeline, 24), u32_at(pipeline, 24 + 20), u64_at(pipeline, 24 + 24), u64_at(pipeline, 24 + 32)) == (18, 1, 2, 3)
+        assert u64_at(pipeline, 72) == 4
+        let range = bytes_of(PushConstantRange { stages: 1, offset: 2, size: 3 }) { to, from, size => Vk.write_push_range(to, from, size) }
+        assert (u32_at(range, 0), u32_at(range, 4), u32_at(range, 8)) == (1, 2, 3)
+        let layout = bytes_of(PipelineLayoutCreateInfo { range_count: 1, ranges: 2 }) { to, from, size => Raw.write_layout(to, from, size) }
+        assert (u32_at(layout, 32), u64_at(layout, 40)) == (1, 2)
+
+        let pool = bytes_of(CommandPoolCreateInfo { flags: 1, family: 2 }) { to, from, size => Raw.write_pool(to, from, size) }
+        assert (u32_at(pool, 16), u32_at(pool, 20)) == (1, 2)
+        let commands = bytes_of(CommandBufferAllocateInfo { pool: 1, count: 2 }) { to, from, size => Raw.write_commands(to, from, size) }
+        assert (u64_at(commands, 16), u32_at(commands, 28)) == (1, 2)
+        let submit = bytes_of(SubmitInfo { command_count: 1, commands: 2 }) { to, from, size => Raw.write_submit(to, from, size) }
+        assert (u32_at(submit, 40), u64_at(submit, 48)) == (1, 2)
+        let barrier = bytes_of(MemoryBarrier { from: 1, to: 2 }) { to, from, size => Raw.write_barrier(to, from, size) }
+        assert (u32_at(barrier, 16), u32_at(barrier, 20)) == (1, 2)
+    }
+}
+
+test "what Vulkan writes ends up in the right fields" {
+    provide { Vk, Raw } {
+        let address = Vk.allocate(1024)
+        defer Vk.free(address)
+
+        let bytes = Vec.zeroed_u8(1024)
+        bytes.put_u32_le(0, 0x403000)
+        bytes.put_u32_le(16, 2)
+        bytes.copy_from_str(20, "Card", 0, 4)
+        bytes.put_u32_le(516, 5)
+        bytes.put_u32_le(520, 6)
+        bytes.put_u32_le(524, 7)
+        Vk.write(address, bytes)
+        let card = CardProperties {}
+        Raw.read_properties(mut card, std.mem.size_of<CardProperties>(), address)
+        assert (card.version, card.card_kind) == (0x403000, 2)
+        assert c_text(card.name) == "Card"
+        assert (card.most_groups[0], card.most_groups[1], card.most_groups[2]) == (5, 6, 7)
+
+        bytes = Vec.zeroed_u8(1024)
+        bytes.put_u32_le(0, 32)
+        bytes.put_u32_le(4 + 31 * 8, 7)
+        bytes.put_u32_le(260, 3)
+        bytes.put_u64_le(264, 500)
+        bytes.put_u64_le(264 + 16, 100)
+        bytes.put_u32_le(264 + 16 + 8, DEVICE_LOCAL)
+        bytes.put_u64_le(264 + 32, 200)
+        bytes.put_u32_le(264 + 32 + 8, DEVICE_LOCAL)
+        Vk.write(address, bytes)
+        let memory = MemoryProperties {}
+        Raw.read_memory(mut memory, std.mem.size_of<MemoryProperties>(), address)
+        assert (memory.type_count, memory.types[31].flags) == (32, 7)
+        assert own_memory(memory) == 200
+
+        bytes = Vec.zeroed_u8(1024)
+        bytes.put_u64_le(0, 10)
+        bytes.put_u32_le(16, 11)
+        Vk.write(address, bytes)
+        let needed = MemoryRequirements {}
+        Raw.read_requirements(mut needed, std.mem.size_of<MemoryRequirements>(), address)
+        assert (needed.size, needed.types) == (10, 11)
+    }
+}

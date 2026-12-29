@@ -1,0 +1,276 @@
+namespace vulkan
+
+priv const VERSION_1_2: u32 = 0x402000
+priv const VERSION_1_3: u32 = 0x403000
+
+/// All graphics cards of this computer, the best one first.
+pub fn cards() -> Vec<Card> needs { Host } fails { Error } {
+    let instance = open_instance()?
+    defer Vk.destroy_instance(instance, 0)
+    let handles = list_cards(instance)?
+    let cards = [read_card(handles[i], i) for i in 0..handles.len()]
+    rank(mut cards)
+    cards
+}
+
+/// An opened graphics card with everything that was made on it. `close` frees it all.
+pub linear struct Gpu {
+    /// Buffers and pipelines keep it, to be refused by any other `Gpu`. Handles are not enough for
+    /// that, because drivers use the handles of a closed device again.
+    priv id: u64
+    priv card: Card
+    priv instance: u64 = 0
+    priv device: u64 = 0
+    priv queue: u64 = 0
+    priv pool: u64 = 0
+    priv commands: u64 = 0
+    priv fence: u64 = 0
+    /// Commands were recorded and not submitted yet.
+    priv recording: bool = false
+    /// Commands were submitted and nobody waited for them yet.
+    priv pending: bool = false
+    priv dot_product: bool = false
+    /// The property flags of each memory type.
+    priv memory_types: Vec<u32>
+    /// How many groups a dispatch can have in each direction.
+    priv most_groups: [u32; 3] = [0; 3]
+    /// Shared by all pipelines.
+    priv layout: u64 = 0
+    priv pipelines: Vec<NamedPipeline> = []
+    priv staging: Allocation = Allocation {}
+    priv allocations: Vec<Allocation> = []
+    priv arena: Vec<Chunk> = []
+    priv device_bytes: u64 = 0
+}
+
+/// Opens the card at this position in Vulkan's list, which is `Card.index`.
+pub fn Gpu.open(index: u64) -> Gpu needs { Host } fails { Error } {
+    let instance = open_instance()?
+    let gpu = Gpu { id: Vk.new_id(), card: Card { index, name: "", kind: .Other, memory: 0, version: 0 }, instance, memory_types: [] }
+    errdefer free(move gpu)
+
+    let handles = list_cards(instance)?
+    if index >= handles.len() { fail .NoCard { index, count: handles.len() } }
+    let handle = handles[index]
+    gpu.card = read_card(handle, index)
+    let properties = CardProperties {}
+    Vk.card_properties(handle, mut properties)
+    gpu.most_groups = properties.most_groups
+    let memory = MemoryProperties {}
+    Vk.card_memory(handle, mut memory)
+    gpu.memory_types = [memory.types[i].flags for i in 0..memory.type_count.to_u64()]
+
+    let family = open_device(mut gpu, handle)?
+    Vk.device_queue(gpu.device, family, 0, mut gpu.queue)
+    let resettable: u32 = 2
+    // After a failure a handle can be anything, so it goes into `gpu`, which gets freed, only later.
+    let made: u64 = 0
+    check(Vk.create_pool(gpu.device, CommandPoolCreateInfo { flags: resettable, family }, 0, mut made), "vkCreateCommandPool", "")?
+    gpu.pool = made
+    check(Vk.allocate_commands(gpu.device, CommandBufferAllocateInfo { pool: gpu.pool, count: 1 }, mut gpu.commands), "vkAllocateCommandBuffers", "")?
+    check(Vk.create_fence(gpu.device, FenceCreateInfo {}, 0, mut made), "vkCreateFence", "")?
+    gpu.fence = made
+    gpu.layout = create_layout(gpu.device)?
+    gpu.staging = allocate(mut gpu, .Upload, STAGING_SIZE)?
+    gpu
+}
+
+/// Waits for the card and frees everything. It is also freed if the waiting fails.
+pub fn Gpu.close(move gpu: Gpu) needs { Host } fails { Error } {
+    let idle = Vk.wait_idle(gpu.device)
+    free(move gpu)
+    check(idle, "vkDeviceWaitIdle", "")?
+}
+
+/// The card that was opened.
+pub fn Gpu.card(gpu: Gpu) -> view Card {
+    gpu.card
+}
+
+/// Whether shaders may use the integer dot product.
+pub fn Gpu.has_dot_product(gpu: Gpu) -> bool {
+    gpu.dot_product
+}
+
+/// Also takes a `Gpu` that is only half open: destroying 0 does nothing, but there has to be a
+/// device to destroy it on.
+priv fn free(move gpu: Gpu) needs { Vk } {
+    let Gpu { instance, device, pool, fence, layout, pipelines, staging, allocations, .. } = move gpu
+    if device != 0 {
+        for it in pipelines { Vk.destroy_pipeline(device, it.handle, 0) }
+        Vk.destroy_layout(device, layout, 0)
+        for it in allocations { free_allocation(device, it) }
+        free_allocation(device, staging)
+        Vk.destroy_fence(device, fence, 0)
+        Vk.destroy_pool(device, pool, 0)
+        Vk.destroy_device(device, 0)
+    }
+    Vk.destroy_instance(instance, 0)
+}
+
+priv fn open_instance() -> u64 needs { Vk } fails { Error } {
+    let missing = Vk.load()
+    if missing < 0 { fail .NoLoader }
+    if missing > 0 { fail .IncompleteLoader { missing } }
+    let version: u32 = 0
+    check(Vk.loader_version(mut version), "vkEnumerateInstanceVersion", "")?
+
+    let block = open_block()
+    defer close_block(move block)
+    let application = ApplicationInfo {
+        name: c"BloodRunner".as_ptr()
+        version: 1
+        engine: c"blood-engine".as_ptr()
+        engine_version: 1
+        api_version: std.num.min(version, VERSION_1_3)
+    }
+    let info = InstanceCreateInfo {
+        application: put(mut block, application) { to, from, size => Vk.write_application(to, from, size) }
+    }
+    // Vulkan on a Mac hides MoltenVK unless a program asks for drivers that lack parts of Vulkan.
+    if std.os.target() is .MacOs && has_extension(instance_extensions()?, "VK_KHR_portability_enumeration") {
+        let names = [c"VK_KHR_portability_enumeration".as_ptr()]
+        info.flags = 1
+        info.extension_count = 1
+        info.extensions = put(mut block, names) { to, from, size => Vk.write_u64(to, from, size) }
+    }
+    let instance: u64 = 0
+    check(Vk.create_instance(info, 0, mut instance), "vkCreateInstance", "")?
+    instance
+}
+
+/// Creates the device and returns the family of its queue.
+priv fn open_device(mut gpu: Gpu, card: u64) -> u32 needs { Vk } fails { Error } {
+    let count: u32 = 0
+    Vk.count_queue_families(card, mut count, 0)
+    let families = Vec.filled(count.to_u64(), QueueFamily {})
+    Vk.list_queue_families(card, mut count, mut families)
+    let .Some(family) = compute_family([it.flags for it in families]) else {
+        fail .NoComputeQueue { card: gpu.card.name.clone() }
+    }
+
+    let block = open_block()
+    defer close_block(move block)
+    let found = read_features(card, gpu.card.version, mut block)
+    if !found.buffer_address { fail .NoBufferAddress { card: gpu.card.name.clone() } }
+    // Rust leaves it off on a Mac, too.
+    gpu.dot_product = found.dot_product && !(std.os.target() is .MacOs)
+
+    let extensions = card_extensions(card)?
+    let names: [u64; 2] = [0; 2]
+    let name_count: u32 = 0
+    let chain = put(mut block, Vulkan12Features { buffer_device_address: 1 }) { to, from, size => Vk.write_features12(to, from, size) }
+    if gpu.dot_product {
+        chain = put(mut block, Vulkan13Features { next: chain, integer_dot_product: 1 }) { to, from, size => Vk.write_features13(to, from, size) }
+    }
+    if has_extension(extensions, "VK_AMD_device_coherent_memory") {
+        chain = put(mut block, CoherentMemoryFeaturesAmd { next: chain, coherent_memory: 1 }) { to, from, size => Vk.write_coherent(to, from, size) }
+        names[0] = c"VK_AMD_device_coherent_memory".as_ptr()
+        name_count = 1
+    }
+    // A driver that lacks parts of Vulkan has this extension, and then it must be enabled.
+    if has_extension(extensions, "VK_KHR_portability_subset") {
+        names[name_count] = c"VK_KHR_portability_subset".as_ptr()
+        name_count += 1
+    }
+    let priority: [f32; 1] = [1.0]
+    let queue = DeviceQueueCreateInfo {
+        family
+        count: 1
+        priorities: put(mut block, priority) { to, from, size => Vk.write_f32(to, from, size) }
+    }
+    let info = DeviceCreateInfo {
+        next: chain
+        queue_count: 1
+        queues: put(mut block, queue) { to, from, size => Vk.write_queue(to, from, size) }
+        extension_count: name_count
+        extensions: put(mut block, names) { to, from, size => Vk.write_u64(to, from, size) }
+    }
+    let device: u64 = 0
+    check(Vk.create_device(card, info, 0, mut device), "vkCreateDevice", gpu.card.name)?
+    gpu.device = device
+    family
+}
+
+@derive(Copy)
+priv struct Features { buffer_address: bool, dot_product: bool }
+
+/// Drivers know the structs of 1.2 and 1.3 only from that version on.
+priv fn read_features(card: u64, version: u32, mut block: Block) -> Features needs { Vk } {
+    let new = version >= VERSION_1_3
+    let features12 = Vulkan12Features {}
+    let features13 = Vulkan13Features {}
+    if version >= VERSION_1_2 {
+        let at13 = put(mut block, features13) { to, from, size => Vk.write_features13(to, from, size) }
+        features12.next = if new { at13 } else { 0 }
+        let at12 = put(mut block, features12) { to, from, size => Vk.write_features12(to, from, size) }
+        let query = Features2 { next: at12 }
+        Vk.card_features(card, mut query)
+        Vk.read_features12(mut features12, std.mem.size_of<Vulkan12Features>(), at12)
+        Vk.read_features13(mut features13, std.mem.size_of<Vulkan13Features>(), at13)
+    }
+    Features { buffer_address: features12.buffer_device_address != 0, dot_product: features13.integer_dot_product != 0 }
+}
+
+priv fn list_cards(instance: u64) -> Vec<u64> needs { Vk } fails { Error } {
+    let count: u32 = 0
+    check(Vk.count_cards(instance, mut count, 0), "vkEnumeratePhysicalDevices", "")?
+    let handles = Vec.filled(count.to_u64(), 0u64)
+    check(Vk.list_cards(instance, mut count, mut handles), "vkEnumeratePhysicalDevices", "")?
+    // A card can disappear between the two calls.
+    handles.truncate(count.to_u64())
+    handles
+}
+
+priv fn read_card(handle: u64, index: u64) -> Card needs { Vk } {
+    let it = CardProperties {}
+    Vk.card_properties(handle, mut it)
+    let memory = MemoryProperties {}
+    Vk.card_memory(handle, mut memory)
+    Card {
+        index
+        name: c_text(it.name)
+        kind: match it.card_kind { 1 => .Integrated, 2 => .Discrete, 3 => .Virtual, 4 => .Cpu, _ => .Other }
+        memory: own_memory(memory)
+        version: it.version
+    }
+}
+
+/// The largest heap on the card.
+priv fn own_memory(memory: MemoryProperties) -> u64 {
+    let largest: u64 = 0
+    for i in 0..memory.heap_count.to_u64() {
+        let heap = memory.heaps[i]
+        if heap.flags & DEVICE_LOCAL != 0 { largest = std.num.max(largest, heap.size) }
+    }
+    largest
+}
+
+priv fn instance_extensions() -> Vec<Extension> needs { Vk } fails { Error } {
+    let count: u32 = 0
+    check(Vk.count_instance_extensions(0, mut count, 0), "vkEnumerateInstanceExtensionProperties", "")?
+    let list = Vec.filled(count.to_u64(), Extension {})
+    check(Vk.list_instance_extensions(0, mut count, mut list), "vkEnumerateInstanceExtensionProperties", "")?
+    list
+}
+
+priv fn card_extensions(card: u64) -> Vec<Extension> needs { Vk } fails { Error } {
+    let count: u32 = 0
+    check(Vk.count_card_extensions(card, 0, mut count, 0), "vkEnumerateDeviceExtensionProperties", "")?
+    let list = Vec.filled(count.to_u64(), Extension {})
+    check(Vk.list_card_extensions(card, 0, mut count, mut list), "vkEnumerateDeviceExtensionProperties", "")?
+    list
+}
+
+priv fn has_extension(list: [Extension], name: str) -> bool {
+    for it in list {
+        if c_text(it.name) == name { return true }
+    }
+    false
+}
+
+/// The text before the first zero byte.
+priv fn c_text(bytes: [u8]) -> str {
+    let end = std.bytes.find_byte(bytes, 0, bytes.len(), 0)
+    std.text.from_utf8_lossy(bytes[..end])
+}

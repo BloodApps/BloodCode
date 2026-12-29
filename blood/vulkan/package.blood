@@ -1,0 +1,9 @@
+Package {
+    name: "vulkan"
+    caps: []
+    ffi: Ffi {
+        symbols: ["br_vk_*"]
+        common: Link { c_sources: ["loader.c"] }
+        linux: Link { libs: ["dl"] }
+    }
+}
