@@ -19,7 +19,7 @@ For the maintainer. No BloodRunner release exists yet. The first one will be 0.4
 
 In a pull request:
 
-1. Set the version in `app/package.json` and `engine/Cargo.toml`. Both must match.
+1. Set the version in `app/package.json`, `engine/Cargo.toml` and `VERSION` in `blood/engine/main.blood`. All must match.
 2. Update the lock files: run `npm install --package-lock-only --ignore-scripts` in `app/` and `cargo update --workspace` in `engine/`. CI uses `--locked` and fails otherwise.
 3. In [CHANGELOG.md](../CHANGELOG.md), turn `Unreleased` into a section with the version and the date, and put a new empty `Unreleased` above it.
 4. Update the texts that say there is no release: the [README](../README.md), [FAQ](faq.md), [Building](building.md), [SECURITY.md](../SECURITY.md) and the website.

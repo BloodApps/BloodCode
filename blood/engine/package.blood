@@ -1,6 +1,6 @@
 Package {
     name: "engine"
-    caps: [.Stdio]
+    caps: [.Env, .Process, .Stdio]
     ffi: Ffi {
         symbols: ["br_*"]
         common: Link { c_sources: ["byte_sum.c"] }
