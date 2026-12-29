@@ -119,7 +119,7 @@ Electron is not an npm dependency. The packaging scripts download a pinned versi
 
 ## Blood code
 
-BloodRunner will be rewritten step by step in [Blood](https://blood-lang.org/) ([source](https://github.com/anomalyco/blood)). The folder `blood/` is the start of that. The app and the engine do not use it yet, and you do not need it to build BloodRunner. Another language is also called Blood (`jkindrix/blood`), and its documentation does not apply here.
+BloodRunner will be rewritten step by step in [Blood](https://blood-lang.org/) ([source](https://github.com/anomalyco/blood)). The folder `blood/` is the start of that. The released app does not use it yet, and you do not need it to build BloodRunner. Another language is also called Blood (`jkindrix/blood`), and its documentation does not apply here.
 
 Install this first:
 
@@ -152,11 +152,39 @@ blood run cli.main
 
 `-k` runs only the tests with this text in their name. `blood test --list` shows all names, and `blood guide` explains the language.
 
+### Compare with the Rust engine
+
+The Blood engine must answer the app like the Rust engine does. `engine.compare` in `blood/engine/compare.blood` checks two things:
+
+- Both engines get the same input. They must write the same bytes and end with the same exit code.
+- The Rust engine gets messages that only it can answer so far. The Blood types must be able to read each answer and write the same bytes again.
+
+`blood/check.sh` runs it if there is a Rust engine. Build one first, see [Development setup](#development-setup):
+
+```sh
+(cd engine && cargo build --locked)
+blood/check.sh
+```
+
+To use another Rust engine, set `BLOOD_RUST_ENGINE` to its full path. Without any, `blood/check.sh` says that it skipped the comparison. In CI it fails instead. The comparison needs no model and no graphics card, and ignores the models on your PC.
+
+When the Blood engine learns a message, move it from `questions` to `cases` in `compare.blood`. Leave it in `questions` if the answer changes from run to run, such as the free memory.
+
+### Start the app with the Blood engine
+
+`blood/check.sh` builds the engine to `blood/build/bin/engine`, on Windows `engine.exe`. Set `BLOOD_ENGINE` to its full path before you start the app or `bloodrunner`:
+
+```sh
+BLOOD_ENGINE="$PWD/blood/build/bin/engine" BLOOD_PROFILE=/tmp/bloodrunner-dev bloodrunner
+```
+
+`BLOOD_PROFILE` keeps your real settings out of it. The Blood engine can only greet the app and set the idle time so far. It answers requests for anything else with an error.
+
 ### Packages
 
 | Package | What it is for | `caps` |
 |---|---|---|
-| `blood/engine` | The engine. Has an example that calls C | `[.Stdio]` |
+| `blood/engine` | The engine. Speaks the messages of the app, but cannot run a model yet. Has an example that calls C | `[.Env, .Process, .Stdio]` |
 | `blood/cli` | The command | `[.Stdio]` |
 | `blood/window` | The window | `[]` |
 

@@ -1,0 +1,87 @@
+namespace engine
+
+/// Checks that a message of the Rust engine is read and written again as the same bytes.
+fn check_same(text: str) fails { std.json.Bad } {
+    assert std.json.encode(std.json.decode<Outgoing>(text)?) == text
+}
+
+test "hello and model_state" {
+    check_same(r#"{"type":"hello","engine":"blood-engine","version":"0.3.0","protocol":1,"phase":1,"inference":true}"#)?
+    check_same(r#"{"type":"hello","engine":"blood-engine","version":"0.3.0","protocol":1,"phase":1,"inference":true,"id":null,"downloaded":[]}"#)?
+    check_same(r#"{"type":"hello","engine":"blood-engine","version":"0.3.0","protocol":1,"phase":1,"inference":true,"id":"a","downloaded":["m","n"]}"#)?
+    check_same(r#"{"type":"model_state","loaded":false,"model":null,"loaded_secs":null,"context":null,"variant":null,"turbo":null,"gpu_off":null,"idle_unload_secs":0,"image":false,"image_busy":false,"reason":"status"}"#)?
+    check_same(r#"{"type":"model_state","loaded":true,"model":"m","loaded_secs":3,"context":32768,"variant":"q4","turbo":true,"gpu_off":"slow","idle_unload_secs":600,"image":true,"image_busy":true,"reason":"user","id":null}"#)?
+    check_same(r#"{"type":"model_state","loaded":true,"model":"m","loaded_secs":3,"context":32768,"variant":null,"turbo":false,"gpu_off":null,"idle_unload_secs":0,"image":false,"image_busy":false,"reason":"user","id":"pcv-load"}"#)?
+}
+
+test "error, memory and small answers" {
+    check_same(r#"{"type":"error","id":null,"message":"a \"b\"\n\u0001 ä/"}"#)?
+    check_same(r#"{"type":"error","id":"g","message":""}"#)?
+    check_same(r#"{"type":"memory","ram_mb":812.5,"working_set_mb":812.5,"vram_mb":null,"loaded":false,"model":null,"id":null}"#)?
+    check_same(r#"{"type":"memory","ram_mb":812.5,"working_set_mb":812.5,"vram_mb":4096,"loaded":true,"model":"m","id":"q"}"#)?
+    check_same(r#"{"type":"transcript","id":"v","text":"hi","lang":"en","ms":120.25}"#)?
+    check_same(r#"{"type":"tts_progress","id":"t","done":1,"total":2}"#)?
+    check_same(r#"{"type":"tts_done","id":"t","lines":[{"file":"/1.wav","dur":1.5,"words":[["Hi",0,0.10000000149011612],["you",0.5,1]]},{"file":"/2.wav","dur":0,"words":[]}]}"#)?
+    check_same(r#"{"type":"tts_done","id":null,"lines":[]}"#)?
+    check_same(r#"{"type":"prime_stopped"}"#)?
+    check_same(r#"{"type":"pc_primed","id":"p","ok":true,"ms":12}"#)?
+    check_same(r#"{"type":"task_stopped","id":"q","ok":false}"#)?
+    check_same(r#"{"type":"task_output","id":"q","task":"","text":null}"#)?
+    check_same(r#"{"type":"task_output","id":"q","task":"t1","text":"out"}"#)?
+    check_same(r#"{"type":"warm_progress","done":3,"total":9,"finished":false}"#)?
+    check_same(r#"{"type":"task","task":"t1","command":"ls","state":"running"}"#)?
+    check_same(r#"{"type":"task","task":"t1","command":"ls","state":"done","exit_code":-1}"#)?
+}
+
+test "images" {
+    check_same(r#"{"type":"image_progress","id":"i","stage":"denoise","progress":0.25}"#)?
+    check_same(r#"{"type":"image_done","id":"i","path":"/o.png","width":1024,"height":768,"seed":4294967290,"ms":8123.4567}"#)?
+    check_same(r#"{"type":"image_done","id":"i","cancelled":true}"#)?
+    check_same(r#"{"type":"image_status","id":null,"ready":true,"busy":false,"dir":"/models"}"#)?
+}
+
+test "an answer" {
+    check_same(r#"{"type":"gen_start","id":"g","prompt_tokens":100,"prefilled_tokens":40}"#)?
+    check_same(r#"{"type":"gen_progress","id":"g","read":64,"total":100}"#)?
+    check_same(r#"{"type":"tokens","id":"g","text":" the","count":1,"think":false}"#)?
+    check_same(r#"{"type":"tokens","id":"g","text":"","count":3,"think":true,"think_done":true}"#)?
+    check_same(r#"{"type":"tokens","id":"g","text":"new","count":0,"think":false,"redo":true}"#)?
+    check_same(r#"{"type":"title","id":"g","text":"Cats"}"#)?
+    check_same(r#"{"type":"turn_end","id":"g","step":0,"calls":2,"retry":false,"note":null}"#)?
+    check_same(r#"{"type":"turn_end","id":"g","step":1,"calls":0,"retry":true,"note":"again"}"#)?
+    check_same(r#"{"type":"skill","id":"g","name":"pc","label":"PC Runner"}"#)?
+    check_same(r#"{"type":"done","id":"g","cancelled":false,"stats":{"tokens":9,"context_full":false,"context_used":120,"ttft_ms":85.5,"tok_s":0,"prompt_tokens":100,"prefilled_tokens":40,"parts":{"system":1,"tools":2,"calls":3,"chat":4}}}"#)?
+    check_same(r#"{"type":"done","id":"g","cancelled":true,"stats":{"tokens":9,"context_full":true,"context_used":120,"ttft_ms":null,"tok_s":31.7,"prompt_tokens":100,"prefilled_tokens":40,"parts":{"system":1,"tools":2,"calls":3,"chat":4},"actions":3,"files_changed":1,"lines_added":10,"lines_removed":0}}"#)?
+}
+
+test "tool calls" {
+    let call = r#""id":"g","call":"g.0.0","name":"read","kind":"read","label":"Read","args":{"z":"1","a":"2","z":"3"}"#
+    check_same("{\"type\":\"tool_call\",$call}")?
+    check_same("{\"type\":\"tool_ask\",$call,\"preview\":\"p\"}")?
+    check_same("{\"type\":\"tool_question\",$call,\"question\":\"\"}")?
+    check_same("{\"type\":\"tool_exec\",$call,\"workspace\":\"/w\",\"resolved\":null,\"focus\":\"\",\"room\":2000}")?
+    check_same("{\"type\":\"tool_exec\",$call,\"workspace\":\"/w\",\"resolved\":\"/w/a\",\"focus\":\"f\",\"room\":9000}")?
+    check_same(r#"{"type":"tool_start","id":"g","call":"g.0.0"}"#)?
+    check_same(r#"{"type":"tool_model","id":"g","call":"g.0.0","model":"m"}"#)?
+}
+
+test "a tool call that the Rust engine wrote with its type last" {
+    let call = r#""id":"g","call":"c","name":"n","kind":"other","label":"Tool","args":{}"#
+    assert std.json.encode(std.json.decode<Outgoing>("{$call,\"type\":\"tool_call\"}")?) == "{\"type\":\"tool_call\",$call}"
+}
+
+test "tool results" {
+    check_same(r#"{"type":"tool_result","id":"g","call":"c","ok":true,"title":"T","detail":"d","model":"m","path":"/a","added":2,"removed":1,"ms":15}"#)?
+    check_same(r#"{"type":"tool_result","id":"g","call":"c","ok":true,"title":"T","detail":"","model":"m","path":null,"added":0,"removed":0,"ms":0}"#)?
+    check_same(r#"{"type":"tool_result","id":"g","call":"c","ok":false,"denied":true,"title":"T","detail":"","model":"m"}"#)?
+    check_same(r#"{"type":"tool_result","id":"g","call":"c","ok":false,"title":"T","detail":"","model":"m","ms":0}"#)?
+    check_same(r#"{"type":"tool_result","id":"g","call":"c","ok":true,"title":"T","detail":"","model":"m","ms":0}"#)?
+}
+
+test "a tool call that is still being written" {
+    check_same(r#"{"type":"tool_prep","id":"g","state":"start","count":1}"#)?
+    check_same(r#"{"type":"tool_prep","id":"g","state":"end","count":2}"#)?
+    check_same(r#"{"type":"tool_prep","id":"g","state":"progress","chars":12,"name":null,"delta":"ab","count":1}"#)?
+    check_same(r#"{"type":"tool_prep","id":"g","state":"progress","chars":12,"name":"write","delta":"","count":1}"#)?
+    check_same(r#"{"type":"tool_prep","id":"g","state":"progress","chars":12,"delta":"abc","redo":true,"count":0}"#)?
+}

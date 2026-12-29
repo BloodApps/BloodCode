@@ -1,17 +1,94 @@
 namespace engine
 
-/// Our C functions. C gets a `[u8]` as pointer and length.
+const VERSION: str = "0.3.0"
+
+/// Our C functions, so far only one for a test. C gets a `[u8]` as pointer and length.
 extern service Native {
     fn byte_sum(data: [u8]) -> u64 = "br_byte_sum"
 }
 
-pub fn byte_sum(data: [u8]) -> u64 needs { Native } {
+priv fn byte_sum(data: [u8]) -> u64 needs { Native } {
     Native.byte_sum(data)
 }
 
-pub fn main() needs { std.sys.Stdio } fails { std.sys.IoError } {
-    provide { Native } {
-        let sum = byte_sum(std.bytes.of_str("BloodRunner"))
-        std.sys.Stdio.write_out("C says the bytes of BloodRunner add up to $sum\n")?
+pub fn main() -> u8 needs { std.sys.Env, std.sys.Stdio } fails { std.sys.IoError } {
+    if command_error(std.os.args()) is .Some(why) {
+        std.sys.Stdio.eprintln(why)
+        return 2
     }
+    serve()?
+    0
+}
+
+/// `--parent-pid` needs no work: when the app ends, stdin closes and `serve` returns.
+priv fn command_error(args: Vec<str>) -> Option<str> {
+    if args.is_empty() || args[0] == "serve" || args[0] == "--parent-pid" { return .None }
+    .Some("unknown command '${args[0]}'. Use: serve")
+}
+
+/// Answers the app until it says shutdown or closes stdin.
+pub fn serve() needs { std.sys.Stdio } fails { std.sys.IoError } {
+    log("info", "blood-engine $VERSION serving")
+    send(hello(.Unchanged, .None))?
+    let idle_unload_secs = 0u64
+    while true {
+        let request = try {
+            let .Some(text) = read_frame()? else { return }
+            Request.parse(text)?
+        } catch {
+            BadFrame { reason } => { log("error", "bad frame from app: $reason"); return },
+            std.sys.IoError { kind, .. } => { log("error", "bad frame from app: $kind"); return },
+            bad => { log("error", "bad frame from app: bad json: ${bad.format()}"); return },
+        }
+        let Request { id, kind, message } = move request
+        match message {
+            .Err(why) => send(.Error { id, message: why.clone() })?,
+            .Ok(.Hello) => {
+                send(hello(std.FieldPatch.from_option(move id), .Some([])))?
+                send(model_state(idle_unload_secs, "status"))?
+            },
+            .Ok(.Config { idle_unload_secs: secs }) => {
+                if secs is .Some(n) { idle_unload_secs = n.to_count() }
+                send(model_state(idle_unload_secs, "config"))?
+            },
+            .Ok(.Shutdown) => return,
+            // These are about a running answer, image or model, and there is none.
+            .Ok(.Cancel | .ToolDecision { .. } | .ToolOutput { .. } | .ToolAnswer { .. } | .ImageStop | .Prime { .. }) => {},
+            .Ok(_) => send(.Error { id, message: "The Blood engine cannot do '$kind' yet." })?,
+        }
+    }
+}
+
+priv fn hello(move id: std.FieldPatch<str>, move downloaded: Option<Vec<str>>) -> Outgoing {
+    .Hello { engine: "blood-engine", version: VERSION, protocol: 1, phase: 1, inference: true, id, downloaded }
+}
+
+/// The state without a model.
+priv fn model_state(idle_unload_secs: u64, reason: str) -> Outgoing {
+    .ModelState {
+        loaded: false,
+        model: .None,
+        loaded_secs: .None,
+        context: .None,
+        variant: .None,
+        turbo: .None,
+        gpu_off: .None,
+        idle_unload_secs,
+        image: false,
+        image_busy: false,
+        reason: reason.clone(),
+        id: .Unchanged,
+    }
+}
+
+/// Sends a message to the app. One that is too long for a frame is only logged.
+pub fn send(message: Outgoing) needs { std.sys.Stdio } fails { std.sys.IoError } {
+    try { write_frame(std.json.encode(message))? } catch {
+        BadFrame { reason } => log("error", "cannot send a message: $reason"),
+        _ => ?,
+    }
+}
+
+priv fn log(level: str, text: str) needs { std.sys.Stdio } {
+    std.sys.Stdio.eprintln("[$level] $text")
 }
