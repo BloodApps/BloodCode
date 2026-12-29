@@ -129,14 +129,14 @@ Install this first:
 | macOS 15 or newer, Apple Silicon | Apple's command line tools (`xcode-select --install`), version 16.3 or newer |
 | Windows x64, experimental | A CPU with AVX2, [Git for Windows](https://git-scm.com/downloads/win), [LLVM](https://github.com/llvm/llvm-project/releases) 16 or newer, and the [Visual Studio Build Tools](https://visualstudio.microsoft.com/downloads/) with the C++ desktop workload and a Windows SDK |
 
-On Linux, the window needs these packages. The names for Arch are not tested:
+On Linux, the window needs these packages. The names for Arch were checked on CachyOS:
 
 | Distribution | Command |
 |---|---|
 | Ubuntu 24.04 | `sudo apt install git curl unzip pkg-config clang-19 lld-19 mesa-vulkan-drivers libwayland-dev libxcb1-dev libxcb-randr0-dev libxcb-imdkit-dev libxkbcommon-dev libfreetype-dev libharfbuzz-dev libfontconfig-dev libfribidi-dev` |
 | Arch, CachyOS | `sudo pacman -S --needed git curl unzip pkgconf clang lld wayland libxcb xcb-imdkit libxkbcommon freetype2 harfbuzz fontconfig fribidi`, and the Vulkan driver for your card |
 
-If one of the development packages is missing, the scripts print the command and stop. Only in CI (`CI=true`) do they install packages themselves. To see all languages and emoji you also need fonts, on Ubuntu `fonts-noto-core`, `fonts-noto-cjk` and `fonts-noto-color-emoji`.
+If one of the development packages is missing, the scripts print the command and stop. Only `xcb-imdkit` may be missing: then the window has no input methods on X11. Only in CI (`CI=true`) do they install packages themselves. To see all languages and emoji you also need fonts, on Ubuntu `fonts-noto-core`, `fonts-noto-cjk` and `fonts-noto-color-emoji`.
 
 Blood finds Clang itself. To use another one, set `BLOOD_CC` to its path. On Linux, set `BLOOD_WINDOW_CC` instead, because `blood/check.sh` sets `BLOOD_CC` itself. On Windows, run all commands of this section in Git Bash, and keep the path of your clone short: some files of the compiler have long paths.
 

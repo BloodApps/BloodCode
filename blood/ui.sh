@@ -49,8 +49,8 @@ fi
 [ "$(uname -s)" = Linux ] || exit 0
 
 packages="libwayland-dev libxcb1-dev libxcb-randr0-dev libxcb-imdkit-dev libxkbcommon-dev libfreetype-dev libharfbuzz-dev libfontconfig-dev libfribidi-dev"
-missing() { ! pkg-config --exists wayland-client xcb xcb-randr xcb-imdkit xkbcommon freetype2 harfbuzz fontconfig fribidi 2>/dev/null; }
-if missing; then
+missing() { ! pkg-config --exists wayland-client xcb xcb-randr xkbcommon freetype2 harfbuzz fontconfig fribidi 2>/dev/null; }
+if missing || { [ "${CI:-}" = true ] && ! pkg-config --exists xcb-imdkit; }; then
   # GitHub sets CI. Nobody else gets packages installed without asking.
   if [ "${CI:-}" = true ]; then
     sudo apt-get update -qq >&2
@@ -62,6 +62,7 @@ if missing; then
     exit 1
   fi
 fi
+pkg-config --exists xcb-imdkit || echo "Without libxcb-imdkit-dev (Arch: xcb-imdkit) the window has no input methods on X11." >&2
 
 if [ ! -f "build/wgpu-$wgpu/.installed" ]; then
   echo "Installing wgpu-native $wgpu" >&2

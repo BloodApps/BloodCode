@@ -57,7 +57,7 @@ What `blood/check.sh` proves on each system, and what nobody checks automaticall
 | `text-input-unstable-v3-*` | Generated files of the Wayland protocol for input methods |
 | `ui.patch` | Connects these files to `ui`, sends the Wayland requests at the right time, and keeps fast typing on X11 from losing keys |
 
-If the headers of `libxcb-imdkit` are missing, `ui` still compiles, but without input methods on X11. `blood/ui.sh` asks for the package anyway.
+If the headers of `libxcb-imdkit` are missing, `ui` still compiles, but without input methods on X11. `blood/ui.sh` prints a note in that case.
 
 `libxcb-imdkit` 1.0.6 has faults of its own. It frees memory twice when it reconnects by itself, so `br_xim.h` reconnects instead. It also loses about 80 bytes for each key event, which we cannot fix from outside.
 
