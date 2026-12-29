@@ -11,7 +11,7 @@ export const VIDEO_VOICES: { id: string; label: string }[] = [
 ];
 
 const state = (): DlState | undefined => variantsOf('kokoro').find((x) => x.variant === 'v1');
-const act = (a: 'start' | 'pause' | 'remove') => void window.lmx.download(a, 'kokoro', 'v1');
+const act = (a: 'start' | 'pause' | 'remove') => void window.blood.download(a, 'kokoro', 'v1');
 const busy = running;
 const percent = (s: DlState | undefined) => (s && s.total > 0 ? Math.min(100, (100 * s.done) / s.total) : 0);
 const megabytes = (s: DlState | undefined) => `${fmt((s?.total ?? 0) / 1e6)} MB`;

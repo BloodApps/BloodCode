@@ -537,7 +537,7 @@ impl GpuState {
 }
 
 pub fn models_dir() -> PathBuf {
-    if let Ok(p) = std::env::var("LMX_MODELS") {
+    if let Ok(p) = std::env::var("BLOOD_MODELS") {
         return PathBuf::from(p);
     }
     let exe = std::env::current_exe().unwrap_or_default();
@@ -603,7 +603,7 @@ pub fn find_variant(id: &str, prefer: Option<&str>) -> Option<PathBuf> {
 }
 
 pub fn drafter_dir(id: &str) -> Option<PathBuf> {
-    if std::env::var("LMX_NOTURBO").is_ok() || local::is_local(id) {
+    if std::env::var("BLOOD_NOTURBO").is_ok() || local::is_local(id) {
         return None;
     }
     let rd = std::fs::read_dir(models_dir().join(id)).ok()?;
@@ -640,7 +640,7 @@ pub fn load(id: &str, threads: usize, context: usize, prefer: Option<&str>, turb
     }
     let model = Arc::new(model::Model::load(Path::new(&path), threads)?);
     let mut slow = None;
-    let gpu = if std::env::var("LMX_CPU").is_ok() {
+    let gpu = if std::env::var("BLOOD_CPU").is_ok() {
         None
     } else {
         let probe = crate::hw::probe();

@@ -1067,7 +1067,7 @@ function shader(ctx: C, W: number, H: number, t: number, glsl: string, o: Shader
   const uni = Object.entries(o.uniforms ?? {}).filter(([k]) => !new RegExp(`uniform\\s+\\w+\\s+${k}\\b`).test(glsl));
   const size = (v: Uni) => (Array.isArray(v) ? clamp(v.length, 2, 4) : 1);
   const body = glsl.replace(/^\s*#version.*$/gm, '').replace(/^\s*precision .*$/gm, '').replace(/uniform\s+\w+\s+(iTime|iResolution)\s*;/g, '');
-  const src = `#version 300 es\nprecision highp float;\nuniform float iTime;\nuniform vec3 iResolution;\nout vec4 lmxOut;\n${uni.map(([k, v]) => `uniform ${size(v) === 1 ? 'float' : `vec${size(v)}`} ${k};`).join('\n')}\n#line 1\n${body}\nvoid main() { vec4 c = vec4(0.0, 0.0, 0.0, 1.0); mainImage(c, gl_FragCoord.xy); lmxOut = vec4(c.rgb, 1.0); }`;
+  const src = `#version 300 es\nprecision highp float;\nuniform float iTime;\nuniform vec3 iResolution;\nout vec4 bloodOut;\n${uni.map(([k, v]) => `uniform ${size(v) === 1 ? 'float' : `vec${size(v)}`} ${k};`).join('\n')}\n#line 1\n${body}\nvoid main() { vec4 c = vec4(0.0, 0.0, 0.0, 1.0); mainImage(c, gl_FragCoord.xy); bloodOut = vec4(c.rgb, 1.0); }`;
   let p = programs.get(src);
   if (!p) {
     const make = (type: number, code: string) => {

@@ -137,7 +137,7 @@ impl Vk {
         let app = vk::ApplicationInfo::default()
             .application_name(c"BloodRunner")
             .application_version(1)
-            .engine_name(c"lmx-engine")
+            .engine_name(c"blood-engine")
             .engine_version(1)
             .api_version(api);
         let port = [c"VK_KHR_portability_enumeration".as_ptr()];

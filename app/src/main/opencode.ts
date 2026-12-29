@@ -190,7 +190,7 @@ function edit(text: string, baseURL: string, ids: string[], context?: number): s
 
 function backup(config: Config): string {
   for (let n = 1; ; n++) {
-    const to = `${config.file}.lmx-backup${n > 1 ? `-${n}` : ''}`;
+    const to = `${config.file}.blood-backup${n > 1 ? `-${n}` : ''}`;
     try {
       fs.copyFileSync(config.target, to, fs.constants.COPYFILE_EXCL);
       return to;
@@ -207,7 +207,7 @@ function remove(file: string): void {
   }
 }
 
-const tmpOf = (config: Config): string => `${config.target}.lmx-tmp-${process.pid}`;
+const tmpOf = (config: Config): string => `${config.target}.blood-tmp-${process.pid}`;
 
 /** Writes the new text beside the file, ready to be renamed over it. */
 function stage(config: Config, text: string): void {

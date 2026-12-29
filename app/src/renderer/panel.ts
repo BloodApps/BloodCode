@@ -206,7 +206,7 @@ export function createPanel(deps: PanelDeps) {
     const key = JSON.stringify(r);
     if (key === lastBounds) return;
     lastBounds = key;
-    void window.lmx.browserBounds(r);
+    void window.blood.browserBounds(r);
   }
   const ro = new ResizeObserver(() => syncBounds());
   ro.observe(bpView);
@@ -305,7 +305,7 @@ export function createPanel(deps: PanelDeps) {
                   h('span', { class: 'sp-step-ic' }, s.status === 'running' || s.status === 'pending' || s.status === 'prep' ? h('span', { class: 'spinner-xs' }) : icon(KIND_IC[s.kind] ?? 'agent', 13)),
                   h('span', { class: 'sp-step-title' }, s.title),
                   (s.added ?? 0) + (s.removed ?? 0) > 0 ? h('span', { class: 'tool-delta' }, h('span', { class: 'plus' }, `+${s.added ?? 0}`), h('span', { class: 'minus' }, `−${s.removed ?? 0}`)) : null,
-                  s.path && /\.html?$/i.test(s.path) ? h('button', { class: 'sp-icon-btn sm', type: 'button', title: 'Preview in the browser tab', onclick: (e: Event) => { halt(e); void window.lmx.browserNav('preview', s.path!).then(() => setTab('browser')); } }, icon('globe', 12)) : null,
+                  s.path && /\.html?$/i.test(s.path) ? h('button', { class: 'sp-icon-btn sm', type: 'button', title: 'Preview in the browser tab', onclick: (e: Event) => { halt(e); void window.blood.browserNav('preview', s.path!).then(() => setTab('browser')); } }, icon('globe', 12)) : null,
                   s.path && /\.(mp4|webm|mov|m4v)$/i.test(s.path) && deps.playVideo ? h('button', { class: 'sp-icon-btn sm', type: 'button', title: 'Play in the Media tab', onclick: (e: Event) => { halt(e); deps.playVideo!(s.path!); } }, icon('play', 12)) : null,
                   s.path ? h('button', { class: 'sp-icon-btn sm', type: 'button', title: 'Show in folder', onclick: (e: Event) => { halt(e); deps.showItem(s.path!); } }, icon('folder', 12)) : null,
                   s.status === 'error' || s.status === 'denied' ? h('span', { class: 'sp-step-bad' }, icon('close', 11)) : null,
@@ -364,13 +364,13 @@ export function createPanel(deps: PanelDeps) {
     const cur = browser.tabs[browser.active];
     swap(bpTabs, [
       ...browser.tabs.map((t, i) =>
-        h('div', { class: `bp-tab ${i === browser.active ? 'on' : ''}`, title: `${t.title}\n${t.url}`, onclick: () => void window.lmx.browserNav('switch', i) },
+        h('div', { class: `bp-tab ${i === browser.active ? 'on' : ''}`, title: `${t.title}\n${t.url}`, onclick: () => void window.blood.browserNav('switch', i) },
           t.loading ? h('span', { class: 'spinner-xs' }) : icon('globe', 12),
           h('span', { class: 'bp-tab-title' }, t.title || hostOf(t.url).host || 'New tab'),
-          h('button', { class: 'bp-tab-x', type: 'button', title: 'Close tab', onclick: (e: Event) => { e.stopPropagation(); void window.lmx.browserNav('close', i); } }, icon('close', 11)),
+          h('button', { class: 'bp-tab-x', type: 'button', title: 'Close tab', onclick: (e: Event) => { e.stopPropagation(); void window.blood.browserNav('close', i); } }, icon('close', 11)),
         ),
       ),
-      h('button', { class: 'bp-newtab', type: 'button', title: 'New tab', onclick: () => void window.lmx.browserNav('newtab') }, icon('plus', 13)),
+      h('button', { class: 'bp-newtab', type: 'button', title: 'New tab', onclick: () => void window.blood.browserNav('newtab') }, icon('plus', 13)),
     ]);
     bpTabs.classList.toggle('hidden', browser.tabs.length < 1);
     if (editingUrl) return bpWrap;
@@ -379,9 +379,9 @@ export function createPanel(deps: PanelDeps) {
       ? h('span', { class: 'bp-status live' }, h('span', { class: 'sp-dot' }), `AI is ${browser.busy}`)
       : cur ? h('span', { class: 'bp-status', title: 'Click into the page to use it yourself, for example to sign in' }, 'You can take over') : h('span');
     swap(bpBar, [
-      h('button', { class: 'sp-icon-btn', type: 'button', title: 'Back', disabled: !cur, onclick: () => void window.lmx.browserNav('back') }, h('span', { class: 'mirror-x' }, icon('arrowRight', 14))),
-      h('button', { class: 'sp-icon-btn', type: 'button', title: 'Forward', disabled: !cur, onclick: () => void window.lmx.browserNav('forward') }, icon('arrowRight', 14)),
-      h('button', { class: 'sp-icon-btn', type: 'button', title: 'Reload', disabled: !cur, onclick: () => void window.lmx.browserNav('reload') }, icon('refresh', 14)),
+      h('button', { class: 'sp-icon-btn', type: 'button', title: 'Back', disabled: !cur, onclick: () => void window.blood.browserNav('back') }, h('span', { class: 'mirror-x' }, icon('arrowRight', 14))),
+      h('button', { class: 'sp-icon-btn', type: 'button', title: 'Forward', disabled: !cur, onclick: () => void window.blood.browserNav('forward') }, icon('arrowRight', 14)),
+      h('button', { class: 'sp-icon-btn', type: 'button', title: 'Reload', disabled: !cur, onclick: () => void window.blood.browserNav('reload') }, icon('refresh', 14)),
       urlPill(cur?.url ?? '', u),
       status,
     ]);
@@ -403,7 +403,7 @@ export function createPanel(deps: PanelDeps) {
       const done = (go: boolean) => {
         if (!editingUrl) return;
         editingUrl = false;
-        if (go && input.value.trim()) void window.lmx.browserNav('go', input.value.trim());
+        if (go && input.value.trim()) void window.blood.browserNav('go', input.value.trim());
         render();
       };
       input.addEventListener('keydown', (e) => {
@@ -523,7 +523,7 @@ export function createPanel(deps: PanelDeps) {
   const thumbOf = (p: string) => {
     let u = thumbCache.get(p);
     if (!u) {
-      u = window.lmx.mediaUrl(p).catch(() => null);
+      u = window.blood.mediaUrl(p).catch(() => null);
       thumbCache.set(p, u);
     }
     return u;
@@ -552,7 +552,7 @@ export function createPanel(deps: PanelDeps) {
       ),
     );
     const paths = list.map((m) => m.path);
-    void window.lmx.existing?.(paths).then((found) => {
+    void window.blood.existing?.(paths).then((found) => {
       const ok = new Set(found);
       vpRecent.querySelectorAll<HTMLElement>('.vp-cell').forEach((el) => {
         if (!ok.has(el.dataset.path ?? '')) el.remove();

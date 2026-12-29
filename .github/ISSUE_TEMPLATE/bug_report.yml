@@ -19,7 +19,7 @@ body:
     id: version
     attributes:
       label: Version
-      description: The output of `lmx --version` or Settings > Version & Updates. If you built from source, add the commit.
+      description: The output of `bloodrunner --version` or Settings > Version & Updates. If you built from source, add the commit.
       placeholder: 0.3.0, commit 1a2b3c4
     validations:
       required: true
@@ -30,7 +30,7 @@ body:
       options:
         - App
         - Engine (answers, speed, crashes while loading a model)
-        - lmx
+        - Terminal command
         - Local API or opencode
         - Install, update or uninstall
         - Website or documentation
@@ -71,7 +71,7 @@ body:
     id: model
     attributes:
       label: Model and version
-      description: As `lmx models` shows it. Write "none" if no model is involved.
+      description: As `bloodrunner models` shows it. Write "none" if no model is involved.
       placeholder: qwen4-35b-a3b q4_k_m
     validations:
       required: true
@@ -101,8 +101,8 @@ body:
   - type: textarea
     id: doctor
     attributes:
-      label: Output of lmx doctor
-      description: Run `lmx doctor` in a terminal. **Remove private paths and your user name before you paste it.** If it does not run, write what it says.
+      label: Output of bloodrunner doctor
+      description: Run `bloodrunner doctor` in a terminal. **Remove private paths and your user name before you paste it.** If it does not run, write what it says.
       render: text
     validations:
       required: true

@@ -1,4 +1,4 @@
-// OpenAI-compatible HTTP api (`lmx-engine api`), hand-rolled HTTP/1.1 on std::net.
+// OpenAI-compatible HTTP api (`blood-engine api`), hand-rolled HTTP/1.1 on std::net.
 use crate::json::Json;
 use crate::runtime;
 use crate::tokenizer::{self, ChatMessage};
@@ -20,7 +20,7 @@ const TICK: Duration = Duration::from_millis(250);
 // The runtime may start an answer over while it has at most this many tokens (`Out::strays`).
 const HOLD: usize = 72;
 
-/// What `lmx-engine api` was asked for.
+/// What `blood-engine api` was asked for.
 #[derive(Debug, PartialEq)]
 pub struct Options {
     pub port: u16,
@@ -35,11 +35,11 @@ pub struct Options {
 pub fn options(args: &[String], env: impl Fn(&str) -> Option<String>) -> Result<Options, String> {
     let text = |name: &str| env(name).filter(|s| !s.is_empty());
     let mut o = Options {
-        port: env("LMX_API_PORT").and_then(|v| v.parse().ok()).unwrap_or(8787),
-        model: text("LMX_API_MODEL"),
+        port: env("BLOOD_API_PORT").and_then(|v| v.parse().ok()).unwrap_or(8787),
+        model: text("BLOOD_API_MODEL"),
         variant: None,
         context: crate::DEFAULT_CONTEXT,
-        idle_mins: env("LMX_API_IDLE_MINS").and_then(|v| v.parse().ok()).unwrap_or(15),
+        idle_mins: env("BLOOD_API_IDLE_MINS").and_then(|v| v.parse().ok()).unwrap_or(15),
         parent: None,
     };
     let mut it = args.iter();
@@ -51,15 +51,15 @@ pub fn options(args: &[String], env: impl Fn(&str) -> Option<String>) -> Result<
             "--context" => o.context = it.next().and_then(|v| v.parse().ok()).unwrap_or(o.context).clamp(2048, 1 << 20),
             "--idle-mins" => o.idle_mins = it.next().and_then(|v| v.parse().ok()).unwrap_or(o.idle_mins),
             "--parent-pid" => o.parent = it.next().and_then(|v| v.parse().ok()).or(o.parent),
-            other => return Err(format!("usage: lmx-engine api [--port 8787] [--model <id>] [--variant <id>] [--context N] [--idle-mins 15] [--parent-pid N] (unknown '{other}')")),
+            other => return Err(format!("usage: blood-engine api [--port 8787] [--model <id>] [--variant <id>] [--context N] [--idle-mins 15] [--parent-pid N] (unknown '{other}')")),
         }
     }
-    // The variable belongs to LMX_API_MODEL, not to another model from the command line.
-    if o.variant.is_none() && text("LMX_API_MODEL").is_none_or(|m| Some(m) == o.model) {
-        o.variant = text("LMX_API_VARIANT");
+    // The variable belongs to BLOOD_API_MODEL, not to another model from the command line.
+    if o.variant.is_none() && text("BLOOD_API_MODEL").is_none_or(|m| Some(m) == o.model) {
+        o.variant = text("BLOOD_API_VARIANT");
     }
     if o.variant.is_some() && o.model.is_none() {
-        return Err("a version (--variant or LMX_API_VARIANT) needs a model (--model or LMX_API_MODEL)".into());
+        return Err("a version (--variant or BLOOD_API_VARIANT) needs a model (--model or BLOOD_API_MODEL)".into());
     }
     Ok(o)
 }
@@ -104,7 +104,7 @@ pub fn run(o: &Options) {
         eprintln!("cannot bind 127.0.0.1:{port}: {e}");
         std::process::exit(1);
     });
-    log(format!("lmx-engine {} api listening on http://127.0.0.1:{port}/v1", crate::VERSION));
+    log(format!("blood-engine {} api listening on http://127.0.0.1:{port}/v1", crate::VERSION));
     for stream in listener.incoming() {
         let api = Arc::clone(&api);
         if let Err(e) = stream.and_then(|s| std::thread::Builder::new().spawn(move || handle_conn(s, &api))) {
@@ -936,7 +936,7 @@ mod option_tests {
     #[test]
     fn options_come_from_arguments_then_variables() {
         assert_eq!(read("", &[]).unwrap(), Options { port: 8787, model: None, variant: None, context: 32768, idle_mins: 15, parent: None });
-        let all = read("--port 9000 --model a --variant q4 --context 1 --idle-mins 0 --parent-pid 7", &[("LMX_API_PORT", "1"), ("LMX_API_MODEL", "b"), ("LMX_API_VARIANT", "q8"), ("LMX_API_IDLE_MINS", "3")]).unwrap();
+        let all = read("--port 9000 --model a --variant q4 --context 1 --idle-mins 0 --parent-pid 7", &[("BLOOD_API_PORT", "1"), ("BLOOD_API_MODEL", "b"), ("BLOOD_API_VARIANT", "q8"), ("BLOOD_API_IDLE_MINS", "3")]).unwrap();
         assert_eq!(all, Options { port: 9000, model: Some("a".into()), variant: Some("q4".into()), context: 2048, idle_mins: 0, parent: Some(7) });
         assert!(read("--nope", &[]).unwrap_err().contains("[--variant <id>]"));
     }
@@ -944,7 +944,7 @@ mod option_tests {
     #[test]
     fn a_version_belongs_to_its_model() {
         let some = |s: &str| Some(s.to_string());
-        let env = [("LMX_API_MODEL", "a"), ("LMX_API_VARIANT", "q4")];
+        let env = [("BLOOD_API_MODEL", "a"), ("BLOOD_API_VARIANT", "q4")];
         assert_eq!(pick("", &env), (some("a"), some("q4")));
         assert_eq!(pick("--model a", &env), (some("a"), some("q4")));
         assert_eq!(pick("--model b", &env), (some("b"), None));
@@ -962,7 +962,7 @@ mod option_tests {
     fn only_a_downloaded_version_is_taken() {
         const NAME: &str = "api::option_tests::only_a_downloaded_version_is_taken";
         const ID: &str = "qwen4-35b-a3b";
-        if std::env::var("LMX_VARIANT_TEST").is_ok() {
+        if std::env::var("BLOOD_VARIANT_TEST").is_ok() {
             let dir_of = |v: &str| runtime::find_variant(ID, Some(v)).unwrap().parent().unwrap().file_name().unwrap().to_str().unwrap().to_string();
             assert_eq!(dir_of(""), "ggml-org-Q8_0");
             for (v, dir) in [("q4_k_m", "ggml-org-Q4_K_M"), ("q8_0", "ggml-org-Q8_0"), ("ggml-org-Q4_K_M", "ggml-org-Q4_K_M"), ("someone-Uncensored-Q4", "someone-Uncensored-Q4")] {
@@ -975,7 +975,7 @@ mod option_tests {
             assert!(installed(ID, None).is_ok());
             return;
         }
-        let root = std::env::temp_dir().join(format!("lmx-variant-{}", std::process::id()));
+        let root = std::env::temp_dir().join(format!("blood-variant-{}", std::process::id()));
         let model = root.join(ID);
         for dir in ["ggml-org-Q4_K_M", "ggml-org-Q8_0", "someone-Uncensored-Q4", "empty"] {
             std::fs::create_dir_all(model.join(dir)).unwrap();
@@ -983,7 +983,7 @@ mod option_tests {
                 std::fs::write(model.join(dir).join("m.gguf"), [&b"GGUF"[..], &3u32.to_le_bytes(), &[0; 16]].concat()).unwrap();
             }
         }
-        let out = std::process::Command::new(std::env::current_exe().unwrap()).args(["--exact", NAME]).env("LMX_VARIANT_TEST", "1").env("LMX_MODELS", &root).output().unwrap();
+        let out = std::process::Command::new(std::env::current_exe().unwrap()).args(["--exact", NAME]).env("BLOOD_VARIANT_TEST", "1").env("BLOOD_MODELS", &root).output().unwrap();
         let _ = std::fs::remove_dir_all(&root);
         let said = String::from_utf8_lossy(&out.stdout);
         assert!(out.status.success() && said.contains("1 passed"), "{said}{}", String::from_utf8_lossy(&out.stderr));

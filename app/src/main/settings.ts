@@ -38,8 +38,8 @@ const seconds = (v: string): boolean => v === 'auto' || (/^\d{1,3}$/.test(v) && 
 
 export const SPECS: SettingSpec[] = [
   { key: 'modelsDir', type: 'path', default: null, help: 'Folder for the model files' },
-  { key: 'maxSpeed', type: 'boolean', default: true, help: 'Use the whole computer for the fastest answers; off is quieter and cooler' },
-  { key: 'localApi', type: 'boolean', default: false, help: 'Start the local API together with the app' },
+  { key: 'maxSpeed', type: 'boolean', default: true, help: 'High pressure: use the whole computer for the fastest answers; off is quieter and cooler' },
+  { key: 'localApi', type: 'boolean', default: false, help: 'Bloodline: start the local API together with the app' },
   { key: 'localApiPort', type: 'number', min: 1, max: 65535, default: 8787, help: 'Port of the local API' },
   { key: 'agentBrowser', type: 'choice', choices: ['hidden', 'visible'], default: 'hidden', help: 'Whether the browser of the AI is shown' },
   { key: 'agentSearch', type: 'choice', choices: ['duckduckgo', 'bing', 'brave'], default: 'duckduckgo', help: 'Search engine the AI uses' },
@@ -47,7 +47,7 @@ export const SPECS: SettingSpec[] = [
   { key: 'model', type: 'string', default: null, help: 'Model for new answers', pref: true, test: (v) => MODEL_ID.test(v), rule: 'a model id' },
   { key: 'context', type: 'choice', choices: [4096, 8192, 16384, 32768, 65536, 98304, 131072, 196608, 262144, 393216, 524288, 786432, 1048576], default: 32768, help: 'How many tokens of a chat the model can see', pref: true },
   { key: 'idleMins', type: 'choice', choices: [0, 5, 15, 30, 60], default: 15, help: 'Minutes without use after which the model is unloaded; 0 is never', pref: true },
-  { key: 'deepTurbo', type: 'boolean', default: true, help: 'DeepSeek Turbo: much faster, less accurate', pref: true },
+  { key: 'adrenaline', type: 'boolean', default: true, help: 'Adrenaline for DeepSeek: much faster, less accurate', pref: true },
   { key: 'effort', type: 'choice', choices: ['off', 'low', 'high', 'xhigh'], default: 'off', help: 'How much the model thinks before it answers', pref: true },
   { key: 'researchLimit', type: 'choice', choices: ['quick', 'balanced', 'deep'], default: 'balanced', help: 'How much the AI may read online for one answer', pref: true },
   { key: 'thinkLimit', type: 'choice', choices: ['short', 'medium', 'long', 'none'], default: 'medium', help: 'The most the AI may think before an answer', pref: true },
@@ -62,7 +62,7 @@ export const SPECS: SettingSpec[] = [
 
 /** The port the user insists on, if any. */
 export const fixedPort = (): number | null => {
-  const n = Number(process.env.LMX_API_PORT);
+  const n = Number(process.env.BLOOD_API_PORT);
   return Number.isInteger(n) && n > 0 && n < 65536 ? n : null;
 };
 
@@ -123,25 +123,25 @@ export function cleanPrefs(all: unknown): Record<string, unknown> {
 }
 
 export function userDataDir(): string {
-  if (process.env.LMX_PROFILE) return path.resolve(process.env.LMX_PROFILE);
+  if (process.env.BLOOD_PROFILE) return path.resolve(process.env.BLOOD_PROFILE);
   if (process.platform === 'win32') return path.join(process.env.APPDATA || path.join(os.homedir(), 'AppData', 'Roaming'), 'BloodRunner');
   if (process.platform === 'darwin') return path.join(os.homedir(), 'Library', 'Application Support', 'BloodRunner');
   return path.join(process.env.XDG_CONFIG_HOME || path.join(os.homedir(), '.config'), 'BloodRunner');
 }
 
-const ENGINE = process.platform === 'win32' ? 'lmx-engine.exe' : 'lmx-engine';
+const ENGINE = process.platform === 'win32' ? 'blood-engine.exe' : 'blood-engine';
 const ROOT = path.resolve(__dirname, '..', '..', '..');
 
 /** Packaged files are at <resources>/app/dist/main, next to <resources>/engine. */
 export const isPackaged = (): boolean => /[\\/]resources[\\/]app[\\/]dist[\\/]main$/i.test(__dirname) || fs.existsSync(path.join(ROOT, 'engine', ENGINE));
 
 export function enginePath(packaged = isPackaged()): string {
-  if (process.env.LMX_ENGINE) return process.env.LMX_ENGINE;
+  if (process.env.BLOOD_ENGINE) return process.env.BLOOD_ENGINE;
   return packaged ? path.join(ROOT, 'engine', ENGINE) : path.join(ROOT, 'engine', 'target', 'release', ENGINE);
 }
 
 export function defaultModelsDir(packaged = isPackaged(), userData = userDataDir()): string {
-  if (!packaged) return process.env.LMX_MODELS ? path.resolve(process.env.LMX_MODELS) : path.join(ROOT, 'models');
+  if (!packaged) return process.env.BLOOD_MODELS ? path.resolve(process.env.BLOOD_MODELS) : path.join(ROOT, 'models');
   if (process.platform === 'win32') return path.join(process.env.LOCALAPPDATA ?? userData, 'BloodRunner', 'models');
   if (process.platform === 'darwin') return path.join(os.homedir(), 'Library', 'Application Support', 'BloodRunner', 'models');
   return path.join(process.env.XDG_DATA_HOME || path.join(os.homedir(), '.local', 'share'), 'BloodRunner', 'models');

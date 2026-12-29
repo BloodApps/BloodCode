@@ -82,9 +82,9 @@ export function lockScreen(root: HTMLElement, max: number, fails: number): Promi
     const left = max - fails;
     const pad = pinPad({
       title: 'BloodRunner is locked',
-      sub: left < max ? `${left} ${left === 1 ? 'try' : 'tries'} left before everything on this ${PC} is erased.` : 'Enter your PIN to open your chats and jobs.',
+      sub: left < max ? `${left} ${left === 1 ? 'try' : 'tries'} left before everything on this ${PC} is erased.` : 'Enter your PIN to open your chats and pulses.',
       onSubmit: async (pin) => {
-        const r = await window.lmx.unlock(pin);
+        const r = await window.blood.unlock(pin);
         if (r.ok) {
           pad.destroy();
           resolve(r.data);
@@ -145,7 +145,7 @@ export function setupPin(onPin: (pin: string) => Promise<boolean>): Promise<bool
         return null;
       },
     });
-    const m = modal(h('div', { class: 'modal-body' }, pad.el, h('div', { class: 'pin-note' }, icon('lock', 13), 'Chats and jobs are encrypted with AES-256 using a key made from your PIN. Three wrong PINs erase everything.')), () => {
+    const m = modal(h('div', { class: 'modal-body' }, pad.el, h('div', { class: 'pin-note' }, icon('lock', 13), 'Chats and pulses are encrypted with AES-256 using a key made from your PIN. Three wrong PINs erase everything.')), () => {
       pad.destroy();
       resolve(done);
     });
@@ -187,7 +187,7 @@ export function confirmPanic(): Promise<boolean> {
         done = true;
         label.textContent = 'Erasing…';
         btn.classList.add('fired');
-        void window.lmx.panic().then(() => m.close());
+        void window.blood.panic().then(() => m.close());
       }, 2000);
     };
     const cancel = () => {
@@ -202,7 +202,7 @@ export function confirmPanic(): Promise<boolean> {
       h('div', { class: 'modal-body panic-body' },
         h('div', { class: 'panic-ic' }, icon('alert', 22)),
         h('div', { class: 'pin-title' }, 'Erase everything?'),
-        h('div', { class: 'panic-text' }, `This deletes all downloaded models, every chat and job, the agent browser profile with its logins, your settings and all caches from this ${PC}. BloodRunner then restarts like new. Files made by AI models in your folders stay. This cannot be undone.`),
+        h('div', { class: 'panic-text' }, `This deletes all downloaded models, every chat and pulse, the agent browser profile with its logins, your settings and all caches from this ${PC}. BloodRunner then restarts like new. Files made by AI models in your folders stay. This cannot be undone.`),
         btn,
       ),
       () => {
@@ -214,15 +214,15 @@ export function confirmPanic(): Promise<boolean> {
 }
 
 export async function lockOrSetup(): Promise<void> {
-  const st = await window.lmx.lockState() as { enabled?: boolean } | null;
+  const st = await window.blood.lockState() as { enabled?: boolean } | null;
   if (st?.enabled) {
     store.flushNow();
-    window.setTimeout(() => void window.lmx.lockNow(), 450);
+    window.setTimeout(() => void window.blood.lockNow(), 450);
     return;
   }
   await setupPin(async (pin) => {
     const data = store.secureData();
-    const ok = await window.lmx.lockEnable(pin, data, store.plainSnapshot());
+    const ok = await window.blood.lockEnable(pin, data, store.plainSnapshot());
     if (ok) store.useVault(data);
     return ok;
   });

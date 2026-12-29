@@ -28,8 +28,8 @@ const themeColors = (): { bar: string; symbols: string; back: string } => {
   const pick = (name: string) => new RegExp(`--${name}:\\s*(#[0-9a-f]{6})`, 'i').exec(css)?.[1] ?? '#000000';
   return { bar: pick('sidebar'), symbols: pick('text-2'), back: pick('bg') };
 };
-const ORIGIN = 'lmx://app';
-if (process.env.LMX_PROFILE) app.setPath('userData', path.resolve(process.env.LMX_PROFILE));
+const ORIGIN = 'blood://app';
+if (process.env.BLOOD_PROFILE) app.setPath('userData', path.resolve(process.env.BLOOD_PROFILE));
 
 const CSP = [
   "default-src 'none'",
@@ -57,8 +57,8 @@ const MIME: Record<string, string> = {
 const ALLOWED = new Set(['hello', 'probe', 'bench', 'recommend', 'generate', 'cancel', 'load', 'unload', 'memory', 'config', 'tool_decision', 'tool_answer', 'task_stop', 'task_output', 'prime', 'transcribe', 'image', 'image_stop', 'image_status', 'image_load']);
 
 protocol.registerSchemesAsPrivileged([
-  { scheme: 'lmx', privileges: { standard: true, secure: true, supportFetchAPI: true, codeCache: true, stream: true } },
-  { scheme: 'lmxv', privileges: { standard: true, secure: true, supportFetchAPI: true } },
+  { scheme: 'blood', privileges: { standard: true, secure: true, supportFetchAPI: true, codeCache: true, stream: true } },
+  { scheme: 'bloodv', privileges: { standard: true, secure: true, supportFetchAPI: true } },
 ]);
 
 let win: BrowserWindow | null = null;
@@ -267,7 +267,7 @@ async function panic(): Promise<string[]> {
     job.keep = [home];
   } else if (!settings.data.modelsDir && app.isPackaged) job.trees.push(defaultModelsDir(true, userData()));
   const targets = [...job.trees, ...job.files];
-  if (process.env.LMX_PANIC_DRYRUN) {
+  if (process.env.BLOOD_PANIC_DRYRUN) {
     console.log(`[panic] dry run, would erase:\n${targets.join('\n')}`);
     return targets;
   }
@@ -281,7 +281,7 @@ async function panic(): Promise<string[]> {
   engine = null;
   const apiGone = apiServer.stop();
   agentBrowser.close();
-  for (const s of [session.defaultSession, session.fromPartition('persist:lmx-agent')]) {
+  for (const s of [session.defaultSession, session.fromPartition('persist:blood-agent')]) {
     await Promise.allSettled([s.clearStorageData(), s.clearCache()]);
   }
   scheduleWipe(job);
@@ -339,7 +339,7 @@ async function runBrowserTool(m: { id: string; call: string; name: string; args?
   engine?.send({ type: 'tool_output', id: m.id, call: m.call, ok: r.ok, text: r.text, title: r.title, model: r.model, path: r.path, added: r.added ?? 0, removed: r.removed ?? 0 });
 }
 function toUI(msg: unknown): void {
-  if (win && !win.isDestroyed()) win.webContents.send('lmx:event', msg);
+  if (win && !win.isDestroyed()) win.webContents.send('blood:event', msg);
 }
 
 function fromOurUI(frameUrl: string | undefined): boolean {
@@ -387,7 +387,7 @@ function createWindow(): void {
     ...(mac ? { trafficLightPosition: { x: 14, y: 13 } } : { titleBarOverlay: { color: first.bar, symbolColor: first.symbols, height: BAR_HEIGHT } }),
     webPreferences: {
       preload: path.join(__dirname, 'preload.js'),
-      additionalArguments: [...(process.env.LMX_DEMO === '1' ? ['--lmx-demo'] : []), ...(process.env.LMX_ONBOARD === '1' ? ['--lmx-onboard'] : [])],
+      additionalArguments: [...(process.env.BLOOD_DEMO === '1' ? ['--blood-demo'] : []), ...(process.env.BLOOD_ONBOARD === '1' ? ['--blood-onboard'] : [])],
       contextIsolation: true,
       sandbox: true,
       nodeIntegration: false,
@@ -597,12 +597,12 @@ if (!gotLock) {
     await host.open();
     settings.load();
     agentBrowser.engine = settings.get('agentSearch') as Settings['agentSearch'] ?? 'duckduckgo';
-    protocol.handle('lmx', serveUI);
+    protocol.handle('blood', serveUI);
     videoMaker.init();
-    ipcMain.handle('lmx:mediaUrl', (e, p: unknown) => (fromOurUI(e.senderFrame?.url) && typeof p === 'string' ? videoMaker.mediaUrl(ORIGIN, p) : null));
-    ipcMain.handle('lmx:existing', (e, list: unknown) => (fromOurUI(e.senderFrame?.url) && Array.isArray(list) ? list.filter((p): p is string => typeof p === 'string' && fsSync.existsSync(p)) : []));
-    ipcMain.handle('lmx:videosDir', (e) => (fromOurUI(e.senderFrame?.url) ? videosDir() : null));
-ipcMain.handle('lmx:videoPrefs', (e, p: unknown) => {
+    ipcMain.handle('blood:mediaUrl', (e, p: unknown) => (fromOurUI(e.senderFrame?.url) && typeof p === 'string' ? videoMaker.mediaUrl(ORIGIN, p) : null));
+    ipcMain.handle('blood:existing', (e, list: unknown) => (fromOurUI(e.senderFrame?.url) && Array.isArray(list) ? list.filter((p): p is string => typeof p === 'string' && fsSync.existsSync(p)) : []));
+    ipcMain.handle('blood:videosDir', (e) => (fromOurUI(e.senderFrame?.url) ? videosDir() : null));
+ipcMain.handle('blood:videoPrefs', (e, p: unknown) => {
   if (!fromOurUI(e.senderFrame?.url) || !p || typeof p !== 'object') return false;
   const q = p as { fmt?: unknown; len?: unknown; sound?: unknown; voice?: unknown };
   if (q.sound === 'on' || q.sound === 'off') videoPrefs.sound = q.sound;
@@ -611,8 +611,8 @@ ipcMain.handle('lmx:videoPrefs', (e, p: unknown) => {
   if (typeof q.voice === 'string' && VOICE_IDS.has(q.voice)) videoPrefs.voice = q.voice;
   return true;
 });
-    ipcMain.handle('lmx:imagesDir', (e) => (fromOurUI(e.senderFrame?.url) ? imagesDir() : null));
-    ipcMain.handle('lmx:copyImage', async (e, p: unknown) => {
+    ipcMain.handle('blood:imagesDir', (e) => (fromOurUI(e.senderFrame?.url) ? imagesDir() : null));
+    ipcMain.handle('blood:copyImage', async (e, p: unknown) => {
       if (!fromOurUI(e.senderFrame?.url) || typeof p !== 'string' || !/\.(png|jpe?g|webp)$/i.test(p) || !fsSync.existsSync(p)) return false;
       const img = nativeImage.createFromPath(p);
       if (img.isEmpty()) return false;
@@ -623,7 +623,7 @@ ipcMain.handle('lmx:videoPrefs', (e, p: unknown) => {
         return false;
       }
     });
-    ipcMain.handle('lmx:deleteVideo', async (e, req: unknown) => {
+    ipcMain.handle('blood:deleteVideo', async (e, req: unknown) => {
       if (!fromOurUI(e.senderFrame?.url) || !req || typeof req !== 'object') return 0;
       const { files, folder } = req as { files?: unknown; folder?: unknown };
       const under = (p: string, root: string) => path.resolve(p).toLowerCase().startsWith(path.resolve(root).toLowerCase() + path.sep);
@@ -651,7 +651,7 @@ ipcMain.handle('lmx:videoPrefs', (e, p: unknown) => {
       }
       return n;
     });
-    ipcMain.handle('lmx:videoWorkspace', (e, id: unknown) => {
+    ipcMain.handle('blood:videoWorkspace', (e, id: unknown) => {
       if (!fromOurUI(e.senderFrame?.url) || typeof id !== 'string' || !/^[A-Za-z0-9_-]{1,64}$/.test(id)) return null;
       const dir = path.join(videoProjectsDir(), id);
       try {
@@ -668,7 +668,7 @@ ipcMain.handle('lmx:videoPrefs', (e, p: unknown) => {
     });
     session.defaultSession.setPermissionCheckHandler((_wc, perm, origin) => perm === 'media' && (origin ?? '').startsWith(ORIGIN));
 
-    ipcMain.handle('lmx:send', (e, msg: unknown) => {
+    ipcMain.handle('blood:send', (e, msg: unknown) => {
       if (!fromOurUI(e.senderFrame?.url)) return false;
       if (!msg || typeof msg !== 'object') return false;
       const type = (msg as { type?: unknown }).type;
@@ -701,14 +701,14 @@ ipcMain.handle('lmx:videoPrefs', (e, p: unknown) => {
       return sent;
     });
 
-    ipcMain.handle('lmx:status', (e) => (fromOurUI(e.senderFrame?.url) ? engineStatus : null));
+    ipcMain.handle('blood:status', (e) => (fromOurUI(e.senderFrame?.url) ? engineStatus : null));
 
-    ipcMain.handle('lmx:downloads', async (e) => {
+    ipcMain.handle('blood:downloads', async (e) => {
       if (!fromOurUI(e.senderFrame?.url)) return null;
       return { dir: modelsDir(), items: await downloads.list() };
     });
 
-    ipcMain.handle('lmx:hubSearch', async (e, q: unknown) => {
+    ipcMain.handle('blood:hubSearch', async (e, q: unknown) => {
       if (!fromOurUI(e.senderFrame?.url) || typeof q !== 'string' || q.length > 120) return null;
       try {
         return { hits: await hubSearch(q.trim() || 'MoE GGUF') };
@@ -717,7 +717,7 @@ ipcMain.handle('lmx:videoPrefs', (e, p: unknown) => {
       }
     });
 
-    ipcMain.handle('lmx:modelRepos', async (e, model: unknown) => {
+    ipcMain.handle('blood:modelRepos', async (e, model: unknown) => {
       if (!fromOurUI(e.senderFrame?.url) || typeof model !== 'string') return null;
       const spec = MODEL_REPOS[model];
       if (!spec) return { repos: [] };
@@ -731,7 +731,7 @@ ipcMain.handle('lmx:videoPrefs', (e, p: unknown) => {
       }
     });
 
-    ipcMain.handle('lmx:hubRepo', async (e, repo: unknown, model: unknown) => {
+    ipcMain.handle('blood:hubRepo', async (e, repo: unknown, model: unknown) => {
       if (!fromOurUI(e.senderFrame?.url) || typeof repo !== 'string' || !/^[\w.-]+\/[\w.-]+$/.test(repo)) return null;
       const id = typeof model === 'string' && model ? model : hfModelId(repo);
       try {
@@ -746,7 +746,7 @@ ipcMain.handle('lmx:videoPrefs', (e, p: unknown) => {
       }
     });
 
-    ipcMain.handle('lmx:hubAdd', async (e, repo: unknown, variant: unknown, model: unknown) => {
+    ipcMain.handle('blood:hubAdd', async (e, repo: unknown, variant: unknown, model: unknown) => {
       if (!fromOurUI(e.senderFrame?.url) || typeof repo !== 'string' || typeof variant !== 'string') return { ok: false, error: 'bad request' };
       const id = typeof model === 'string' && model ? model : hfModelId(repo);
       try {
@@ -763,7 +763,7 @@ ipcMain.handle('lmx:videoPrefs', (e, p: unknown) => {
     });
 
     const badPick = (error: string) => ({ ok: false, error, missing: [], incomplete: [] });
-    ipcMain.handle('lmx:localPick', async (e) => {
+    ipcMain.handle('blood:localPick', async (e) => {
       if (!fromOurUI(e.senderFrame?.url) || !win) return badPick('bad request');
       try {
         const r = await dialog.showOpenDialog(win, { title: 'Choose a Qwen 4 model file', filters: [{ name: 'GGUF models', extensions: ['gguf'] }], properties: ['openFile'] });
@@ -773,38 +773,38 @@ ipcMain.handle('lmx:videoPrefs', (e, p: unknown) => {
         return badPick(err instanceof Error ? err.message : String(err));
       }
     });
-    ipcMain.handle('lmx:localVerify', (e, token: unknown) => {
+    ipcMain.handle('blood:localVerify', (e, token: unknown) => {
       if (!fromOurUI(e.senderFrame?.url) || typeof token !== 'string') return { ok: false, cancelled: false, error: 'bad request' };
       return localModels.verify(token, (p) => toUI({ type: 'local_verify', ...p }));
     });
-    ipcMain.handle('lmx:localCancel', (e, token: unknown) => fromOurUI(e.senderFrame?.url) && typeof token === 'string' && localModels.cancel(token));
+    ipcMain.handle('blood:localCancel', (e, token: unknown) => fromOurUI(e.senderFrame?.url) && typeof token === 'string' && localModels.cancel(token));
     const unloadLocal = async (id: string) => {
       if (loadedModel !== id && wantedModel !== id) return;
       engine?.send({ type: 'unload' });
       await new Promise((r) => setTimeout(r, 1500));
     };
-    ipcMain.handle('lmx:localAdd', async (e, token: unknown, name: unknown) => {
+    ipcMain.handle('blood:localAdd', async (e, token: unknown, name: unknown) => {
       if (!fromOurUI(e.senderFrame?.url) || typeof token !== 'string') return { ok: false, error: 'bad request' };
       return localModels.add(token, name, unloadLocal);
     });
-    ipcMain.handle('lmx:localList', (e) => (fromOurUI(e.senderFrame?.url) ? localModels.list() : null));
-    ipcMain.handle('lmx:localRename', (e, id: unknown, name: unknown) => {
+    ipcMain.handle('blood:localList', (e) => (fromOurUI(e.senderFrame?.url) ? localModels.list() : null));
+    ipcMain.handle('blood:localRename', (e, id: unknown, name: unknown) => {
       if (!fromOurUI(e.senderFrame?.url) || typeof id !== 'string') return { ok: false, error: 'bad request' };
       return localModels.rename(id, name);
     });
-    ipcMain.handle('lmx:localRemove', async (e, id: unknown) => {
+    ipcMain.handle('blood:localRemove', async (e, id: unknown) => {
       if (!fromOurUI(e.senderFrame?.url) || typeof id !== 'string') return { ok: false, error: 'bad request' };
       if (localModels.find(id)) await unloadLocal(id);
       return localModels.remove(id);
     });
-    ipcMain.handle('lmx:localReveal', (e, id: unknown) => {
+    ipcMain.handle('blood:localReveal', (e, id: unknown) => {
       const m = fromOurUI(e.senderFrame?.url) && typeof id === 'string' ? localModels.find(id) : null;
       if (!m || !fsSync.existsSync(m.path)) return false;
       shell.showItemInFolder(m.path);
       return true;
     });
 
-    ipcMain.handle('lmx:download', async (e, req: unknown) => {
+    ipcMain.handle('blood:download', async (e, req: unknown) => {
       if (!fromOurUI(e.senderFrame?.url) || !req || typeof req !== 'object') return false;
       const { action, model, variant } = req as { action?: unknown; model?: unknown; variant?: unknown };
       if (typeof model !== 'string' || typeof variant !== 'string' || !downloads.find(model, variant)) return false;
@@ -815,7 +815,7 @@ ipcMain.handle('lmx:videoPrefs', (e, p: unknown) => {
       return true;
     });
 
-    ipcMain.handle('lmx:theme', (e, colors: unknown) => {
+    ipcMain.handle('blood:theme', (e, colors: unknown) => {
       if (!fromOurUI(e.senderFrame?.url) || !win || !colors || typeof colors !== 'object') return false;
       const { bar, symbols, back } = colors as Record<string, unknown>;
       if (!isColor(bar) || !isColor(symbols) || !isColor(back)) return false;
@@ -824,7 +824,7 @@ ipcMain.handle('lmx:videoPrefs', (e, p: unknown) => {
       return true;
     });
 
-    ipcMain.handle('lmx:agentSettings', (e, patch: unknown) => {
+    ipcMain.handle('blood:agentSettings', (e, patch: unknown) => {
       if (!fromOurUI(e.senderFrame?.url)) return null;
       if (patch && typeof patch === 'object') {
         const p = patch as { browser?: unknown; search?: unknown; workspace?: unknown };
@@ -838,21 +838,21 @@ ipcMain.handle('lmx:videoPrefs', (e, p: unknown) => {
       return { browser: settings.get('agentBrowser'), search: settings.get('agentSearch'), workspace: workspace() };
     });
 
-    ipcMain.handle('lmx:perf', async (e, patch: unknown) => {
+    ipcMain.handle('blood:perf', async (e, patch: unknown) => {
       if (!fromOurUI(e.senderFrame?.url)) return null;
       const want = (patch as { maxSpeed?: unknown } | null)?.maxSpeed;
       if (typeof want === 'boolean') await control.apply(specOf('maxSpeed')!, want);
       return { maxSpeed: settings.get('maxSpeed') };
     });
 
-    ipcMain.handle('lmx:localApi', async (e, patch: unknown) => {
+    ipcMain.handle('blood:localApi', async (e, patch: unknown) => {
       if (!fromOurUI(e.senderFrame?.url)) return null;
       const want = (patch as { enabled?: unknown } | null)?.enabled;
       if (typeof want === 'boolean') await control.switchApi(want);
       return apiInfo();
     });
 
-    ipcMain.handle('lmx:prefsOpen', (e, mine: unknown) => {
+    ipcMain.handle('blood:prefsOpen', (e, mine: unknown) => {
       if (!fromOurUI(e.senderFrame?.url)) return null;
       const had = settings.prefs();
       const lacks = Object.entries(cleanPrefs(mine)).filter(([k]) => !Object.hasOwn(had, k));
@@ -865,7 +865,7 @@ ipcMain.handle('lmx:videoPrefs', (e, p: unknown) => {
       }
       return settings.prefs();
     });
-    ipcMain.handle('lmx:prefSet', (e, key: unknown, value: unknown) => {
+    ipcMain.handle('blood:prefSet', (e, key: unknown, value: unknown) => {
       const ok = fromOurUI(e.senderFrame?.url) && !wiping ? cleanPrefs({ [String(key)]: value }) : {};
       if (!Object.keys(ok).length) return false;
       if (Object.entries(ok).every(([k, v]) => settings.prefs()[k] === v)) return true;
@@ -873,7 +873,7 @@ ipcMain.handle('lmx:videoPrefs', (e, p: unknown) => {
       return true;
     });
 
-    ipcMain.handle('lmx:addToOpencode', async (e) => {
+    ipcMain.handle('blood:addToOpencode', async (e) => {
       if (!fromOurUI(e.senderFrame?.url)) return null;
       const url = apiServer.status.url;
       const running = () => apiServer.status.state === 'on' && apiServer.status.url === url;
@@ -885,23 +885,23 @@ ipcMain.handle('lmx:videoPrefs', (e, p: unknown) => {
       return addToOpencode(url, models, undefined, apiServer.running?.options.context ?? 32768);
     });
 
-    ipcMain.handle('lmx:chooseWorkspace', async (e) => {
+    ipcMain.handle('blood:chooseWorkspace', async (e) => {
       if (!fromOurUI(e.senderFrame?.url) || !win) return null;
       const r = await dialog.showOpenDialog(win, { title: 'Choose the folder the agent works in', defaultPath: workspace(), properties: ['openDirectory', 'createDirectory'] });
       if (r.canceled || !r.filePaths[0]) return null;
       return r.filePaths[0];
     });
 
-    ipcMain.handle('lmx:showAgentBrowser', (e) => fromOurUI(e.senderFrame?.url));
+    ipcMain.handle('blood:showAgentBrowser', (e) => fromOurUI(e.senderFrame?.url));
 
-    ipcMain.handle('lmx:blobPut', (e, id: unknown, data: unknown) => {
+    ipcMain.handle('blood:blobPut', (e, id: unknown, data: unknown) => {
       if (!fromOurUI(e.senderFrame?.url) || typeof id !== 'string' || !BLOB_ID.test(id) || typeof data !== 'string') return false;
       if (vault.state().enabled && !vault.state().unlocked) return false;
       fsSync.mkdirSync(BLOB_DIR(), { recursive: true });
       fsSync.writeFileSync(path.join(BLOB_DIR(), `${id}.bin`), vault.seal(Buffer.from(data, 'utf8')));
       return true;
     });
-    ipcMain.handle('lmx:blobGet', (e, id: unknown) => {
+    ipcMain.handle('blood:blobGet', (e, id: unknown) => {
       if (!fromOurUI(e.senderFrame?.url) || typeof id !== 'string' || !BLOB_ID.test(id)) return null;
       try {
         return vault.open(fsSync.readFileSync(path.join(BLOB_DIR(), `${id}.bin`)))?.toString('utf8') ?? null;
@@ -909,20 +909,20 @@ ipcMain.handle('lmx:videoPrefs', (e, p: unknown) => {
         return null;
       }
     });
-    ipcMain.handle('lmx:blobDrop', (e, ids: unknown) => {
+    ipcMain.handle('blood:blobDrop', (e, ids: unknown) => {
       if (!fromOurUI(e.senderFrame?.url) || !Array.isArray(ids)) return false;
       for (const id of ids) if (typeof id === 'string' && BLOB_ID.test(id)) fsSync.rmSync(path.join(BLOB_DIR(), `${id}.bin`), { force: true });
       return true;
     });
 
     let lastUpdate: UpdateInfo | null = null;
-    ipcMain.handle('lmx:version', (e) => (fromOurUI(e.senderFrame?.url) ? version() : null));
-    ipcMain.handle('lmx:updateCheck', async (e) => {
+    ipcMain.handle('blood:version', (e) => (fromOurUI(e.senderFrame?.url) ? version() : null));
+    ipcMain.handle('blood:updateCheck', async (e) => {
       if (!fromOurUI(e.senderFrame?.url)) return null;
       lastUpdate = await checkUpdate();
       return lastUpdate;
     });
-    ipcMain.handle('lmx:updateInstall', async (e) => {
+    ipcMain.handle('blood:updateInstall', async (e) => {
       if (!fromOurUI(e.senderFrame?.url) || !lastUpdate) return 'Check for updates first.';
       const was = process.platform === 'win32' ? apiServer.running : null;
       if (was?.alone) await apiServer.stop();
@@ -931,40 +931,40 @@ ipcMain.handle('lmx:videoPrefs', (e, p: unknown) => {
       return error;
     });
 
-    ipcMain.handle('lmx:pickFiles', async (e) => {
+    ipcMain.handle('blood:pickFiles', async (e) => {
       if (!fromOurUI(e.senderFrame?.url) || !win) return [];
       const r = await dialog.showOpenDialog(win, { title: 'Add files to the chat', properties: ['openFile', 'multiSelections'] });
       if (r.canceled) return [];
       return r.filePaths.slice(0, 20).map(readAttachment);
     });
 
-    ipcMain.handle('lmx:skills', (e) => (fromOurUI(e.senderFrame?.url) ? skills.list() : null));
-  ipcMain.handle('lmx:skillPick', async (e) => {
+    ipcMain.handle('blood:skills', (e) => (fromOurUI(e.senderFrame?.url) ? skills.list() : null));
+  ipcMain.handle('blood:skillPick', async (e) => {
     if (!fromOurUI(e.senderFrame?.url) || !win) return null;
     const r = await dialog.showOpenDialog(win, { title: 'Choose a skill file', filters: [{ name: 'Skill files', extensions: ['md', 'markdown', 'mdx', 'txt'] }], properties: ['openFile', 'multiSelections'] });
     return r.canceled ? null : r.filePaths.slice(0, 20);
   });
-  ipcMain.handle('lmx:skillImport', (e, p: unknown) => (fromOurUI(e.senderFrame?.url) && typeof p === 'string' ? skills.add(p) : null));
-  ipcMain.handle('lmx:skillTexts', (e, ids: unknown) => (fromOurUI(e.senderFrame?.url) && Array.isArray(ids) ? skills.texts(ids.filter((x): x is string => typeof x === 'string').slice(0, 20)) : null));
-  ipcMain.handle('lmx:skillRemove', async (e, id: unknown) => {
+  ipcMain.handle('blood:skillImport', (e, p: unknown) => (fromOurUI(e.senderFrame?.url) && typeof p === 'string' ? skills.add(p) : null));
+  ipcMain.handle('blood:skillTexts', (e, ids: unknown) => (fromOurUI(e.senderFrame?.url) && Array.isArray(ids) ? skills.texts(ids.filter((x): x is string => typeof x === 'string').slice(0, 20)) : null));
+  ipcMain.handle('blood:skillRemove', async (e, id: unknown) => {
     const dir = fromOurUI(e.senderFrame?.url) && typeof id === 'string' ? skills.folder(id) : null;
     if (!dir || !fsSync.existsSync(dir)) return false;
     await shell.trashItem(dir).catch(() => fs.rm(dir, { recursive: true, force: true }));
     return !fsSync.existsSync(dir);
   });
-  ipcMain.handle('lmx:readFiles', (e, paths: unknown) => {
+  ipcMain.handle('blood:readFiles', (e, paths: unknown) => {
       if (!fromOurUI(e.senderFrame?.url) || !Array.isArray(paths)) return [];
       return paths.filter((p): p is string => typeof p === 'string' && path.isAbsolute(p)).slice(0, 20).map(readAttachment);
     });
 
-    ipcMain.handle('lmx:lockState', (e) => (fromOurUI(e.senderFrame?.url) ? vault.state() : null));
-    ipcMain.handle('lmx:unlock', (e, pin: unknown) => {
+    ipcMain.handle('blood:lockState', (e) => (fromOurUI(e.senderFrame?.url) ? vault.state() : null));
+    ipcMain.handle('blood:unlock', (e, pin: unknown) => {
       if (!fromOurUI(e.senderFrame?.url) || !validPin(pin)) return { ok: false, left: vault.state().max - vault.state().fails, wipe: false };
       const r = vault.unlock(pin);
       if (!r.ok && r.wipe) setTimeout(() => void panic(), 900);
       return r;
     });
-    ipcMain.handle('lmx:lockEnable', (e, pin: unknown, data: unknown, plain: unknown) => {
+    ipcMain.handle('blood:lockEnable', (e, pin: unknown, data: unknown, plain: unknown) => {
       if (!fromOurUI(e.senderFrame?.url) || !validPin(pin) || !data || typeof data !== 'object') return false;
       vault.enable(pin, data as Record<string, unknown>, blobFiles());
       dropBook();
@@ -978,18 +978,18 @@ ipcMain.handle('lmx:videoPrefs', (e, p: unknown) => {
       }, 1600);
       return true;
     });
-    ipcMain.handle('lmx:bookLoad', (e) => {
+    ipcMain.handle('blood:bookLoad', (e) => {
       if (!fromOurUI(e.senderFrame?.url) || vault.state().enabled) return null;
       return loadBook();
     });
-    ipcMain.handle('lmx:bookSave', (e, text: unknown) => {
+    ipcMain.handle('blood:bookSave', (e, text: unknown) => {
       if (!fromOurUI(e.senderFrame?.url) || typeof text !== 'string' || vault.state().enabled) return false;
       return saveBook(text);
     });
-    ipcMain.on('lmx:bookSaveNow', (e, text: unknown) => {
+    ipcMain.on('blood:bookSaveNow', (e, text: unknown) => {
       e.returnValue = fromOurUI(e.senderFrame?.url) && typeof text === 'string' && !vault.state().enabled ? saveBook(text) : false;
     });
-    ipcMain.handle('lmx:lsRestore', (e) => {
+    ipcMain.handle('blood:lsRestore', (e) => {
       if (!fromOurUI(e.senderFrame?.url)) return null;
       try {
         const v = JSON.parse(fsSync.readFileSync(RESTORE_FILE(), 'utf8')) as Record<string, string>;
@@ -999,30 +999,30 @@ ipcMain.handle('lmx:videoPrefs', (e, p: unknown) => {
         return null;
       }
     });
-    ipcMain.handle('lmx:lockDisable', (e, pin: unknown) => {
+    ipcMain.handle('blood:lockDisable', (e, pin: unknown) => {
       if (!fromOurUI(e.senderFrame?.url) || !validPin(pin)) return { ok: false, left: 0, wipe: false };
       const r = vault.disable(pin, blobFiles(), (data) => saveBook(JSON.stringify(data)));
       if (!r.ok && r.wipe) setTimeout(() => void panic(), 900);
       return r;
     });
-    ipcMain.handle('lmx:vaultSave', (e, data: unknown) => {
+    ipcMain.handle('blood:vaultSave', (e, data: unknown) => {
       if (!fromOurUI(e.senderFrame?.url) || !data || typeof data !== 'object') return false;
       return vault.save(data as Record<string, unknown>);
     });
-    ipcMain.handle('lmx:lockNow', (e) => {
+    ipcMain.handle('blood:lockNow', (e) => {
       if (!fromOurUI(e.senderFrame?.url) || !vault.state().enabled) return false;
       vault.lock();
       agentBrowser.close();
       win?.webContents.reload();
       return true;
     });
-    ipcMain.handle('lmx:panic', async (e) => {
+    ipcMain.handle('blood:panic', async (e) => {
       if (!fromOurUI(e.senderFrame?.url)) return null;
       return panic();
     });
 
     let awake = -1;
-    ipcMain.handle('lmx:keepAwake', (e, on: unknown) => {
+    ipcMain.handle('blood:keepAwake', (e, on: unknown) => {
       if (!fromOurUI(e.senderFrame?.url)) return false;
       if (on === true && awake < 0) awake = powerSaveBlocker.start('prevent-app-suspension');
       if (on !== true && awake >= 0) {
@@ -1032,25 +1032,25 @@ ipcMain.handle('lmx:videoPrefs', (e, p: unknown) => {
       return true;
     });
 
-    ipcMain.handle('lmx:browserBounds', (e, r: unknown) => {
+    ipcMain.handle('blood:browserBounds', (e, r: unknown) => {
       if (!fromOurUI(e.senderFrame?.url) || !win) return false;
       const ok = r && typeof r === 'object' && ['x', 'y', 'width', 'height'].every((k) => typeof (r as Record<string, unknown>)[k] === 'number');
       agentBrowser.show(ok ? { x: Math.round((r as Electron.Rectangle).x), y: Math.round((r as Electron.Rectangle).y), width: Math.round((r as Electron.Rectangle).width), height: Math.round((r as Electron.Rectangle).height) } : null);
       return true;
     });
 
-    ipcMain.handle('lmx:browserNav', (e, action: unknown, arg: unknown) => {
+    ipcMain.handle('blood:browserNav', (e, action: unknown, arg: unknown) => {
       if (!fromOurUI(e.senderFrame?.url) || typeof action !== 'string') return false;
       return agentBrowser.userNav(action, typeof arg === 'number' || typeof arg === 'string' ? arg : undefined);
     });
 
-    ipcMain.handle('lmx:showItem', (e, p: unknown) => {
+    ipcMain.handle('blood:showItem', (e, p: unknown) => {
       if (!fromOurUI(e.senderFrame?.url) || typeof p !== 'string' || !fsSync.existsSync(p)) return false;
       shell.showItemInFolder(p);
       return true;
     });
 
-    ipcMain.handle('lmx:pcPermission', (e) => {
+    ipcMain.handle('blood:pcPermission', (e) => {
       if (!fromOurUI(e.senderFrame?.url)) return null;
       const mac = process.platform === 'darwin';
       return {
@@ -1061,7 +1061,7 @@ ipcMain.handle('lmx:videoPrefs', (e, p: unknown) => {
       };
     });
 
-    ipcMain.handle('lmx:pcPermissionAsk', async (e, kind: unknown) => {
+    ipcMain.handle('blood:pcPermissionAsk', async (e, kind: unknown) => {
       if (!fromOurUI(e.senderFrame?.url) || process.platform !== 'darwin') return false;
       const pane = (p: string) => void shell.openExternal(`x-apple.systempreferences:com.apple.preference.security?${p}`);
       if (kind === 'accessibility') {
@@ -1083,7 +1083,7 @@ ipcMain.handle('lmx:videoPrefs', (e, p: unknown) => {
       return false;
     });
 
-    ipcMain.handle('lmx:pcVoice', (e, cfg: unknown) => {
+    ipcMain.handle('blood:pcVoice', (e, cfg: unknown) => {
       if (!fromOurUI(e.senderFrame?.url) || !cfg || typeof cfg !== 'object') return false;
       const c = cfg as { whisper?: unknown; lang?: unknown; mic?: unknown; gen?: { model?: unknown; variant?: unknown; context?: unknown; turbo?: unknown; think_limit?: unknown } };
       const g = c.gen ?? {};
@@ -1102,7 +1102,7 @@ ipcMain.handle('lmx:videoPrefs', (e, p: unknown) => {
       });
     });
 
-    ipcMain.handle('lmx:openMediaDir', async (e, kind: unknown) => {
+    ipcMain.handle('blood:openMediaDir', async (e, kind: unknown) => {
       if (!fromOurUI(e.senderFrame?.url) || (kind !== 'videos' && kind !== 'images')) return false;
       const dir = kind === 'videos' ? videosDir() : imagesDir();
       try {
@@ -1113,7 +1113,7 @@ ipcMain.handle('lmx:videoPrefs', (e, p: unknown) => {
       return (await shell.openPath(dir)) === '';
     });
 
-    ipcMain.handle('lmx:openLink', async (e, url: unknown) => {
+    ipcMain.handle('blood:openLink', async (e, url: unknown) => {
       if (!fromOurUI(e.senderFrame?.url) || typeof url !== 'string' || url.length > 8000) return false;
       try {
         const to = new URL(url);
@@ -1125,13 +1125,13 @@ ipcMain.handle('lmx:videoPrefs', (e, p: unknown) => {
       }
     });
 
-    ipcMain.handle('lmx:copy', (e, text: unknown) => {
+    ipcMain.handle('blood:copy', (e, text: unknown) => {
       if (!fromOurUI(e.senderFrame?.url) || typeof text !== 'string' || text.length > 8_000_000) return false;
       clipboard.writeText(text);
       return true;
     });
 
-    ipcMain.handle('lmx:reveal', async (e, req: unknown) => {
+    ipcMain.handle('blood:reveal', async (e, req: unknown) => {
       if (!fromOurUI(e.senderFrame?.url) || !req || typeof req !== 'object') return false;
       const { model, variant } = req as { model?: unknown; variant?: unknown };
       if (typeof model !== 'string' || typeof variant !== 'string') return false;
@@ -1141,7 +1141,7 @@ ipcMain.handle('lmx:videoPrefs', (e, p: unknown) => {
       return (await shell.openPath(target)) === '';
     });
 
-    ipcMain.handle('lmx:chooseModelsDir', async (e) => {
+    ipcMain.handle('blood:chooseModelsDir', async (e) => {
       if (!fromOurUI(e.senderFrame?.url) || !win) return null;
       if (downloads.busy()) return { dir: modelsDir(), error: 'Pause downloads before changing the model folder.' };
       const r = await dialog.showOpenDialog(win, { title: 'Choose a folder for model files', defaultPath: modelsDir(), properties: ['openDirectory', 'createDirectory'] });
@@ -1156,7 +1156,7 @@ ipcMain.handle('lmx:videoPrefs', (e, p: unknown) => {
 
     downloads.on('state', (s) => toUI({ type: 'download', ...s }));
 
-    ipcMain.handle('lmx:setIcon', (e, dataUrl: unknown) => {
+    ipcMain.handle('blood:setIcon', (e, dataUrl: unknown) => {
       if (!fromOurUI(e.senderFrame?.url) || !win) return false;
       if (typeof dataUrl !== 'string' || !dataUrl.startsWith('data:image/png;base64,') || dataUrl.length > 2_000_000) return false;
       const img = nativeImage.createFromDataURL(dataUrl);
@@ -1172,7 +1172,7 @@ ipcMain.handle('lmx:videoPrefs', (e, p: unknown) => {
 
   app.on('web-contents-created', (_e, contents) => {
     contents.on('will-navigate', (ev, url) => {
-      const web = contents.session === session.fromPartition('persist:lmx-agent');
+      const web = contents.session === session.fromPartition('persist:blood-agent');
       const open = /^https?:/i.test(url) || (/^file:/i.test(url) && /^file:/i.test(contents.getURL()));
       if (web ? !open : !url.startsWith(ORIGIN + '/')) ev.preventDefault();
     });

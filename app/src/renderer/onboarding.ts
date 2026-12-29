@@ -46,20 +46,20 @@ export function runOnboarding(root: HTMLElement, startAt: Step, onDone: (r: Onbo
         h('div', { class: 'hero-logo' }, logo(64)),
         h('h1', { class: 'hero-title' }, 'Welcome to BloodRunner'),
         h('p', { class: 'lead' },
-          mac ? 'Run large AI models privately on the Mac you already have. BloodRunner adapts to your chip and how much memory it has.' : 'Run large AI models privately on the PC you already have. BloodRunner is tuned for the most common setup — an 8GB graphics card and 16GB of RAM — and adapts to yours.'),
+          mac ? 'Run large AI models privately on the Mac you already have. BloodRunner adapts to your chip and how much memory it has.' : 'Run large AI models privately on the PC you already have. BloodRunner is tuned for the most common setup, an 8GB graphics card and 16GB of RAM, and adapts to yours.'),
         h('div', { class: 'feature-row' },
           feature('gpu', mac ? 'Built for Apple Silicon' : 'Built for 8GB GPUs', 'Smart loading runs big models on everyday hardware.'),
           feature('gauge', 'Tuned to your hardware', 'A quick speed test finds the best setup for you.'),
           feature('layers', 'Private & offline', `Models run on your ${PC}, and your chats stay there.`),
         ),
         h('div', { class: 'actions' },
-          h('button', { class: 'btn btn-primary btn-lg', onclick: () => show('scan') }, 'Scan my hardware', icon('arrowRight', 18)),
+          h('button', { class: 'btn btn-primary btn-lg', onclick: () => show('scan') }, 'Check my vitals', icon('arrowRight', 18)),
         ),
       ),
     );
   }
 
-  const mac = window.lmx.platform === 'darwin';
+  const mac = window.blood.platform === 'darwin';
   const afterLock: Step = mac ? 'access' : 'ready';
 
   function feature(ic: string, title: string, text: string) {
@@ -82,9 +82,9 @@ export function runOnboarding(root: HTMLElement, startAt: Step, onDone: (r: Onbo
     addRow('vrambw', 'layers', mac ? 'Graphics memory speed' : 'VRAM speed');
     addRow('pcie', 'link', mac ? 'Copy speed to graphics' : 'GPU link (PCIe upload)');
     const bar = h('div', { class: 'progress-fill' });
-    const status = h('div', { class: 'scan-status' }, 'Reading your hardware…');
+    const status = h('div', { class: 'scan-status' }, 'Reading its vitals…');
     body.append(
-      h('div', { class: 'panel-head' }, h('h2', null, `Getting to know your ${PC}`), h('p', { class: 'sub' }, 'A few seconds of quick measurements. Nothing leaves your computer.')),
+      h('div', { class: 'panel-head' }, h('h2', null, `Checking the vitals of your ${PC}`), h('p', { class: 'sub' }, 'A few seconds of quick measurements. Nothing leaves your computer.')),
       h('div', { class: 'card scan-card' }, list, h('div', { class: 'progress' }, bar), status),
     );
 
@@ -143,7 +143,7 @@ export function runOnboarding(root: HTMLElement, startAt: Step, onDone: (r: Onbo
         await sleep(650);
         show('pc');
       } catch (e) {
-        status.textContent = `Scan failed: ${(e as Error).message}`;
+        status.textContent = `The check failed: ${(e as Error).message}`;
         status.classList.add('error');
         body.append(h('div', { class: 'actions' }, h('button', { class: 'btn btn-ghost', onclick: () => show('scan') }, icon('refresh', 16), 'Try again')));
       }
@@ -166,7 +166,7 @@ export function runOnboarding(root: HTMLElement, startAt: Step, onDone: (r: Onbo
     body.append(
       h('div', { class: 'panel-head' },
         h('div', { class: `tier-badge ${t.primary_target ? 'target' : ''}` }, icon(t.gpu_class === 'cpu' ? 'cpu' : 'gpu', 16), t.headline, t.primary_target ? h('span', { class: 'tier-tag' }, 'Main target') : null),
-        h('h2', null, `Your ${PC}`),
+        h('h2', null, `The vitals of your ${PC}`),
         h('p', { class: 'sub' }, mac && g ? 'Your Mac shares its memory between the processor and the graphics, so BloodRunner keeps as much of the model as it can right on the GPU.' : blurb[t.gpu_class] ?? ''),
       ),
       h('div', { class: 'hw-grid' },
@@ -189,7 +189,7 @@ export function runOnboarding(root: HTMLElement, startAt: Step, onDone: (r: Onbo
           : hwCard('gpu', 'Graphics', 'None detected', [['Mode', 'CPU only']]),
       ),
       h('div', { class: 'card how' },
-        h('div', { class: 'how-title' }, icon('spark', 16), 'How BloodRunner will use it'),
+        h('div', { class: 'how-title' }, icon('spark', 16), 'How BloodRunner gets it pumping'),
         h('ul', null,
           g ? h('li', null, h('b', null, 'GPU: '), `${g.backend} · ${gpuKernelName(g.kernel_path)}`) : h('li', null, h('b', null, 'GPU: '), 'not used'),
           h('li', null, h('b', null, 'CPU: '), `${kernelName(hw.cpu.kernel_path)} expert kernels on ${hw.cpu.perf_cores} performance cores`),
@@ -201,7 +201,7 @@ export function runOnboarding(root: HTMLElement, startAt: Step, onDone: (r: Onbo
         ? [h('div', { class: 'tips' }, ...plan.warnings.map((w) => h('div', { class: `tip tip-${w.level}` }, icon(w.level === 'warn' ? 'alert' : 'info', 16), h('div', null, h('div', { class: 'tip-title' }, w.title), h('div', { class: 'tip-text' }, w.text)))))]
         : []),
       h('div', { class: 'actions' },
-        h('button', { class: 'btn btn-ghost', onclick: () => show('scan') }, icon('refresh', 16), 'Re-scan'),
+        h('button', { class: 'btn btn-ghost', onclick: () => show('scan') }, icon('refresh', 16), 'Check again'),
         h('button', { class: 'btn btn-primary', onclick: () => show('theme') }, 'Continue', icon('arrowRight', 16)),
       ),
     );
@@ -319,13 +319,13 @@ export function runOnboarding(root: HTMLElement, startAt: Step, onDone: (r: Onbo
 
   function lock() {
     const on = store.vaultOn();
-    const status = h('div', { class: 'lock-status' }, on ? `App lock is on. Your chats and jobs are encrypted on this ${PC}.` : '');
+    const status = h('div', { class: 'lock-status' }, on ? `The blood seal is on. Your chats and pulses are encrypted on this ${PC}.` : '');
     body.append(
-      h('div', { class: 'panel-head' }, h('div', { class: 'lock-hero' }, icon('lock', 28)), h('h2', null, 'Lock it with a PIN'), h('p', { class: 'sub' }, `Optional. With a PIN, your chats and jobs are encrypted on this ${PC} (AES-256), and BloodRunner asks for the PIN when it starts. Three wrong PINs erase everything.`)),
+      h('div', { class: 'panel-head' }, h('div', { class: 'lock-hero' }, icon('lock', 28)), h('h2', null, 'Set a blood seal'), h('p', { class: 'sub' }, `Optional. The blood seal is a PIN lock: your chats and pulses are encrypted on this ${PC} (AES-256), and BloodRunner asks for the PIN when it starts. Three wrong PINs erase everything.`)),
       h('div', { class: 'card lock-points' },
-        h('div', null, icon('shield', 16), 'Encrypted chats and jobs, decrypted only in memory'),
+        h('div', null, icon('shield', 16), 'Encrypted chats and pulses, decrypted only in memory'),
         h('div', null, icon('lock', 16), 'Lock instantly from the sidebar'),
-        h('div', null, icon('alert', 16), 'Panic button in Settings erases everything'),
+        h('div', null, icon('alert', 16), '“Bleed out” in Settings erases everything'),
       ),
       status,
       h('div', { class: 'actions' },
@@ -333,7 +333,7 @@ export function runOnboarding(root: HTMLElement, startAt: Step, onDone: (r: Onbo
         on ? null : h('button', { class: 'btn btn-primary', onclick: async () => {
           const ok = await setupPin(async (pin) => {
             const data = store.secureData();
-            const done = await window.lmx.lockEnable(pin, data, store.plainSnapshot());
+            const done = await window.blood.lockEnable(pin, data, store.plainSnapshot());
             if (done) store.useVault(data);
             return done;
           });
@@ -355,11 +355,11 @@ export function runOnboarding(root: HTMLElement, startAt: Step, onDone: (r: Onbo
       h('div', { class: 'pcp-row' },
         h('span', { class: `pcp-dot ${ok ? 'ok' : ''}` }),
         h('div', { class: 'pcp-text' }, h('b', null, title), h('small', null, sub)),
-        ok ? h('span', { class: 'pcp-ok' }, 'Allowed') : h('button', { class: 'btn btn-sm', type: 'button', onclick: async () => { await window.lmx.pcPermissionAsk(kind); void check(); } }, label),
+        ok ? h('span', { class: 'pcp-ok' }, 'Allowed') : h('button', { class: 'btn btn-sm', type: 'button', onclick: async () => { await window.blood.pcPermissionAsk(kind); void check(); } }, label),
       );
     let last = '';
     const check = async () => {
-      const st = await window.lmx.pcPermission();
+      const st = await window.blood.pcPermission();
       if (!st || left) return;
       const mic = st.microphone === 'granted';
       const now = `${st.accessibility}|${st.microphone}`;

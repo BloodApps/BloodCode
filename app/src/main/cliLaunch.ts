@@ -50,7 +50,7 @@ const FLAGS = '--model M --variant V --context 64k --port N';
 /** What is true after Ctrl+C during the start. */
 async function startedAfterAll(link: ControlLink): Promise<string> {
   const api = (await link.run('status', {})).api;
-  if (api.state === 'on' || api.state === 'starting') return `The local API ${api.state === 'on' ? 'is running' : 'is still starting'} at ${clean(api.url)}. Stop it with: lmx launch --stop`;
+  if (api.state === 'on' || api.state === 'starting') return `The local API ${api.state === 'on' ? 'is running' : 'is still starting'} at ${clean(api.url)}. Stop it with: bloodrunner launch --stop`;
   return 'The local API was not started';
 }
 
@@ -79,7 +79,7 @@ export async function launch(c: Ctx): Promise<number> {
   const settings = await link.run('settings.list', {});
   const running = status.api.state === 'on' || status.api.state === 'starting';
   if (running && !f.plan && bare) {
-    c.show(status.api, () => [...apiLines(status.api), 'It already runs. To change it, stop it first with: lmx launch --stop']);
+    c.show(status.api, () => [...apiLines(status.api), 'It already runs. To change it, stop it first with: bloodrunner launch --stop']);
     return 0;
   }
   const current = rows.find((r) => r.active) ?? rows.find((r) => r.model === status.model && r.variant === status.variant);
@@ -102,7 +102,7 @@ export async function launch(c: Ctx): Promise<number> {
   } else {
     let found = current && installed(current) ? current : rows.find(installed);
     if (!found && f.plan) found = rows.find((r) => r.status === 'paused') ?? rows[0];
-    if (!found) throw new Failure(`No chat model is downloaded${c.d.tty ? '' : ' and there is no terminal to ask on'}; pass --model M --variant V --yes, or see lmx models`);
+    if (!found) throw new Failure(`No chat model is downloaded${c.d.tty ? '' : ' and there is no terminal to ask on'}; pass --model M --variant V --yes, or see bloodrunner models`);
     row = found;
   }
 
@@ -126,8 +126,8 @@ export async function launch(c: Ctx): Promise<number> {
       `  Context   ${plan.context ?? 'the default'}`,
       `  Idle      ${plan.idleMins === null ? 'the default' : plan.idleMins === 0 ? 'never unload' : `unload after ${plan.idleMins} min`}`,
       `  Address   http://127.0.0.1:${plan.port}/v1`,
-      ...(running ? [`  The local API already runs at ${clean(status.api.url)}. Changing it needs lmx launch --stop first.`] : []),
-      ...(installed(row) || typeof f.variant === 'string' ? [] : ['  It is not downloaded. Run lmx launch on a terminal to choose, or pass --model, --variant and --yes.']),
+      ...(running ? [`  The local API already runs at ${clean(status.api.url)}. Changing it needs bloodrunner launch --stop first.`] : []),
+      ...(installed(row) || typeof f.variant === 'string' ? [] : ['  It is not downloaded. Run bloodrunner launch on a terminal to choose, or pass --model, --variant and --yes.']),
       'Nothing was changed.',
     ]);
     return 0;
@@ -164,8 +164,8 @@ export async function launch(c: Ctx): Promise<number> {
     `Version  ${api.variant ? clean(api.variant) : 'chosen by the engine'}`,
     ...(api.context ? [`Context  ${api.context}`] : []),
     ...(api.note ? [clean(api.note)] : []),
-    'Next     lmx connect opencode',
-    'Stop     lmx launch --stop',
+    'Next     bloodrunner connect opencode',
+    'Stop     bloodrunner launch --stop',
   ]);
   return 0;
 }

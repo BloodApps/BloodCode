@@ -29,7 +29,7 @@
     <a class="brand" href="./"><svg viewBox="0 0 64 64" width="30" height="30" aria-hidden="true"><rect x="2" y="2" width="60" height="60" rx="14" fill="#141413"/><path fill="#fff" d="M46 10C49 20 53 28 53 36.5A15.5 15.5 0 0 1 22 37.5C22 27 38 21 46 10ZM10 27H20V32H10ZM13 37H18V42H13ZM10 47H22V52H10Z"/></svg>BloodRunner</a>
     <nav aria-label="Main">
       <a href="#how">How it works</a>
-      <a href="#api">Local API</a>
+      <a href="#api">Bloodline</a>
       <a href="#build">Build</a>
       <a href="#contribute">Contribute</a>
     </nav>
@@ -61,7 +61,7 @@
       <div><dt>Chat</dt><dd>Attach documents and code, choose how long the model thinks, and see the speed of every reply.</dd></div>
       <div><dt>Work with tools</dt><dd>Let the model read and edit files in a folder you choose, run commands and use a browser.</dd></div>
       <div><dt>Make images and videos</dt><dd>Create pictures with Qwen-Image-2.1 Turbo. Qwen 4 makes videos by writing them as code.</dd></div>
-      <div><dt>Keep it private</dt><dd>There is no account and no cloud. A PIN can encrypt your chats and jobs on disk.</dd></div>
+      <div><dt>Keep it private</dt><dd>There is no account and no cloud. A PIN can encrypt your chats and pulses on disk.</dd></div>
     </dl>
     <p><a href="https://github.com/jonathansigg/BloodRunner/blob/main/docs/features.md">See all features</a></p>
   </section>
@@ -93,20 +93,20 @@
   </section>
 
   <section class="wrap" id="api" aria-labelledby="api-title">
-    <h2 id="api-title">Local API and lmx</h2>
+    <h2 id="api-title">Bloodline: the local API</h2>
     <div class="split">
       <div>
-        <p class="lead">Other programs on your PC can use your models through an OpenAI-compatible address.</p>
-        <p>Start it in Settings, or with <code>lmx</code>, the command line of BloodRunner. If the model is not downloaded yet, <code>lmx</code> asks first.</p>
+        <p class="lead">The bloodline connects other programs to your models. They can use them through an OpenAI-compatible address.</p>
+        <p>Start it in Settings, or with <code>bloodrunner</code>, the command line of BloodRunner. If the model is not downloaded yet, <code>bloodrunner</code> asks first.</p>
         <p>The API listens on your own computer only and has no password. It loads its own copy of the model.</p>
         <ul class="links">
           <li><a href="https://github.com/jonathansigg/BloodRunner/blob/main/docs/local-api.md">Local API guide</a></li>
-          <li><a href="https://github.com/jonathansigg/BloodRunner/blob/main/docs/lmx.md">lmx command reference</a></li>
+          <li><a href="https://github.com/jonathansigg/BloodRunner/blob/main/docs/cli.md">bloodrunner command reference</a></li>
         </ul>
       </div>
       <div class="codes">
         <h3 id="c1">Start the API</h3>
-        <pre tabindex="0" aria-labelledby="c1"><code>lmx launch --model qwen4-35b-a3b --context 32k</code></pre>
+        <pre tabindex="0" aria-labelledby="c1"><code>bloodrunner launch --model qwen4-35b-a3b --context 32k</code></pre>
         <h3 id="c2">Send a message</h3>
         <pre tabindex="0" aria-labelledby="c2"><code>curl http://127.0.0.1:8787/v1/chat/completions \
   -H "Content-Type: application/json" \
@@ -116,7 +116,7 @@
       {"role": "user", "content": "Hello"}
     ]
   }'</code></pre>
-        <p class="note">8787 is the default port. <code>lmx launch --status</code> shows the address in use.</p>
+        <p class="note">8787 is the default port. <code>bloodrunner launch --status</code> shows the address in use.</p>
       </div>
     </div>
     <a class="shot-link" href="img/settings-api.webp"><img class="shot" src="img/settings-api.webp" width="1920" height="1200" loading="lazy" decoding="async" alt="BloodRunner settings with the local API switched on. It runs at 127.0.0.1, port 8787."></a>
@@ -125,7 +125,7 @@
   <section class="wrap" id="build" aria-labelledby="build-title">
     <h2 id="build-title">Build from source</h2>
     <p class="lead">On Linux, one command downloads the source, builds the app and installs it.</p>
-    <pre tabindex="0" aria-label="Linux build command"><code>curl -fsSL https://github.com/jonathansigg/BloodRunner/raw/main/install.sh | LMX_FROM_SOURCE=1 sh</code></pre>
+    <pre tabindex="0" aria-label="Linux build command"><code>curl -fsSL https://github.com/jonathansigg/BloodRunner/raw/main/install.sh | BLOOD_FROM_SOURCE=1 sh</code></pre>
     <p>You need <code>unzip</code> and a C compiler. The script also gets Rust, Node.js and glslang if they are missing.</p>
     <p><a href="https://github.com/jonathansigg/BloodRunner/blob/main/docs/building.md">Build guide for all systems</a></p>
   </section>

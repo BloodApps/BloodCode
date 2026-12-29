@@ -85,7 +85,9 @@ function runs(values: number[]): [number, number][] {
 }
 
 function videoEntry(v: VideoTrack): Uint8Array {
-  const compressor = [9, ...str('lmx-video'), ...zeros(22)];
+  // Always 32 bytes: the length of the name, the name, and zeros.
+  const name = str('blood-video');
+  const compressor = [name.length, ...name, ...zeros(31 - name.length)];
   const head = [zeros(6), u16(1), zeros(16), u16(v.w), u16(v.h), u32(0x00480000), u32(0x00480000), zeros(4), u16(1), compressor, u16(0x18), u16(0xffff)];
   if (v.codec === 'avc') return box('avc1', ...head, box('avcC', v.config));
   return box('vp09', ...head, full('vpcC', 1, 0, v.config));

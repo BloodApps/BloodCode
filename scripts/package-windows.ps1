@@ -15,12 +15,12 @@ $ElectronVersion = '45.4.1'
 $pkg = Get-Content (Join-Path $Root 'app\package.json') -Raw | ConvertFrom-Json
 Write-Host "Packaging BloodRunner $($pkg.version) for Windows x64"
 
-$work = Join-Path ([System.IO.Path]::GetTempPath()) ("lmx-pack-" + [guid]::NewGuid().ToString('N').Substring(0, 8))
+$work = Join-Path ([System.IO.Path]::GetTempPath()) ("blood-pack-" + [guid]::NewGuid().ToString('N').Substring(0, 8))
 New-Item -ItemType Directory -Force $work | Out-Null
-$engineExe = Join-Path $Root 'engine\target\release\lmx-engine.exe'
+$engineExe = Join-Path $Root 'engine\target\release\blood-engine.exe'
 
 if (-not $SkipBuild) {
-  if (-not $env:LMX_GLSLANG -and $env:VULKAN_SDK) { $env:LMX_GLSLANG = 'glslang.exe', 'glslangValidator.exe' | ForEach-Object { Join-Path $env:VULKAN_SDK "Bin\$_" } | Where-Object { Test-Path $_ } | Select-Object -First 1 }
+  if (-not $env:BLOOD_GLSLANG -and $env:VULKAN_SDK) { $env:BLOOD_GLSLANG = 'glslang.exe', 'glslangValidator.exe' | ForEach-Object { Join-Path $env:VULKAN_SDK "Bin\$_" } | Where-Object { Test-Path $_ } | Select-Object -First 1 }
   $ErrorActionPreference = 'Continue'
   Push-Location (Join-Path $Root 'app')
   npm ci
@@ -30,14 +30,14 @@ if (-not $SkipBuild) {
   Pop-Location
   Push-Location (Join-Path $Root 'engine')
   $oldFlags = $env:CARGO_ENCODED_RUSTFLAGS
-  $env:CARGO_ENCODED_RUSTFLAGS = "--remap-path-prefix=$Root=lmx" + [char]0x1f + "--remap-path-prefix=$env:USERPROFILE=~"
+  $env:CARGO_ENCODED_RUSTFLAGS = "--remap-path-prefix=$Root=blood" + [char]0x1f + "--remap-path-prefix=$env:USERPROFILE=~"
   cargo build --release --target-dir (Join-Path $work 'target')
   $code = $LASTEXITCODE
   $env:CARGO_ENCODED_RUSTFLAGS = $oldFlags
   Pop-Location
   $ErrorActionPreference = 'Stop'
-  if ($code) { throw 'engine build failed (install the Vulkan SDK, or set LMX_GLSLANG to your glslang)' }
-  $engineExe = Join-Path $work 'target\release\lmx-engine.exe'
+  if ($code) { throw 'engine build failed (install the Vulkan SDK, or set BLOOD_GLSLANG to your glslang)' }
+  $engineExe = Join-Path $work 'target\release\blood-engine.exe'
 }
 
 if (-not $Electron) {
@@ -68,7 +68,7 @@ New-Item -ItemType Directory -Force $engDst | Out-Null
 Copy-Item $engineExe $engDst
 Copy-Item (Join-Path $Repo 'LICENSE') (Join-Path $stage 'LICENSE.txt')
 New-Item -ItemType Directory -Force (Join-Path $stage 'bin') | Out-Null
-Copy-Item (Join-Path $PSScriptRoot 'lmx.cmd') (Join-Path $stage 'bin')
+Copy-Item (Join-Path $PSScriptRoot 'bloodrunner.cmd') (Join-Path $stage 'bin')
 $uninstall = Join-Path $Repo 'uninstall.ps1'
 
 New-Item -ItemType Directory -Force $Out | Out-Null

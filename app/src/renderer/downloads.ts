@@ -18,13 +18,13 @@ export async function initDownloads(): Promise<void> {
     if (i >= 0) items[i] = s;
     else items.push(s);
     notifyDownloads();
-    if (s.status === 'done') void window.lmx.send({ type: 'hello' });
+    if (s.status === 'done') void window.blood.send({ type: 'hello' });
   });
   await refresh();
 }
 
 export async function refresh(): Promise<void> {
-  const r = await window.lmx.downloads();
+  const r = await window.blood.downloads();
   if (r) {
     items = r.items;
     folder = r.dir;
@@ -64,7 +64,7 @@ export function modelsFolder(): string {
 }
 
 export async function chooseFolder(): Promise<string | null> {
-  const r = await window.lmx.chooseModelsDir();
+  const r = await window.blood.chooseModelsDir();
   if (!r) return null;
   folder = r.dir;
   await refresh();
@@ -132,7 +132,7 @@ export function downloadPanel(model: string | null, opts: { removable?: boolean;
     const pct = s.total > 0 ? Math.min(100, (100 * s.done) / s.total) : 0;
     const active = running(s);
     const showBar = active || s.status === 'paused' || (s.status === 'error' && s.done > 0 && !s.room);
-    const act = (action: 'start' | 'pause' | 'remove') => void window.lmx.download(action, s.model, s.variant);
+    const act = (action: 'start' | 'pause' | 'remove') => void window.blood.download(action, s.model, s.variant);
     let button: HTMLElement | null = null;
     if (s.status === 'missing') button = h('button', { class: 'btn btn-primary btn-sm', onclick: () => act('start') }, icon('download', 15), 'Download');
     else if (active) button = h('button', { class: 'btn btn-ghost btn-sm', onclick: () => act('pause') }, 'Pause');

@@ -29,7 +29,7 @@ export function needRam(id: string, vid: string | null): number {
 }
 
 export function wontFit(id: string, vid: string | null, pc: { ram: number; vram: number }): string | null {
-  if (id === DEEP[0] && window.lmx.platform === 'darwin') return 'DeepSeek does not run on a Mac yet';
+  if (id === DEEP[0] && window.blood.platform === 'darwin') return 'DeepSeek does not run on a Mac yet';
   const need = needRam(id, vid);
   if (pc.ram + 1 < need) return `Won't fit this ${PC}: needs ${need} GB of RAM, this ${PC} has ${Math.round(pc.ram)} GB`;
   if (id === DEEP[0] && pc.vram + 0.5 < 8) return `Won't fit this ${PC}: needs a graphics card with 8 GB of memory`;
@@ -51,12 +51,12 @@ export function myTier(ramGb: number): number {
 }
 
 export function demoHw(hw: HwReport): HwReport {
-  if (!window.lmx.demo) return hw;
+  if (!window.blood.demo) return hw;
   const gpus = hw.gpus.map((g) => (g.index === hw.primary_gpu ? { ...g, name: 'Radeon RX 7600', vram_gb: 8, usable_vram_gb: 7.4 } : g));
   return { ...hw, cpu: { ...hw.cpu, brand: 'AMD Ryzen 5 5600', physical_cores: 6, l3_mb: 32 }, ram: { ...hw.ram, total_gb: 32, type: 'DDR4', speed_mts: 3200, sticks: 2 }, gpus };
 }
 
 export function demoPlan(plan: Plan): Plan {
-  if (!window.lmx.demo) return plan;
+  if (!window.blood.demo) return plan;
   return { ...plan, tier: { ...plan.tier, headline: plan.tier.headline.replace(/\d+\s?GB RAM/i, '32GB RAM') }, budget: { ...plan.budget, ram_total_gb: 32, ram_budget_gb: 24.5 } };
 }

@@ -20,14 +20,14 @@ function titlebar(): HTMLElement {
   let imaging = false;
   const pcIc = pcMark(18);
   pcIc.classList.add('dim');
-  const pcBtn = h('button', { class: 'tb-btn tb-pc', type: 'button', 'data-tip': 'PC Runner (Voice): talk, and Qwen 4 uses your computer', 'aria-label': 'PC Runner (Voice)', onclick: () => window.dispatchEvent(new CustomEvent('lmx:pcvoice')) }) as HTMLButtonElement;
+  const pcBtn = h('button', { class: 'tb-btn tb-pc', type: 'button', 'data-tip': 'PC Runner (Voice): talk, and Qwen 4 uses your computer', 'aria-label': 'PC Runner (Voice)', onclick: () => window.dispatchEvent(new CustomEvent('blood:pcvoice')) }) as HTMLButtonElement;
   let picked = /^qwen4/i.test(store.load<string>('model', ''));
   const pcReady = () => {
     const ok = hasQwen4() && picked;
     pcBtn.disabled = !ok;
     pcBtn.dataset.tip = ok ? 'PC Runner (Voice): talk, and Qwen 4 uses your computer' : hasQwen4() ? 'PC Runner works with Qwen 4 only. Pick Qwen 4 first.' : 'PC Runner needs Qwen 4. Download it in Settings.';
   };
-  window.addEventListener('lmx:picked', (e) => {
+  window.addEventListener('blood:picked', (e) => {
     picked = (e as CustomEvent<boolean>).detail;
     pcReady();
   });
@@ -46,7 +46,7 @@ function titlebar(): HTMLElement {
     pill.classList.toggle('ok', on && !offline);
     pill.classList.toggle('bad', offline);
     pill.classList.toggle('busy', busy || imaging);
-    label.textContent = offline ? 'Engine offline' : imaging ? 'Making an image…' : busy ? 'Loading…' : loaded ? `${withBits(nameOf(loaded), variant)} loaded` : image ? 'Qwen-Image-2.1 loaded' : 'No model loaded';
+    label.textContent = offline ? 'Flatlined: engine offline' : imaging ? 'Making an image…' : busy ? 'Loading…' : loaded ? `${withBits(nameOf(loaded), variant)} loaded` : image ? 'Qwen-Image-2.1 loaded' : 'No model loaded';
   };
   on((m) => {
     if (m.type === 'hello') offline = false;
@@ -72,13 +72,13 @@ function titlebar(): HTMLElement {
     if (m.type === 'error') busy = false;
     render();
   });
-  window.lmx.status().then((s) => {
+  window.blood.status().then((s) => {
     if (s && !s.running && s.error) {
       offline = true;
       render();
     }
   });
-  const openMenu = () => window.dispatchEvent(new CustomEvent('lmx:model-menu', { detail: pill }));
+  const openMenu = () => window.dispatchEvent(new CustomEvent('blood:model-menu', { detail: pill }));
   const pill = h('div', {
     class: 'status-pill', role: 'button', tabindex: '0', title: 'Load or offload a model',
     onclick: openMenu,
@@ -105,7 +105,7 @@ function titlebar(): HTMLElement {
   pcBtn.append(pcIc);
   return h('header', { class: 'titlebar' }, h('div', { class: 'brand' }, logo(20), h('span', { class: 'brand-name' }, 'Blood', h('b', null, 'Runner'))), h('div', { class: 'tb-spacer' }), pill, pcBtn, themeBtn);
 }
-document.documentElement.classList.add(`os-${window.lmx.platform === 'darwin' ? 'mac' : window.lmx.platform === 'win32' ? 'win' : 'linux'}`);
+document.documentElement.classList.add(`os-${window.blood.platform === 'darwin' ? 'mac' : window.blood.platform === 'win32' ? 'win' : 'linux'}`);
 
 function setWindowIcon(): void {
   const img = new Image();
@@ -116,13 +116,13 @@ function setWindowIcon(): void {
     const g = c.getContext('2d');
     if (!g) return;
     g.drawImage(img, 0, 0, 256, 256);
-    void window.lmx.setIcon(c.toDataURL('image/png'));
+    void window.blood.setIcon(c.toDataURL('image/png'));
   };
   img.src = 'logo.svg';
 }
 
 async function boot(): Promise<void> {
-  const restore = await window.lmx.lsRestore();
+  const restore = await window.blood.lsRestore();
   if (restore) store.restorePlain(restore);
   initEvents();
   on((m) => {
@@ -136,14 +136,14 @@ async function boot(): Promise<void> {
   const shell = document.getElementById('shell')!;
   const root = h('div', { class: 'root' });
   shell.append(titlebar(), root);
-  const known = store.load<boolean>('onboarded', false) && !window.lmx.onboard && !window.lmx.demo;
+  const known = store.load<boolean>('onboarded', false) && !window.blood.onboard && !window.blood.demo;
   const early = known ? askUpdate() : null;
   const intro = playIntro(() => {
     const seen = Array.from(document.querySelectorAll('.start-inner > .logo, .iv-empty > .logo, .lock-logo .logo, .hero-logo .logo')).map((e) => e.getBoundingClientRect());
     return seen.find((r) => r.width > 0) ?? null;
   });
   setWindowIcon();
-  const lock = await window.lmx.lockState();
+  const lock = await window.blood.lockState();
   if (lock?.enabled) store.useVault(await lockScreen(root, lock.max, lock.fails));
   else await store.openBook();
   void initDownloads();
@@ -156,10 +156,10 @@ async function boot(): Promise<void> {
   const hw = store.load<HwReport | null>('hw', null);
   const plan = store.load<Plan | null>('plan', null);
   const bench = store.load<Bench | null>('bench', null);
-  if (store.load<boolean>('onboarded', false) && hw && plan && !window.lmx.onboard) {
+  if (store.load<boolean>('onboarded', false) && hw && plan && !window.blood.onboard) {
     runMain(root, { hw: demoHw(hw), bench, plan: demoPlan(plan), modelId: store.load<string | null>('model', null) }, () => start('scan'));
-    if (!window.lmx.demo) void intro.then(() => inTime(early ?? askUpdate())).then(async (u) => {
-      if (u && (await showNewVersion(u))) window.dispatchEvent(new CustomEvent('lmx:update-now', { detail: u }));
+    if (!window.blood.demo) void intro.then(() => inTime(early ?? askUpdate())).then(async (u) => {
+      if (u && (await showNewVersion(u))) window.dispatchEvent(new CustomEvent('blood:update-now', { detail: u }));
     });
   } else {
     start('welcome');

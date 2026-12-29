@@ -14,7 +14,7 @@ export function loadOpencode(): Opencode {
   try {
     require.resolve(file);
   } catch {
-    throw new Failure('lmx connect opencode is not available in this build');
+    throw new Failure('bloodrunner connect opencode is not available in this build');
   }
   return require(file) as Opencode;
 }
@@ -81,11 +81,11 @@ export async function connect(request: ConnectRequest, c: ConnectContext): Promi
   try {
     models = await opencode.apiModels(baseURL);
   } catch {
-    throw new Failure(`The local API does not answer at ${baseURL}; start it with lmx launch`);
+    throw new Failure(`The local API does not answer at ${baseURL}; start it with bloodrunner launch`);
   }
   if (request.check) {
     const model = status.api.model && models.includes(status.api.model) ? status.api.model : models[0];
-    if (!model) throw new Failure('No model is downloaded yet; get one with lmx models download');
+    if (!model) throw new Failure('No model is downloaded yet; get one with bloodrunner models download');
     return check(c, baseURL, model);
   }
   const dir = opencode.opencodeDir(c.d.env);
@@ -94,7 +94,7 @@ export async function connect(request: ConnectRequest, c: ConnectContext): Promi
   const ask = !request.write && c.d.tty && !c.json;
   if (!request.write) {
     if (!ask) {
-      c.show({ configDir: dir, baseURL, models, context: context ?? null, written: false }, () => [...plan, `Nothing was written. To add BloodRunner to ${clean(path.join(dir, 'opencode.json'))}, run lmx connect opencode --write.`]);
+      c.show({ configDir: dir, baseURL, models, context: context ?? null, written: false }, () => [...plan, `Nothing was written. To add BloodRunner to ${clean(path.join(dir, 'opencode.json'))}, run bloodrunner connect opencode --write.`]);
       return 0;
     }
     plan.forEach((l) => c.print(l));

@@ -42,7 +42,7 @@ Search the [open and closed issues](https://github.com/jonathansigg/BloodRunner/
 - the version or commit, your system, graphics card with its memory, RAM and the model
 - numbered steps that lead to the problem
 - what you expected, and what happened instead
-- the output of `lmx doctor`
+- the output of `bloodrunner doctor`
 
 Remove private paths, names and chat text before you post logs or screenshots.
 
@@ -59,7 +59,7 @@ The maintainer sets the labels. The full list is in [.github/labels.yml](.github
 | Group | Labels | Meaning |
 |---|---|---|
 | Type | `bug`, `enhancement`, `documentation`, `question` | What it is |
-| Area | `area: app`, `area: engine`, `area: lmx`, `area: api`, `area: installer`, `area: website` | Which part it is about |
+| Area | `area: app`, `area: engine`, `area: cli`, `area: api`, `area: installer`, `area: website` | Which part it is about |
 | Platform | `platform: windows`, `platform: macos`, `platform: linux` | Only happens on this system |
 | Priority | `priority: high`, `priority: medium`, `priority: low` | What comes first |
 | Status | `status: needs triage`, `status: needs info`, `status: blocked`, `status: ready` | What happens next |
@@ -88,14 +88,14 @@ npm run typecheck
 npm run build
 ```
 
-The engine compiles its shaders with glslang 16.6.0. Older versions, such as the 15.1 package in Ubuntu, fail to compile them. Point `LMX_GLSLANG` at the binary:
+The engine compiles its shaders with glslang 16.6.0. Older versions, such as the 15.1 package in Ubuntu, fail to compile them. Point `BLOOD_GLSLANG` at the binary:
 
 ```sh
 cd engine
-LMX_GLSLANG=/path/to/glslang cargo build --release --locked
+BLOOD_GLSLANG=/path/to/glslang cargo build --release --locked
 ```
 
-[Building from source](docs/building.md) covers complete packages for all systems. Read [Architecture](docs/architecture.md) before you change code. Its section [Rules to keep](docs/architecture.md#rules-to-keep) is binding.
+[Building from source](docs/building.md) covers complete packages for all systems. Read [Architecture](docs/architecture.md) before you change code. Its section [Rules to keep](docs/architecture.md#rules-to-keep) is binding. New names in the app follow the [blood vocabulary](docs/vocabulary.md).
 
 ## Tests
 
@@ -103,8 +103,8 @@ Run the tests of every part you changed:
 
 | Part | Folder | Command |
 |---|---|---|
-| App and `lmx` | `app/` | `npm test` |
-| Engine | `engine/` | `LMX_GLSLANG=/path/to/glslang cargo test --locked` |
+| App and `bloodrunner` | `app/` | `npm test` |
+| Engine | `engine/` | `BLOOD_GLSLANG=/path/to/glslang cargo test --locked` |
 
 CI runs both, with the engine on Linux, macOS and Windows. Add a test for a bug you fix or a feature you add, where that is possible.
 

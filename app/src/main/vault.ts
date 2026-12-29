@@ -67,11 +67,11 @@ export class Vault {
     const iv = crypto.randomBytes(12);
     const c = crypto.createCipheriv('aes-256-gcm', this.key, iv);
     const ct = Buffer.concat([c.update(JSON.stringify(data), 'utf8'), c.final()]);
-    return Buffer.concat([Buffer.from('LMXV1'), iv, c.getAuthTag(), ct]);
+    return Buffer.concat([Buffer.from('BLDV1'), iv, c.getAuthTag(), ct]);
   }
 
   private decrypt(buf: Buffer, key: Buffer): Record<string, unknown> {
-    if (buf.subarray(0, 5).toString() !== 'LMXV1') throw new Error('not a BloodRunner vault');
+    if (buf.subarray(0, 5).toString() !== 'BLDV1') throw new Error('not a BloodRunner vault');
     const iv = buf.subarray(5, 17);
     const tag = buf.subarray(17, 33);
     const d = crypto.createDecipheriv('aes-256-gcm', key, iv);
@@ -80,17 +80,17 @@ export class Vault {
   }
 
   seal(buf: Buffer): Buffer {
-    if (!this.key) return Buffer.concat([Buffer.from('LMXP1'), buf]);
+    if (!this.key) return Buffer.concat([Buffer.from('BLDP1'), buf]);
     const iv = crypto.randomBytes(12);
     const c = crypto.createCipheriv('aes-256-gcm', this.key, iv);
     const ct = Buffer.concat([c.update(buf), c.final()]);
-    return Buffer.concat([Buffer.from('LMXF1'), iv, c.getAuthTag(), ct]);
+    return Buffer.concat([Buffer.from('BLDF1'), iv, c.getAuthTag(), ct]);
   }
 
   open(buf: Buffer): Buffer | null {
     const head = buf.subarray(0, 5).toString();
-    if (head === 'LMXP1') return buf.subarray(5);
-    if (head !== 'LMXF1' || !this.key) return null;
+    if (head === 'BLDP1') return buf.subarray(5);
+    if (head !== 'BLDF1' || !this.key) return null;
     try {
       const d = crypto.createDecipheriv('aes-256-gcm', this.key, buf.subarray(5, 17));
       d.setAuthTag(buf.subarray(17, 33));
@@ -179,7 +179,7 @@ function ownTree(t: string): boolean {
   const home = path.resolve(os.homedir());
   const holds = (p: string) => p === dir || p.startsWith(dir.endsWith(path.sep) ? dir : dir + path.sep);
   if (holds(home) || holds(path.resolve(os.tmpdir())) || holds(process.execPath)) return false;
-  if (process.env.LMX_PROFILE && path.resolve(process.env.LMX_PROFILE) === dir) return true;
+  if (process.env.BLOOD_PROFILE && path.resolve(process.env.BLOOD_PROFILE) === dir) return true;
   return dir.split(path.sep).some((x) => x.toLowerCase() === 'bloodrunner');
 }
 

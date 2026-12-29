@@ -41,7 +41,7 @@ export function createSkills(deps: SkillDeps) {
   const active = () => deps.picked().filter((id) => all.some((s) => s.id === id));
 
   const refresh = async () => {
-    all = (await window.lmx.skills()) ?? [];
+    all = (await window.blood.skills()) ?? [];
     sync();
   };
 
@@ -58,7 +58,7 @@ export function createSkills(deps: SkillDeps) {
   }
 
   async function remove(s: Skill) {
-    if (!(await window.lmx.skillRemove(s.id))) {
+    if (!(await window.blood.skillRemove(s.id))) {
       deps.toast('That skill could not be removed.');
       return;
     }
@@ -156,7 +156,7 @@ export function createSkills(deps: SkillDeps) {
       e.stopPropagation();
       done();
     };
-    const drop = h('button', { class: 'sk-drop', type: 'button', onclick: () => void window.lmx.skillPick().then((p) => { if (p?.length) void load(p); }) },
+    const drop = h('button', { class: 'sk-drop', type: 'button', onclick: () => void window.blood.skillPick().then((p) => { if (p?.length) void load(p); }) },
       h('span', { class: 'sk-drop-ic' }, icon('file', 22)),
       h('b', null, 'Choose a skill file'),
       h('span', null, 'or drop a .md file here'),
@@ -172,7 +172,7 @@ export function createSkills(deps: SkillDeps) {
       e.preventDefault();
       e.stopPropagation();
       drop.classList.remove('over');
-      const paths = Array.from(e.dataTransfer?.files ?? []).map((f) => window.lmx.filePath(f)).filter(Boolean);
+      const paths = Array.from(e.dataTransfer?.files ?? []).map((f) => window.blood.filePath(f)).filter(Boolean);
       if (paths.length) void load(paths);
     });
 
@@ -195,7 +195,7 @@ export function createSkills(deps: SkillDeps) {
         const file = paths[i].split(/[\\/]/).pop() ?? paths[i];
         name.textContent = paths.length > 1 ? `${file} (${i + 1} of ${paths.length})` : file;
         at((i + 0.3) / paths.length, 'Reading the file…');
-        const [r] = await Promise.all([window.lmx.skillImport(paths[i]), pause(280)]);
+        const [r] = await Promise.all([window.blood.skillImport(paths[i]), pause(280)]);
         at((i + 0.8) / paths.length, 'Saving it to your skills…');
         await pause(220);
         if (r?.skill) added.push(r.skill);
@@ -231,7 +231,7 @@ export function createSkills(deps: SkillDeps) {
   }
 
   async function use(ids: string[], canRead: boolean): Promise<SkillUse> {
-    const full = (await window.lmx.skillTexts(ids.slice(0, MAX_ACTIVE))) ?? [];
+    const full = (await window.blood.skillTexts(ids.slice(0, MAX_ACTIVE))) ?? [];
     let room = deps.context() * SHARE;
     const whole: string[] = [];
     const later: string[] = [];

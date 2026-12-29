@@ -5,7 +5,7 @@ import * as path from 'path';
 
 export type SearchEngine = 'duckduckgo' | 'bing' | 'brave';
 
-const PARTITION = 'persist:lmx-agent';
+const PARTITION = 'persist:blood-agent';
 const MAX_TEXT = 4_000;
 const MAX_ELEMENTS = 50;
 
@@ -18,7 +18,7 @@ function chromeUA(): string {
 
 const SNAPSHOT = `((maxText, maxEls, focus, from) => {
   const vis = (el) => { const r = el.getBoundingClientRect(); const s = getComputedStyle(el); return r.width > 2 && r.height > 2 && s.visibility !== 'hidden' && s.display !== 'none' && s.opacity !== '0'; };
-  document.querySelectorAll('[data-lmx-ref]').forEach((e) => e.removeAttribute('data-lmx-ref'));
+  document.querySelectorAll('[data-blood-ref]').forEach((e) => e.removeAttribute('data-blood-ref'));
   const sel = 'a[href], button, input:not([type=hidden]), textarea, select, [role=button], [role=link], [role=tab], [role=menuitem], [role=checkbox], [role=combobox], [contenteditable=true]';
   const els = [];
   let n = 0;
@@ -28,7 +28,7 @@ const SNAPSHOT = `((maxText, maxEls, focus, from) => {
     const r = el.getBoundingClientRect();
     if (r.bottom < -200 || r.top > innerHeight * 3) continue;
     n += 1;
-    el.setAttribute('data-lmx-ref', String(n));
+    el.setAttribute('data-blood-ref', String(n));
     const tag = el.tagName.toLowerCase();
     const type = (el.getAttribute('type') || '').toLowerCase();
     const role = el.getAttribute('role') || (tag === 'a' ? 'link' : tag === 'input' ? (type || 'text') + ' field' : tag === 'textarea' ? 'text area' : tag === 'select' ? 'dropdown' : tag);
@@ -415,7 +415,7 @@ export class AgentBrowser {
   }
 
   private async point(ref: number): Promise<{ x: number; y: number } | null> {
-    return this.js<{ x: number; y: number } | null>(`(() => { const el = document.querySelector('[data-lmx-ref="${ref}"]'); if (!el) return null; el.scrollIntoView({ block: 'center', inline: 'center' }); const r = el.getBoundingClientRect(); return { x: Math.round(r.left + r.width / 2), y: Math.round(r.top + r.height / 2) }; })()`);
+    return this.js<{ x: number; y: number } | null>(`(() => { const el = document.querySelector('[data-blood-ref="${ref}"]'); if (!el) return null; el.scrollIntoView({ block: 'center', inline: 'center' }); const r = el.getBoundingClientRect(); return { x: Math.round(r.left + r.width / 2), y: Math.round(r.top + r.height / 2) }; })()`);
   }
 
   private async mouse(ref: number, button: 'left' | 'right' | 'none'): Promise<boolean> {
@@ -447,7 +447,7 @@ export class AgentBrowser {
   }
 
   private async labelOf(ref: number): Promise<string> {
-    const s = await this.js<string | null>(`(() => { const el = document.querySelector('[data-lmx-ref="${ref}"]'); if (!el) return null; return (el.getAttribute('aria-label') || el.innerText || el.value || el.getAttribute('placeholder') || el.getAttribute('title') || el.getAttribute('alt') || '').replace(/\\s+/g, ' ').trim().slice(0, 48); })()`).catch(() => null);
+    const s = await this.js<string | null>(`(() => { const el = document.querySelector('[data-blood-ref="${ref}"]'); if (!el) return null; return (el.getAttribute('aria-label') || el.innerText || el.value || el.getAttribute('placeholder') || el.getAttribute('title') || el.getAttribute('alt') || '').replace(/\\s+/g, ' ').trim().slice(0, 48); })()`).catch(() => null);
     return s ? `“${s}”` : `element ${ref}`;
   }
 
@@ -497,7 +497,7 @@ export class AgentBrowser {
         const r = await this.js<{ lines: string[]; refs: string[] }>(`((q) => {
           const ql = q.toLowerCase();
           const lines = (document.body ? document.body.innerText : '').split('\\n').map((s) => s.trim()).filter((s) => s && s.toLowerCase().includes(ql)).slice(0, 30).map((s) => s.slice(0, 300));
-          const refs = Array.from(document.querySelectorAll('[data-lmx-ref]')).filter((el) => ((el.getAttribute('aria-label') || '') + ' ' + (el.innerText || '') + ' ' + (el.value || '') + ' ' + (el.getAttribute('placeholder') || '')).toLowerCase().includes(ql)).slice(0, 15).map((el) => '[' + el.getAttribute('data-lmx-ref') + '] ' + (el.innerText || el.value || el.getAttribute('aria-label') || '').replace(/\\s+/g, ' ').trim().slice(0, 80));
+          const refs = Array.from(document.querySelectorAll('[data-blood-ref]')).filter((el) => ((el.getAttribute('aria-label') || '') + ' ' + (el.innerText || '') + ' ' + (el.value || '') + ' ' + (el.getAttribute('placeholder') || '')).toLowerCase().includes(ql)).slice(0, 15).map((el) => '[' + el.getAttribute('data-blood-ref') + '] ' + (el.innerText || el.value || el.getAttribute('aria-label') || '').replace(/\\s+/g, ' ').trim().slice(0, 80));
           return { lines, refs };
         })(${JSON.stringify(q)})`);
         if (!r.lines.length && !r.refs.length) return { ok: true, text: `“${q}” does not appear on this page.`, title: `No “${q}” on the page` };
@@ -512,14 +512,14 @@ export class AgentBrowser {
       if (action === 'type') {
         const what = await this.labelOf(ref);
         if (!(await this.mouse(ref, 'left'))) return this.notFound(args.ref);
-        await this.js(`(() => { const el = document.querySelector('[data-lmx-ref="${ref}"]'); if (el && typeof el.select === 'function') el.select(); else if (el && el.isContentEditable) document.execCommand('selectAll'); })()`);
+        await this.js(`(() => { const el = document.querySelector('[data-blood-ref="${ref}"]'); if (el && typeof el.select === 'function') el.select(); else if (el && el.isContentEditable) document.execCommand('selectAll'); })()`);
         await this.cdp(this.cur(), 'Input.insertText', { text: String(args.text ?? '') });
         return { ok: true, text: `Typed into [${ref}]. Use key with Enter to submit, or click a button.`, title: `Typed into ${what}` };
       }
       if (action === 'select') {
         const want = String(args.text ?? '').trim();
         const r = await this.js<{ ok: boolean; picked?: string; options?: string[]; custom?: boolean }>(`((ref, want) => {
-          const el = document.querySelector('[data-lmx-ref="' + ref + '"]');
+          const el = document.querySelector('[data-blood-ref="' + ref + '"]');
           if (!el) return { ok: false };
           if (el.tagName !== 'SELECT') return { ok: false, custom: true };
           const opts = Array.from(el.options);
@@ -546,7 +546,7 @@ export class AgentBrowser {
         return { ok: true, text: await this.snapshot(false), title: `Pressed ${args.text ?? 'Enter'}` };
       }
       if (action === 'copy') {
-        const text = await this.js<string | null>(`(() => { const el = ${Number.isFinite(ref) ? `document.querySelector('[data-lmx-ref="${ref}"]')` : 'null'}; const s = el ? (el.value || el.innerText || '') : String(getSelection() || ''); return s; })()`);
+        const text = await this.js<string | null>(`(() => { const el = ${Number.isFinite(ref) ? `document.querySelector('[data-blood-ref="${ref}"]')` : 'null'}; const s = el ? (el.value || el.innerText || '') : String(getSelection() || ''); return s; })()`);
         if (text === null) return this.notFound(args.ref);
         clipboard.writeText(text);
         return { ok: true, text: text.slice(0, 4000) || '(nothing to copy)', title: `Copied ${text.length} characters from the page` };
@@ -568,7 +568,7 @@ export class AgentBrowser {
         if (!ctx.workspace) return { ok: false, text: 'No working folder to save into.', title: 'Download failed' };
         const done = new Promise<string | null>((resolve) => (this.lastDownload = { resolve }));
         let url = String(args.url ?? '').trim();
-        if (!url && Number.isFinite(ref)) url = (await this.js<string | null>(`(() => { const el = document.querySelector('[data-lmx-ref="${ref}"]'); return el ? (el.href || el.src || null) : null; })()`)) ?? '';
+        if (!url && Number.isFinite(ref)) url = (await this.js<string | null>(`(() => { const el = document.querySelector('[data-blood-ref="${ref}"]'); return el ? (el.href || el.src || null) : null; })()`)) ?? '';
         if (!url) return this.notFound(args.ref);
         if (blockedHost(url)) return { ok: false, text: 'That address is not allowed.', title: 'Blocked address' };
         this.cur().view.webContents.downloadURL(url);
@@ -584,7 +584,7 @@ export class AgentBrowser {
         if (!p || !fs.existsSync(full)) return { ok: false, text: `File not found: ${full}`, title: 'Upload failed' };
         const t = this.cur();
         const doc = await this.cdp(t, 'DOM.getDocument', { depth: 0 });
-        const q = await this.cdp(t, 'DOM.querySelector', { nodeId: doc.root.nodeId, selector: `[data-lmx-ref="${ref}"]` });
+        const q = await this.cdp(t, 'DOM.querySelector', { nodeId: doc.root.nodeId, selector: `[data-blood-ref="${ref}"]` });
         if (!q?.nodeId) return this.notFound(args.ref);
         await this.cdp(t, 'DOM.setFileInputFiles', { files: [full], nodeId: q.nodeId });
         await this.settle(400);

@@ -12,7 +12,7 @@ const LFM = 'lfm2.5-8b-a1b';
 const DEEP = 'deepseek-v4.1-flash';
 let dir;
 
-beforeEach(() => (dir = fs.mkdtempSync(path.join(os.tmpdir(), 'lmx-opencode-'))));
+beforeEach(() => (dir = fs.mkdtempSync(path.join(os.tmpdir(), 'blood-opencode-'))));
 afterEach(() => fs.rmSync(dir, { recursive: true, force: true }));
 
 const file = () => path.join(dir, 'opencode.json');

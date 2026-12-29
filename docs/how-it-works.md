@@ -14,7 +14,7 @@ So the computing work is small, but all the experts have to be stored somewhere.
 | **Per-chat ranking** | The cache ranks the experts again for each conversation. |
 | **GPU and CPU together** | The CPU computes the other experts while the GPU works. |
 | **PCIe streaming** | Long prompts stream experts to the GPU, which speeds up reading them. |
-| **Turbo** | A small drafter guesses tokens ahead, and the big model checks them in one pass. |
+| **Adrenaline** | A small drafter guesses tokens ahead, and the big model checks them in one pass. |
 
 The engine is written from scratch in Rust and uses Vulkan. On a Mac it runs on Metal through MoltenVK. There is no CUDA, no ROCm and no Python.
 
@@ -22,12 +22,12 @@ The engine is written from scratch in Rust and uses Vulkan. On a Mac it runs on 
 
 ![Your message goes to a small drafter that guesses 8 tokens, the big model checks them in one pass, and the answer comes out several tokens at once. The model runs on the GPU, the CPU with RAM, and the SSD.](../assets/architecture.png)
 
-## Turbo
+## Adrenaline
 
 A small drafter model guesses several tokens ahead. The big model checks them all in one pass and keeps the ones that are right.
 
-- **Qwen 4:** Turbo uses a drafter of 790 MB that is downloaded with the model. Imported model files run without it.
-- **DeepSeek:** Turbo is much faster, but less accurate. The lightning button under the message box turns it off if you want the untouched model and have time.
+- **Qwen 4:** Adrenaline uses a drafter of 790 MB that is downloaded with the model. Imported model files run without it.
+- **DeepSeek:** Adrenaline is much faster, but less accurate. The lightning button under the message box turns it off if you want the untouched model and have time.
 
 ## Compared with Ollama and LM Studio
 
@@ -57,9 +57,9 @@ LocalMaxxer named these test devices: NVIDIA GeForce RTX 3060 with 8 GB (240 GB/
 
 | Mode | Speed | Used for |
 |---|---|---|
-| Turbo, peak | 30 tok/s | Web pages and styling |
-| Turbo, normal | 15 to 20 tok/s | Code and chat |
-| Turbo off | 1 to 3 tok/s | The untouched model, on an NVMe drive |
+| Adrenaline, peak | 30 tok/s | Web pages and styling |
+| Adrenaline, normal | 15 to 20 tok/s | Code and chat |
+| Adrenaline off | 1 to 3 tok/s | The untouched model, on an NVMe drive |
 
 ### Qwen 4 on other hardware
 
@@ -108,6 +108,8 @@ LocalMaxxer did not list the devices below as tested, apart from the three named
 
 ![Qwen 4 speed after each engine change in LocalMaxxer, from 1 to 100 tokens per second](../assets/speed-history.png)
 
+In LocalMaxxer, Adrenaline was called Turbo.
+
 ## How to make it faster
 
 1. **Keep the model on an internal NVMe drive.** It is read straight from the drive. This matters most for DeepSeek.
@@ -116,4 +118,4 @@ LocalMaxxer did not list the devices below as tested, apart from the three named
 4. **Use a smaller context.** 32K is enough for most chats. When a chat gets long, click the context ring and choose **Compact chat**.
 5. **Wait about 2 minutes after switching models.** The new one keeps loading in the background.
 6. **Keep the chat going.** The first reply is the slowest.
-7. **Leave Maximum speed on** under **Settings > Model & memory**. Turning it off makes the computer quieter and cooler, but slower.
+7. **Leave High pressure on** under **Settings > Model & memory**. Turning it off makes the computer quieter and cooler, but slower.

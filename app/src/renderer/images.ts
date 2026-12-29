@@ -96,19 +96,19 @@ export function imageDone(variant: string): boolean {
 }
 
 export function chosenImage(): string {
-  const want = localStorage.getItem('lmx.imageVariant');
+  const want = localStorage.getItem('blood.imageVariant');
   if (want && IMAGE_VARIANTS[want] && imageDone(want)) return want;
   const done = Object.keys(IMAGE_VARIANTS).filter((v) => imageDone(v));
   return done[0] ?? (want && IMAGE_VARIANTS[want] ? want : 'dit');
 }
 
 export function setImageVariant(v: string): void {
-  if (IMAGE_VARIANTS[v]) localStorage.setItem('lmx.imageVariant', v);
+  if (IMAGE_VARIANTS[v]) localStorage.setItem('blood.imageVariant', v);
 }
 
 export function startImageDownload(v: string): void {
   setImageVariant(v);
-  for (const s of imageParts(v)) if (s.status !== 'done' && !running(s)) void window.lmx.download('start', s.model, s.variant);
+  for (const s of imageParts(v)) if (s.status !== 'done' && !running(s)) void window.blood.download('start', s.model, s.variant);
 }
 
 export function imageSize(v: string): number {
@@ -146,7 +146,7 @@ function svgIcon(d: string): SVGElement {
 }
 
 export function createImageView(deps: ImageDeps) {
-  let size = localStorage.getItem('lmx.imageSize') ?? 'square';
+  let size = localStorage.getItem('blood.imageSize') ?? 'square';
   const input = h('textarea', { class: 'composer-input iv-input', rows: 2, spellcheck: 'true', placeholder: 'Describe the picture: subject, style, light, colors' }) as HTMLTextAreaElement;
   const sizeRow = h('div', { class: 'iv-sizes' });
   const goBtn = h('button', { class: 'btn btn-primary iv-go', type: 'button' }) as HTMLButtonElement;
@@ -156,7 +156,7 @@ export function createImageView(deps: ImageDeps) {
   const el = h('main', { class: 'image-view hidden' }, stage, errEl, composer);
   let tick: number | undefined;
   type Follow = 'change' | 'tweak' | 'fresh';
-  const saved = localStorage.getItem('lmx.imageFollow');
+  const saved = localStorage.getItem('blood.imageFollow');
   let followMode: Follow = saved === 'tweak' || saved === 'fresh' ? saved : 'change';
   let shownThread: string | null = null;
 
@@ -193,7 +193,7 @@ export function createImageView(deps: ImageDeps) {
     const inThread = deps.thread().length > 0;
     if (inThread) {
       const opt = (m: Follow, label: string, tip: string, ic: string) =>
-        h('button', { class: `iv-size ${followMode === m ? 'on' : ''}`, type: 'button', title: tip, disabled: !!run, onclick: () => { followMode = m; localStorage.setItem('lmx.imageFollow', m); renderControls(); } }, icon(ic, 14), h('span', null, label));
+        h('button', { class: `iv-size ${followMode === m ? 'on' : ''}`, type: 'button', title: tip, disabled: !!run, onclick: () => { followMode = m; localStorage.setItem('blood.imageFollow', m); renderControls(); } }, icon(ic, 14), h('span', null, label));
       sizeRow.replaceChildren(
         opt('change', 'Change it', 'Redraws the picture with your change, keeping the same start so it stays close', 'edit'),
         opt('tweak', 'Small tweak', 'Keeps the picture almost exactly and only adjusts details. Faster, but it cannot change the style', 'spark'),
@@ -202,7 +202,7 @@ export function createImageView(deps: ImageDeps) {
     } else {
       sizeRow.replaceChildren(
         ...SIZES.map((s) =>
-          h('button', { class: `iv-size ${s.id === size ? 'on' : ''}`, type: 'button', title: `${s.w}×${s.h}`, disabled: !!run, onclick: () => { size = s.id; localStorage.setItem('lmx.imageSize', s.id); renderControls(); } }, svgIcon(s.ic), h('span', null, s.label)),
+          h('button', { class: `iv-size ${s.id === size ? 'on' : ''}`, type: 'button', title: `${s.w}×${s.h}`, disabled: !!run, onclick: () => { size = s.id; localStorage.setItem('blood.imageSize', s.id); renderControls(); } }, svgIcon(s.ic), h('span', null, s.label)),
         ),
       );
     }
@@ -245,7 +245,7 @@ export function createImageView(deps: ImageDeps) {
       if (next === sig) return;
       sig = next;
       const pause = () => {
-        for (const p of parts) if (p.status === 'downloading' || p.status === 'checking') void window.lmx.download('pause', p.model, p.variant);
+        for (const p of parts) if (p.status === 'downloading' || p.status === 'checking') void window.blood.download('pause', p.model, p.variant);
       };
       card.replaceChildren();
       append(card, [

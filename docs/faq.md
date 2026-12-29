@@ -8,11 +8,11 @@ Nowhere yet. There is no release, so you have to [build it from source](building
 
 ### Is it the same as LocalMaxxer?
 
-No. BloodRunner is an independent project based on LocalMaxxer 0.3.0. It adds the local API, `lmx`, model import and more. The two projects are not affiliated. You can install both at the same time.
+No. BloodRunner is an independent project based on LocalMaxxer 0.3.0. It adds the local API, `bloodrunner`, model import and more. The two projects are not affiliated. You can install both at the same time.
 
 ### How do I keep my LocalMaxxer models?
 
-Choose the old folder under **Settings > Storage > Model files folder**, or see [the commands in the README](../README.md#coming-from-localmaxxer). Both apps then share the folder: a model that one app deletes, also through **Erase everything** or three wrong PINs, is gone for both. Chats and settings cannot be imported.
+Choose the old folder under **Settings > Storage > Model files folder**, or see [the commands in the README](../README.md#coming-from-localmaxxer). Both apps then share the folder: a model that one app deletes, also through **Bleed out: erase everything** or three wrong PINs, is gone for both. Chats and settings cannot be imported.
 
 ### Is it free?
 
@@ -30,7 +30,7 @@ Yes. The most-used experts stay on the graphics card and the CPU runs the others
 
 ### Can I run DeepSeek V4.1 Flash?
 
-On Windows and Linux, with an 8 GB graphics card, 16 GB of RAM and 236 GB of free space, best on an NVMe drive. LocalMaxxer measured 15 to 20 tokens per second with Turbo, with peaks of 30. It does not run on a Mac.
+On Windows and Linux, with an 8 GB graphics card, 16 GB of RAM and 236 GB of free space, best on an NVMe drive. LocalMaxxer measured 15 to 20 tokens per second with Adrenaline, with peaks of 30. It does not run on a Mac.
 
 ### Does it work with NVIDIA and AMD?
 
@@ -62,9 +62,9 @@ See [How to make it faster](how-it-works.md#how-to-make-it-faster).
 
 A model that splits each layer into many small experts and runs only a few of them for each token. It needs room for all of them, but does little work per token. See [How it works](how-it-works.md).
 
-### What is Turbo?
+### What is Adrenaline?
 
-A small drafter guesses several tokens ahead, and the big model checks them in one pass. For DeepSeek it is much faster but less accurate, and you can turn it off with the lightning button. See [Turbo](how-it-works.md#turbo).
+A small drafter guesses several tokens ahead, and the big model checks them in one pass. For DeepSeek it is much faster but less accurate, and you can turn it off with the lightning button. See [Adrenaline](how-it-works.md#adrenaline).
 
 ### How much context can I use?
 
@@ -78,7 +78,7 @@ No. Only Qwen 4 files can be imported. See [Your own GGUF files](models.md#your-
 
 ### Does BloodRunner send my data anywhere?
 
-Your chats, files and jobs stay on your computer. The app goes online only for these things:
+Your chats, files and pulses stay on your computer. The app goes online only for these things:
 
 - downloading a model, from Hugging Face and for some files from GitHub
 - showing further versions of a model from Hugging Face, when you open that list
@@ -124,4 +124,4 @@ See [Uninstall](building.md#uninstall).
 
 ### Something does not work. What now?
 
-Run `lmx doctor`. Then see [SUPPORT.md](../SUPPORT.md).
+Run `bloodrunner doctor`. Then see [SUPPORT.md](../SUPPORT.md).

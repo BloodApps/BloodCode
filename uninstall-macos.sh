@@ -5,8 +5,8 @@ say() { printf '  %s\n' "$*"; }
 
 data="$HOME/Library/Application Support/BloodRunner"
 models="$data/models"
-app="${LMX_INSTALL_DIR:-/Applications/BloodRunner.app}"
-[ -e "$app" ] || [ -n "${LMX_INSTALL_DIR:-}" ] || app="$HOME/Applications/BloodRunner.app"
+app="${BLOOD_INSTALL_DIR:-/Applications/BloodRunner.app}"
+[ -e "$app" ] || [ -n "${BLOOD_INSTALL_DIR:-}" ] || app="$HOME/Applications/BloodRunner.app"
 
 is_app() { [ -d "$1" ] && [ "$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$1/Contents/Info.plist" 2>/dev/null)" = io.github.jonathansigg.bloodrunner ]; }
 ours() {
@@ -59,8 +59,8 @@ if [ -f "$data/settings.json" ]; then
 fi
 [ "$custom" = "$models" ] && custom=""
 
-for l in /opt/homebrew/bin/lmx /usr/local/bin/lmx "$HOME/.local/bin/lmx"; do
-  if [ -L "$l" ] && [ "$(readlink "$l")" = "$app/Contents/Resources/bin/lmx" ]; then rm -f "$l" 2>/dev/null || say "Could not remove $l."; fi
+for l in /opt/homebrew/bin/bloodrunner /usr/local/bin/bloodrunner "$HOME/.local/bin/bloodrunner"; do
+  if [ -L "$l" ] && [ "$(readlink "$l")" = "$app/Contents/Resources/bin/bloodrunner" ]; then rm -f "$l" 2>/dev/null || say "Could not remove $l."; fi
 done
 
 if is_app "$app"; then

@@ -106,17 +106,17 @@ export class VideoMaker {
   constructor(private readonly uiRoot: string, private readonly thumbsDir: () => string, private readonly preload: string) {}
 
   init(): void {
-    const ses = session.fromPartition('lmx-video');
+    const ses = session.fromPartition('blood-video');
     this.ses = ses;
-    ses.protocol.handle('lmxv', (req) => this.serveRunner(req));
-    ses.webRequest.onBeforeRequest((d, cb) => cb({ cancel: !/^(lmxv:|blob:|data:)/i.test(d.url) }));
+    ses.protocol.handle('bloodv', (req) => this.serveRunner(req));
+    ses.webRequest.onBeforeRequest((d, cb) => cb({ cancel: !/^(bloodv:|blob:|data:)/i.test(d.url) }));
     ses.setPermissionRequestHandler((_wc, _perm, cb) => cb(false));
     ses.setPermissionCheckHandler(() => false);
-    ipcMain.handle('lmxv:job', (e) => {
+    ipcMain.handle('bloodv:job', (e) => {
       const j = this.jobs.get(e.sender.id);
       return j ? { script: j.script, name: j.name, size: j.size ?? null, format: j.format ?? null, voice: j.voice ?? 'off', length: j.length ?? null, sound: j.sound !== false, raw: j.raw ? { width: j.raw.width, height: j.raw.height, frames: j.raw.frames, fps: j.raw.fps, audio: j.raw.wav ? path.basename(j.raw.wav) : null } : null } : null;
     });
-    ipcMain.handle('lmxv:frame', async (e, i: unknown) => {
+    ipcMain.handle('bloodv:frame', async (e, i: unknown) => {
       const r = this.jobs.get(e.sender.id)?.raw;
       const n = Number(i);
       if (!r || !Number.isInteger(n) || n < 0 || n >= r.frames) return { error: 'no such frame' };
@@ -133,10 +133,10 @@ export class VideoMaker {
         await fh?.close();
       }
     });
-    ipcMain.handle('lmxv:read', (e, name: unknown) => this.readAsset(e.sender.id, name));
-    ipcMain.handle('lmxv:speak', (e, req: unknown) => this.speak(e.sender.id, req));
-    ipcMain.on('lmxv:progress', (e, p: unknown) => this.jobs.get(e.sender.id)?.touch(Number(p) || 0));
-    ipcMain.handle('lmxv:done', (e, r: unknown) => {
+    ipcMain.handle('bloodv:read', (e, name: unknown) => this.readAsset(e.sender.id, name));
+    ipcMain.handle('bloodv:speak', (e, req: unknown) => this.speak(e.sender.id, req));
+    ipcMain.on('bloodv:progress', (e, p: unknown) => this.jobs.get(e.sender.id)?.touch(Number(p) || 0));
+    ipcMain.handle('bloodv:done', (e, r: unknown) => {
       this.jobs.get(e.sender.id)?.resolve(r as RunResult);
     });
   }
@@ -416,7 +416,7 @@ export class VideoMaker {
             onProgress(Math.max(0, Math.min(1, p)));
           },
         });
-        void win.loadURL('lmxv://render/video.html').catch(() => done({ ok: false, error: 'The video renderer could not start.' }));
+        void win.loadURL('bloodv://render/video.html').catch(() => done({ ok: false, error: 'The video renderer could not start.' }));
       });
     } finally {
       this.jobs.delete(id);

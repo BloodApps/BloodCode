@@ -20,7 +20,7 @@ export function applyTheme(): void {
   document.documentElement.dataset.theme = t;
   const css = getComputedStyle(document.documentElement);
   const color = (name: string) => css.getPropertyValue(name).trim();
-  void window.lmx.setTheme({ bar: color('--sidebar'), symbols: color('--text-2'), back: color('--bg') });
+  void window.blood.setTheme({ bar: color('--sidebar'), symbols: color('--text-2'), back: color('--bg') });
   listeners.forEach((l) => l());
 }
 

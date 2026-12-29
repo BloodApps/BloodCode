@@ -52,7 +52,7 @@ const DAY_NAMES = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 const CATCH_UP = 6 * HOUR;
 
 export function newJob(id: string, folder: string | null, perm: 'bypass' | 'ask'): Job {
-  return { id, name: 'New job', prompt: '', folder: folder ?? undefined, thinking: false, perm, enabled: true, schedule: { kind: 'daily', times: ['07:00'], days: [] }, created: Date.now(), count: 0, runs: [] };
+  return { id, name: 'New pulse', prompt: '', folder: folder ?? undefined, thinking: false, perm, enabled: true, schedule: { kind: 'daily', times: ['07:00'], days: [] }, created: Date.now(), count: 0, runs: [] };
 }
 
 function hm(t: string): [number, number] {
@@ -278,9 +278,9 @@ export function jobPage(job: Job, deps: JobPageDeps, rerender: () => void): HTML
     return i;
   };
 
-  const name = h('input', { class: 'jb-name', type: 'text', value: job.name, placeholder: 'Job name', spellcheck: 'false' }) as HTMLInputElement;
+  const name = h('input', { class: 'jb-name', type: 'text', value: job.name, placeholder: 'Pulse name', spellcheck: 'false' }) as HTMLInputElement;
   name.addEventListener('change', () => {
-    job.name = name.value.trim() || 'Untitled job';
+    job.name = name.value.trim() || 'Untitled pulse';
     save();
     rerender();
   });
@@ -398,16 +398,16 @@ export function jobPage(job: Job, deps: JobPageDeps, rerender: () => void): HTML
   const toggle = (on: boolean, label: string, onclick: () => void) => h('button', { class: `jb-power ${on ? 'on' : ''}`, role: 'switch', 'aria-checked': String(on), 'aria-label': label, type: 'button', onclick }, h('span', { class: 'knob' }), h('span', { class: 'word' }, on ? 'On' : 'Off'));
 
   return h('div', { class: 'jb' },
-    h('h1', { class: 'jb-top' }, 'Agent Jobs'),
+    h('h1', { class: 'jb-top' }, 'Pulse'),
     h('div', { class: 'card jb-head' },
       h('div', { class: `jb-head-ic ${running ? 'run' : job.enabled ? 'on' : ''}` }, icon(kind === 'image' ? 'image' : kind === 'video' ? 'film' : 'agent', 18)),
       name,
       h('div', { class: 'jb-head-acts' },
-        toggle(job.enabled, 'Job on or off', () => { job.enabled = !job.enabled; save(); rerender(); }),
+        toggle(job.enabled, 'Pulse on or off', () => { job.enabled = !job.enabled; save(); rerender(); }),
         running
           ? h('button', { class: 'btn btn-sm btn-ghost', type: 'button', onclick: () => deps.stop(job) }, icon('stop', 13), 'Stop')
           : h('button', { class: 'btn btn-sm btn-primary', type: 'button', disabled: !job.prompt.trim() || deps.busy(), title: deps.busy() ? 'The AI is busy with another reply' : '', onclick: () => deps.runNow(job) }, icon('send', 13), 'Run now'),
-        h('button', { class: 'btn btn-sm btn-ghost jb-del', type: 'button', 'aria-label': 'Delete this job', title: 'Delete this job', onclick: (e: Event) => {
+        h('button', { class: 'btn btn-sm btn-ghost jb-del', type: 'button', 'aria-label': 'Delete this pulse', title: 'Delete this pulse', onclick: (e: Event) => {
           const b = e.currentTarget as HTMLButtonElement;
           if (b.classList.contains('confirm')) deps.remove(job);
           else {
@@ -433,7 +433,7 @@ export function jobPage(job: Job, deps: JobPageDeps, rerender: () => void): HTML
       kind === 'image'
         ? h('div', { class: 'jb-opts' },
             ...deps.sizes.map((sz) => h('button', { class: `jb-size ${(job.size ?? deps.sizes[0].id) === sz.id ? 'on' : ''}`, type: 'button', title: `${sz.w}×${sz.h}`, onclick: () => { job.size = sz.id; save(); rerender(); } }, sz.label)),
-            deps.imageReady() ? h('button', { class: 'jb-size jb-folder', type: 'button', title: 'Open the folder where job pictures are saved', onclick: () => deps.openMedia('images') }, icon('folder', 14), 'Images folder') : h('span', { class: 'jb-opt-text' }, 'Download the image model in the Image tab first'),
+            deps.imageReady() ? h('button', { class: 'jb-size jb-folder', type: 'button', title: 'Open the folder where pulse pictures are saved', onclick: () => deps.openMedia('images') }, icon('folder', 14), 'Images folder') : h('span', { class: 'jb-opt-text' }, 'Download the image model in the Image tab first'),
           )
         : kind === 'video'
           ? (() => {
@@ -455,7 +455,7 @@ export function jobPage(job: Job, deps: JobPageDeps, rerender: () => void): HTML
                 h('button', { class: `jb-size jb-shape ${loud ? 'on' : ''}`, type: 'button', title: loud ? 'Music and sound effects are on' : 'Music and sound effects are off', onclick: () => { job.vsound = loud ? 'off' : 'on'; save(); rerender(); } }, icon(loud ? 'sound' : 'mute', 14), h('span', { class: 'vid-word' }, loud ? 'Sound' : 'Muted')),
                 voice.el,
                 h('button', { class: `ctl-icon jb-opt ${job.thinking ? 'on' : 'off'}`, type: 'button', 'data-tip': job.thinking ? 'Thinking on' : 'Thinking off', onclick: () => { job.thinking = !job.thinking; save(); rerender(); } }, icon('brain', 15)),
-                h('button', { class: 'jb-size jb-folder', type: 'button', title: 'Open the folder where job videos are saved', onclick: () => deps.openMedia('videos') }, icon('folder', 14), h('span', { class: 'vid-tail' }, 'Videos folder')),
+                h('button', { class: 'jb-size jb-folder', type: 'button', title: 'Open the folder where pulse videos are saved', onclick: () => deps.openMedia('videos') }, icon('folder', 14), h('span', { class: 'vid-tail' }, 'Videos folder')),
               );
               fitRow(row, voice.el);
               return row;
@@ -468,7 +468,7 @@ export function jobPage(job: Job, deps: JobPageDeps, rerender: () => void): HTML
             ),
     ),
     h('section', { class: 'card jb-card jb-plan' },
-      h('div', { class: 'jb-card-title' }, 'Schedule', h('span', { class: 'jb-info', title: `Jobs run while BloodRunner is open, one at a time. If your ${PC} was asleep, a missed run starts when it wakes, up to 6 hours late.` }, icon('info', 14))),
+      h('div', { class: 'jb-card-title' }, 'Schedule', h('span', { class: 'jb-info', title: `Pulses run while BloodRunner is open, one at a time. If your ${PC} was asleep, a missed run starts when it wakes, up to 6 hours late.` }, icon('info', 14))),
       seg,
       detail,
       h('div', { class: `jb-next ${next !== null ? 'set' : ''}` },

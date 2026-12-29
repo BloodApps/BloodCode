@@ -8,7 +8,7 @@ export interface SettingInfo {
   choices?: (string | number)[];
   min?: number;
   max?: number;
-  /** Shown by `lmx`, but only the app can change it. */
+  /** Shown by `bloodrunner`, but only the app can change it. */
   readOnly?: boolean;
   value: unknown;
   default: unknown;
@@ -31,7 +31,7 @@ export interface ModelRow {
 
 export interface ApiState extends ApiStatus {
   port: number;
-  owner: 'app' | 'lmx' | null;
+  owner: 'app' | 'terminal' | null;
   model: string | null;
   /** The version of `model` it loads. Null when the engine chooses. */
   variant: string | null;
@@ -60,7 +60,7 @@ export interface LaunchOptions {
   idleMins?: number;
 }
 
-/** Everything `lmx` can ask for. The running app and the CLI on its own answer the same requests. */
+/** Everything `bloodrunner` can ask for. The running app and the CLI on its own answer the same requests. */
 export interface Ops {
   status: { args: Record<string, never>; result: StatusInfo };
   'settings.list': { args: Record<string, never>; result: SettingInfo[] };

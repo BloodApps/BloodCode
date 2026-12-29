@@ -62,11 +62,11 @@ export async function download(d: Deps, link: ControlLink, model: string, varian
       states.push(s);
     }
     const [main, ...rest] = states;
-    const again = `lmx models download ${clean(model)} ${clean(variant)}`;
+    const again = `bloodrunner models download ${clean(model)} ${clean(variant)}`;
     const left = rest.find((s) => s.status !== 'done');
     d.error(
       states.some(running)
-        ? `The download is still running. Pause it with: lmx models pause ${clean(model)} ${clean(variant)}\n`
+        ? `The download is still running. Pause it with: bloodrunner models pause ${clean(model)} ${clean(variant)}\n`
         : main.status === 'error'
           ? `The download failed: ${sentence(main.error ?? 'no reason given')}\n`
           : main.status === 'paused'

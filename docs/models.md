@@ -11,9 +11,9 @@
 | **DeepSeek V4.1 Flash (1214)** | `deepseek-v4.1-flash` | UD-IQ1_S | `ud_iq1_s` | 235.9 GB |
 | **LFM2.5 8B-A1B** | `lfm2.5-8b-a1b` | 4-bit | `LiquidAI-Q4_K_M` | 5.2 GB |
 
-The IDs are the names that [`lmx`](lmx.md) uses. `lmx models` shows the current list. The [local API](local-api.md) uses the model IDs.
+The IDs are the names that [`bloodrunner`](cli.md) uses. `bloodrunner models` shows the current list. The [local API](local-api.md) uses the model IDs.
 
-Qwen 4 also gets its Turbo drafter (`turbo`, 790 MB). For DeepSeek, Turbo is part of the download. DeepSeek does not run on a Mac.
+Qwen 4 also gets its Adrenaline drafter (`turbo`, 790 MB). For DeepSeek, Adrenaline is part of the download. DeepSeek does not run on a Mac.
 
 ## Which model fits
 
@@ -54,7 +54,7 @@ The built-in downloads come from Hugging Face, except two sets of small files:
 
 Every built-in file is pinned to an exact version and checked with SHA-256. Downloads can be paused and continued, and they go on when you close the app.
 
-In the app you can also open a list of further versions of a model from Hugging Face. They are checked with the checksum that Hugging Face gives. This list is not available in `lmx`.
+In the app you can also open a list of further versions of a model from Hugging Face. They are checked with the checksum that Hugging Face gives. This list is not available in `bloodrunner`.
 
 ## Your own GGUF files
 
@@ -62,8 +62,8 @@ In the app you can also open a list of further versions of a model from Hugging 
 
 You can use a Qwen 4 GGUF file that is already on your disk:
 
-- In the app: **Settings > Models > Your local models > Import model**.
-- In a terminal: `lmx models import PATH`, with `--name NAME` if you like. `lmx models rename ID NAME` changes the name later.
+- In the app: **Settings > Blood bank > Transfusion: your own models > Import model**.
+- In a terminal: `bloodrunner models import PATH`, with `--name NAME` if you like. `bloodrunner models rename ID NAME` changes the name later.
 
 What to know:
 
@@ -72,13 +72,13 @@ What to know:
 - The file stays where it is. Removing the model from the list does not delete it.
 - If BloodRunner knows the build, it can check the file against the published checksum. If it does not know the build, it says so, and you can still import it.
 - Files in the folder of a model that BloodRunner downloaded itself cannot be imported. Move them first.
-- Imported models run without Turbo. PC Runner and the local API cannot use them yet.
+- Imported models run without Adrenaline. PC Runner and the local API cannot use them yet.
 
-## Uncensored Qwen 4 builds
+## Raw blood: uncensored Qwen 4 builds
 
 > New in BloodRunner. Covered by automated tests, not yet fully verified with real models.
 
-These are builds that other people made from Qwen 4 to refuse fewer requests. You find them under **Settings > Models > Uncensored Qwen 4**. All of them are listed as Apache-2.0.
+These are builds that other people made from Qwen 4 to refuse fewer requests. You find them under **Settings > Blood bank > Raw blood**. All of them are listed as Apache-2.0.
 
 | Version ID | Made by | Download |
 |---|---|---|

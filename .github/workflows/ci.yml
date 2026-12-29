@@ -68,7 +68,7 @@ jobs:
           esac
           dir="$RUNNER_TEMP/glslang"
           if [ "$RUNNER_OS" = Windows ]; then dir=$(cygpath -m "$dir"); fi
-          echo "LMX_GLSLANG=$dir/${{ matrix.bin }}" >> "$GITHUB_ENV"
+          echo "BLOOD_GLSLANG=$dir/${{ matrix.bin }}" >> "$GITHUB_ENV"
       - name: Build
         working-directory: engine
         run: cargo build --locked

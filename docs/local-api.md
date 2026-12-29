@@ -1,4 +1,4 @@
-# Local API
+# Bloodline: the local API
 
 Other programs on your computer can use your BloodRunner models through an OpenAI-style HTTP API.
 
@@ -12,9 +12,9 @@ It listens on this computer only, so other computers cannot reach it. No API key
 
 ![The local API in the settings](../assets/screens/settings-api.png)
 
-**In the app:** open **Settings > Model & memory** and switch on **Allow local API**. It is off by default. Once on, it starts with the app and stops when you quit the app or switch it off.
+**In the app:** open **Settings > Model & memory** and switch on **Bloodline (local API)**. It is off by default. Once on, it starts with the app and stops when you quit the app or switch it off.
 
-**In a terminal:** run `lmx launch`. See [Where the API runs](lmx.md#where-the-api-runs).
+**In a terminal:** run `bloodrunner launch`. See [Where the API runs](cli.md#where-the-api-runs).
 
 The API is its own process with its own copy of the model. Using it while you chat in the app can need twice the graphics memory and RAM.
 
@@ -25,10 +25,10 @@ If another program already uses port 8787, the app picks a free one, keeps it fo
 To choose a port yourself:
 
 ```sh
-lmx settings set localApiPort 9000
+bloodrunner settings set localApiPort 9000
 ```
 
-If you set the environment variable `LMX_API_PORT`, the app uses only that port and shows an error when it is taken.
+If you set the environment variable `BLOOD_API_PORT`, the app uses only that port and shows an error when it is taken.
 
 ## Requests
 
@@ -63,10 +63,10 @@ Send `tools` as in the OpenAI API. Calls come back as `tool_calls` with the fini
 While the API is running, click **Add to opencode** next to the switch, or run:
 
 ```sh
-lmx connect opencode
+bloodrunner connect opencode
 ```
 
-This adds BloodRunner and your downloaded models to your global opencode config, `~/.config/opencode/opencode.json` or `opencode.jsonc`. The path is the same on Windows. `OPENCODE_CONFIG_DIR` and `XDG_CONFIG_HOME` are respected. Your other settings and comments stay, and the old file is saved next to it with `.lmx-backup` in its name. If no model is downloaded, nothing is written.
+This adds BloodRunner and your downloaded models to your global opencode config, `~/.config/opencode/opencode.json` or `opencode.jsonc`. The path is the same on Windows. `OPENCODE_CONFIG_DIR` and `XDG_CONFIG_HOME` are respected. Your other settings and comments stay, and the old file is saved next to it with `.blood-backup` in its name. If no model is downloaded, nothing is written.
 
 Restart opencode, then pick the model with `/models`.
 
@@ -99,30 +99,30 @@ opencode reads and edits your files with its own tools and its own permissions. 
 
 ## Run the engine yourself
 
-You can start the API without the app and without `lmx`. Set `LMX_MODELS` to your [models folder](faq.md#where-are-my-models-and-chats). Turn the switch in the app off first, because both want the same port. On Linux:
+You can start the API without the app and without `bloodrunner`. Set `BLOOD_MODELS` to your [models folder](faq.md#where-are-my-models-and-chats). Turn the switch in the app off first, because both want the same port. On Linux:
 
 ```sh
-LMX_MODELS="$HOME/.local/share/BloodRunner/models" \
-  "$HOME/.local/share/BloodRunner/app/resources/engine/lmx-engine" api --port 8787
+BLOOD_MODELS="$HOME/.local/share/BloodRunner/models" \
+  "$HOME/.local/share/BloodRunner/app/resources/engine/blood-engine" api --port 8787
 ```
 
-The engine is at `/Applications/BloodRunner.app/Contents/Resources/engine/lmx-engine` on a Mac and at `%LOCALAPPDATA%\Programs\BloodRunner\resources\engine\lmx-engine.exe` on Windows.
+The engine is at `/Applications/BloodRunner.app/Contents/Resources/engine/blood-engine` on a Mac and at `%LOCALAPPDATA%\Programs\BloodRunner\resources\engine\blood-engine.exe` on Windows.
 
 | Option | Environment variable | Default | What it does |
 |---|---|---|---|
-| `--port N` | `LMX_API_PORT` | `8787` | Port to listen on |
-| `--model ID` | `LMX_API_MODEL` | none | Model for requests that do not name one. It must be downloaded, or the API does not start. |
-| `--variant ID` | `LMX_API_VARIANT` | chosen by the engine | Version of that model, such as `q4_k_m`. Needs a model. |
+| `--port N` | `BLOOD_API_PORT` | `8787` | Port to listen on |
+| `--model ID` | `BLOOD_API_MODEL` | none | Model for requests that do not name one. It must be downloaded, or the API does not start. |
+| `--variant ID` | `BLOOD_API_VARIANT` | chosen by the engine | Version of that model, such as `q4_k_m`. Needs a model. |
 | `--context N` | | `32768` | Context length in tokens, from 2048 to 1048576 |
-| `--idle-mins N` | `LMX_API_IDLE_MINS` | `15` | Unload the model after this many minutes without requests. `0` keeps it loaded. |
+| `--idle-mins N` | `BLOOD_API_IDLE_MINS` | `15` | Unload the model after this many minutes without requests. `0` keeps it loaded. |
 
 The app passes these environment variables on if it is started with them. Without a model, a request that names none uses the model that is already loaded, and gets an error if there is none.
 
 ## Limits
 
 - **One answer at a time.** Another request waits for up to 60 seconds, then gets HTTP 503.
-- **The first request is slow**, because it loads the model. The model is unloaded after 15 minutes without requests. The setting **Turn the model off when idle** in the app applies to the chat only, but `lmx launch` uses it.
-- **Context.** The switch in the app gives 32,768 tokens. A longer conversation gets HTTP 400 with the code `context_length_exceeded`. Use `lmx launch --context` for more. DeepSeek can get less than you ask for, down to 16,384 tokens, depending on your graphics memory.
+- **The first request is slow**, because it loads the model. The model is unloaded after 15 minutes without requests. The setting **Turn the model off when idle** in the app applies to the chat only, but `bloodrunner launch` uses it.
+- **Context.** The switch in the app gives 32,768 tokens. A longer conversation gets HTTP 400 with the code `context_length_exceeded`. Use `bloodrunner launch --context` for more. DeepSeek can get less than you ask for, down to 16,384 tokens, depending on your graphics memory.
 - **Versions.** For your chat model, the API uses the version you chose. Restart the API after you choose another one. For any other model with several downloaded versions, the engine picks one.
 - **No imported models.** The API serves the downloadable chat models only.
 - **Text only.** A request with an image is rejected, and thinking is turned off.

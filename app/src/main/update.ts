@@ -98,7 +98,7 @@ export async function installUpdate(info: UpdateInfo, progress: (done: number, t
   if (!info.asset || !info.newer) return 'Nothing to install.';
   const host = new URL(info.asset.url).hostname;
   if (host !== 'github.com' && !host.endsWith('.githubusercontent.com')) return 'The update did not come from GitHub.';
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'lmx-update-'));
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'blood-update-'));
   const zip = path.join(dir, info.asset.name);
   const res = await fetch(info.asset.url, { headers: { 'User-Agent': 'BloodRunner-updater' } });
   if (!res.ok || !res.body) return `Download failed (${res.status}).`;
@@ -123,7 +123,7 @@ export async function installUpdate(info: UpdateInfo, progress: (done: number, t
   if (process.platform === 'linux') {
     const own = path.join(os.homedir(), '.local', 'bin', 'bloodrunner');
     const start = fs.existsSync(own) ? own : process.execPath;
-    const up = spawn('sh', ['-c', 'sh "$1" >"$3" 2>&1 || exec "$2"', 'bloodrunner-update', zip, start, path.join(dir, 'update.log')], { detached: true, stdio: 'ignore', cwd: os.homedir(), env: { ...process.env, LMX_INSTALL_DIR: root, LMX_NO_SUDO: '1' } });
+    const up = spawn('sh', ['-c', 'sh "$1" >"$3" 2>&1 || exec "$2"', 'bloodrunner-update', zip, start, path.join(dir, 'update.log')], { detached: true, stdio: 'ignore', cwd: os.homedir(), env: { ...process.env, BLOOD_INSTALL_DIR: root, BLOOD_NO_SUDO: '1' } });
     up.unref();
     setTimeout(() => app.quit(), 400);
     return null;

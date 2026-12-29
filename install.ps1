@@ -1,8 +1,8 @@
 function Install-BloodRunner {
   $ErrorActionPreference = 'Stop'
   $ProgressPreference = 'SilentlyContinue'
-  $repo = if ($env:LMX_REPO) { $env:LMX_REPO } else { 'jonathansigg/BloodRunner' }
-  $dir = if ($env:LMX_INSTALL_DIR) { $env:LMX_INSTALL_DIR } else { Join-Path $env:LOCALAPPDATA 'Programs\BloodRunner' }
+  $repo = if ($env:BLOOD_REPO) { $env:BLOOD_REPO } else { 'jonathansigg/BloodRunner' }
+  $dir = if ($env:BLOOD_INSTALL_DIR) { $env:BLOOD_INSTALL_DIR } else { Join-Path $env:LOCALAPPDATA 'Programs\BloodRunner' }
   $asset = 'BloodRunner-windows-x64.zip'
   $ua = @{ 'User-Agent' = 'BloodRunner-installer' }
 
@@ -14,14 +14,14 @@ function Install-BloodRunner {
   if ([Environment]::OSVersion.Version.Major -lt 10) { throw 'BloodRunner needs Windows 10 or 11.' }
   [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12
 
-  $tmp = Join-Path ([IO.Path]::GetTempPath()) ('lmx-install-' + [guid]::NewGuid().ToString('N').Substring(0, 8))
+  $tmp = Join-Path ([IO.Path]::GetTempPath()) ('blood-install-' + [guid]::NewGuid().ToString('N').Substring(0, 8))
   New-Item -ItemType Directory -Force $tmp | Out-Null
   try {
     $zip = Join-Path $tmp $asset
     $want = $null
-    if ($env:LMX_ZIP) {
-      Copy-Item $env:LMX_ZIP $zip
-      if (Test-Path "$($env:LMX_ZIP).sha256") { $want = ((Get-Content "$($env:LMX_ZIP).sha256" -Raw).Trim() -split '\s+')[0] }
+    if ($env:BLOOD_ZIP) {
+      Copy-Item $env:BLOOD_ZIP $zip
+      if (Test-Path "$($env:BLOOD_ZIP).sha256") { $want = ((Get-Content "$($env:BLOOD_ZIP).sha256" -Raw).Trim() -split '\s+')[0] }
       Write-Host '  Using a local build.'
     } else {
       Write-Host '  Finding the latest release...'
@@ -54,7 +54,7 @@ function Install-BloodRunner {
     $src = Join-Path $tmp 'x\BloodRunner'
     if (-not (Test-Path (Join-Path $src 'BloodRunner.exe'))) { throw 'The download does not look like a BloodRunner build.' }
 
-    $running = Get-Process BloodRunner, lmx-engine -ErrorAction SilentlyContinue | Where-Object { $_.Path -and $_.Path.StartsWith($dir, [StringComparison]::OrdinalIgnoreCase) }
+    $running = Get-Process BloodRunner, blood-engine -ErrorAction SilentlyContinue | Where-Object { $_.Path -and $_.Path.StartsWith($dir, [StringComparison]::OrdinalIgnoreCase) }
     if ($running) {
       Write-Host '  Closing the running BloodRunner...'
       $running | ForEach-Object { $_.CloseMainWindow() | Out-Null }
@@ -70,7 +70,7 @@ function Install-BloodRunner {
     $exe = Join-Path $dir 'BloodRunner.exe'
     $ico = Join-Path $dir 'resources\app\assets\icon.ico'
     $shell = New-Object -ComObject WScript.Shell
-    $places = if ($env:LMX_SHORTCUT_DIR) { @($env:LMX_SHORTCUT_DIR) } else { @([Environment]::GetFolderPath('Programs'), [Environment]::GetFolderPath('Desktop')) }
+    $places = if ($env:BLOOD_SHORTCUT_DIR) { @($env:BLOOD_SHORTCUT_DIR) } else { @([Environment]::GetFolderPath('Programs'), [Environment]::GetFolderPath('Desktop')) }
     foreach ($p in $places) {
       New-Item -ItemType Directory -Force $p | Out-Null
       $l = $shell.CreateShortcut((Join-Path $p 'BloodRunner.lnk'))
@@ -83,8 +83,8 @@ function Install-BloodRunner {
     Write-Host '  Added BloodRunner to the Start menu and the desktop.'
 
     $bin = Join-Path $dir 'bin'
-    $hasLmx = Test-Path -LiteralPath (Join-Path $bin 'lmx.cmd')
-    if ($hasLmx -and -not $env:LMX_SHORTCUT_DIR) {
+    $hasCommand = Test-Path -LiteralPath (Join-Path $bin 'bloodrunner.cmd')
+    if ($hasCommand -and -not $env:BLOOD_SHORTCUT_DIR) {
       $reg = [Microsoft.Win32.Registry]::CurrentUser.OpenSubKey('Environment', $true)
       $old = [string]$reg.GetValue('Path', '', [Microsoft.Win32.RegistryValueOptions]::DoNotExpandEnvironmentNames)
       $kind = if ($reg.GetValueNames() -contains 'Path') { $reg.GetValueKind('Path') } else { [Microsoft.Win32.RegistryValueKind]::ExpandString }
@@ -92,20 +92,20 @@ function Install-BloodRunner {
       if (-not $have) {
         $new = if ($old.TrimEnd(';')) { $old.TrimEnd(';') + ';' + $bin } else { $bin }
         $reg.SetValue('Path', $new, $kind)
-        [Environment]::SetEnvironmentVariable('LMX_PATH_CHANGED', '1', 'User')
-        [Environment]::SetEnvironmentVariable('LMX_PATH_CHANGED', $null, 'User')
+        [Environment]::SetEnvironmentVariable('BLOOD_PATH_CHANGED', '1', 'User')
+        [Environment]::SetEnvironmentVariable('BLOOD_PATH_CHANGED', $null, 'User')
       }
       $reg.Close()
-      $other = Get-Command lmx -ErrorAction SilentlyContinue
+      $other = Get-Command bloodrunner -ErrorAction SilentlyContinue
       if (($env:Path -split ';') -notcontains $bin) { $env:Path = $env:Path.TrimEnd(';') + ';' + $bin }
       if ($other -and $other.Source -and -not $other.Source.StartsWith($dir, [StringComparison]::OrdinalIgnoreCase)) {
-        Write-Host "  Another lmx comes first on your PATH ($($other.Source)). BloodRunner's lmx is: $bin\lmx.cmd" -ForegroundColor Yellow
+        Write-Host "  Another bloodrunner comes first on your PATH ($($other.Source)). This one is: $bin\bloodrunner.cmd" -ForegroundColor Yellow
       } else {
-        Write-Host '  Added the lmx command for terminals. Start with: lmx help'
+        Write-Host '  Added the bloodrunner command for terminals. Start with: bloodrunner help'
       }
     }
 
-    if (-not $env:LMX_SHORTCUT_DIR) {
+    if (-not $env:BLOOD_SHORTCUT_DIR) {
       $ver = (Get-Content (Join-Path $dir 'resources\app\package.json') -Raw | ConvertFrom-Json).version
       $key = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\BloodRunner'
       New-Item -Path $key -Force | Out-Null
@@ -120,7 +120,7 @@ function Install-BloodRunner {
     Write-Host "  Installed to $dir" -ForegroundColor Green
     Write-Host '  Uninstall any time from Settings > Apps.'
     Write-Host ''
-    if (-not $env:LMX_NO_LAUNCH) {
+    if (-not $env:BLOOD_NO_LAUNCH) {
       Write-Host '  Opening BloodRunner...'
       Start-Process $exe -WorkingDirectory $dir
     }

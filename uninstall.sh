@@ -4,7 +4,7 @@ printf '\n  Uninstalling BloodRunner...\n'
 say() { printf '  %s\n' "$*"; }
 
 share="${XDG_DATA_HOME:-$HOME/.local/share}"
-dir="${LMX_INSTALL_DIR:-$share/BloodRunner/app}"
+dir="${BLOOD_INSTALL_DIR:-$share/BloodRunner/app}"
 if [ -x "$dir/bloodrunner" ] && [ -d "$dir/resources/app" ]; then
   for p in $(pgrep -f "$dir/" 2>/dev/null); do [ "$p" = "$$" ] || [ "$p" = "$PPID" ] || kill "$p" 2>/dev/null; done
   sleep 1
@@ -12,8 +12,6 @@ if [ -x "$dir/bloodrunner" ] && [ -d "$dir/resources/app" ]; then
 elif [ -e "$dir" ]; then
   say "$dir is not a BloodRunner install, so it was left alone."
 fi
-lmx="$HOME/.local/bin/lmx"
-if [ -f "$lmx" ] && grep -q '^# BloodRunner lmx launcher$' "$lmx" 2>/dev/null; then rm -f "$lmx"; fi
 rm -f "$HOME/.local/bin/bloodrunner" "$share/applications/bloodrunner.desktop" "$share/icons/hicolor/256x256/apps/bloodrunner.png"
 desk="$(xdg-user-dir DESKTOP 2>/dev/null || echo "$HOME/Desktop")"
 rm -f "$desk/bloodrunner.desktop"

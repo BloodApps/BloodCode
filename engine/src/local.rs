@@ -499,7 +499,7 @@ mod tests {
         fn new() -> Tmp {
             static N: AtomicU32 = AtomicU32::new(0);
             let t = std::time::SystemTime::now().duration_since(UNIX_EPOCH).unwrap().as_nanos();
-            let d = std::env::temp_dir().join(format!("lmx local tést äöü {}-{}-{t}", std::process::id(), N.fetch_add(1, Ordering::Relaxed)));
+            let d = std::env::temp_dir().join(format!("blood local tést äöü {}-{}-{t}", std::process::id(), N.fetch_add(1, Ordering::Relaxed)));
             std::fs::create_dir_all(&d).unwrap();
             Tmp(d)
         }
@@ -838,8 +838,8 @@ mod tests {
         let row = |id: &str, p: &Path| json::Json::obj().set("id", id).set("path", p.to_string_lossy().to_string()).set("name", id);
         let list = json::Json::obj().set("version", 1).set("models", vec![row("local:1f", &file), row("local:2f", &gone)]);
         std::fs::write(models.join("local-models.json"), list.to_string()).unwrap();
-        std::env::set_var("LMX_CPU", "1");
-        std::env::set_var("LMX_MODELS", &models);
+        std::env::set_var("BLOOD_CPU", "1");
+        std::env::set_var("BLOOD_MODELS", &models);
         local_models_in_the_list();
 
         let lost = format!("The model file was not found: {}. It may have been moved or deleted, so add it again.", gone.display());

@@ -30,7 +30,7 @@ interface RunResult {
   ms?: number;
 }
 
-interface Lmxv {
+interface Bloodv {
   job(): Promise<Job>;
   read(name: string): Promise<{ data: ArrayBuffer; type: string } | { error: string }>;
   speak(lines: string[]): Promise<{ lines: { name: string; dur: number; words: [string, number, number][] }[] } | { error: string }>;
@@ -41,7 +41,7 @@ interface Lmxv {
 
 declare global {
   interface Window {
-    lmxv: Lmxv;
+    bloodv: Bloodv;
   }
 }
 
@@ -154,8 +154,8 @@ async function narrate(spec: Spec, job: Job, duration: number, warnings: string[
     return duration;
   }
   if (voice === 'off' || !a || !vo) return duration;
-  window.lmxv.progress(0, 'Recording the narration');
-  const got = await window.lmxv.speak(lines.map((l) => l.text));
+  window.bloodv.progress(0, 'Recording the narration');
+  const got = await window.bloodv.speak(lines.map((l) => l.text));
   if ('error' in got) {
     if (got.error !== 'off') warnings.push(`The narration was skipped: ${got.error}.`);
     return duration;
@@ -187,7 +187,7 @@ async function narrate(spec: Spec, job: Job, duration: number, warnings: string[
 async function encodeAudio(spec: Spec, duration: number): Promise<{ track: AudioTrack | null; warning?: string }> {
   let mixed;
   try {
-    mixed = await mixAudio(spec.audio, duration, (n) => window.lmxv.read(n));
+    mixed = await mixAudio(spec.audio, duration, (n) => window.bloodv.read(n));
   } catch (e) {
     return { track: null, warning: `The sound could not be made: ${message(e)}` };
   }
@@ -406,7 +406,7 @@ async function runRaw(job: Job): Promise<RunResult> {
   const thumbAt = Math.floor(total * 0.4);
   for (let i = 0; i < total; i++) {
     if (err) break;
-    const got = await window.lmxv.frame(i);
+    const got = await window.bloodv.frame(i);
     if ('error' in got) {
       enc.close();
       return { ok: false, error: `Frame ${i} could not be read: ${got.error}` };
@@ -425,7 +425,7 @@ async function runRaw(job: Job): Promise<RunResult> {
     enc.encode(frame, { keyFrame: i % (fps * 2) === 0 });
     frame.close();
     await waitDequeue(enc, 6);
-    if (i % 6 === 0) window.lmxv.progress(i / total);
+    if (i % 6 === 0) window.bloodv.progress(i / total);
   }
   if (err) return { ok: false, error: `The video encoder failed: ${message(err)}` };
   await enc.flush();
@@ -435,7 +435,7 @@ async function runRaw(job: Job): Promise<RunResult> {
   const track: VideoTrack = { codec: pick.codec, w: W, h: H, fps, config: pick.codec === 'avc' ? (avcC as unknown as Uint8Array) : vp9Config(), samples };
   const blob = mux(track, audio.track);
   const thumb = await new Promise<Blob | null>((res) => tc.toBlob(res, 'image/jpeg', 0.82));
-  window.lmxv.progress(1);
+  window.bloodv.progress(1);
   return { ok: true, mp4: await blob.arrayBuffer(), thumb: thumb ? await thumb.arrayBuffer() : undefined, width: W, height: H, fps, duration: total / fps, frames: total, codec: pick.codec === 'avc' ? 'H.264' : 'VP9', audio: !!audio.track, warnings, ms: Math.round(performance.now() - started) };
 }
 
@@ -468,7 +468,7 @@ async function run(job: Job): Promise<RunResult> {
   if (Number(v.width) > 1920 || Number(v.height) > 1920) warnings.push('Sizes above 1920 pixels were reduced to 1920.');
   const images: Record<string, CanvasImageSource> = {};
   for (const [key, file] of Object.entries(spec.assets ?? {})) {
-    const got = await window.lmxv.read(String(file));
+    const got = await window.bloodv.read(String(file));
     if ('error' in got) {
       warnings.push(`Image "${file}" was not loaded: ${got.error}`);
       continue;
@@ -568,7 +568,7 @@ async function run(job: Job): Promise<RunResult> {
     enc.encode(frame, { keyFrame: i % (fps * 2) === 0 });
     frame.close();
     await waitDequeue(enc, 6);
-    if (i % 10 === 0) window.lmxv.progress(i / total);
+    if (i % 10 === 0) window.bloodv.progress(i / total);
   }
   if (err) return { ok: false, error: `The video encoder failed: ${message(err)}` };
   await enc.flush();
@@ -591,7 +591,7 @@ async function run(job: Job): Promise<RunResult> {
   tc.height = th;
   (tc.getContext('2d') as CanvasRenderingContext2D).drawImage(canvas, 0, 0, tw, th);
   const thumb = await new Promise<Blob | null>((r) => tc.toBlob(r, 'image/jpeg', 0.82));
-  window.lmxv.progress(1);
+  window.bloodv.progress(1);
   return {
     ok: true,
     mp4: await blob.arrayBuffer(),
@@ -611,11 +611,11 @@ async function run(job: Job): Promise<RunResult> {
 async function main(): Promise<void> {
   let result: RunResult;
   try {
-    result = await run(await window.lmxv.job());
+    result = await run(await window.bloodv.job());
   } catch (e) {
     result = { ok: false, error: `Rendering failed: ${message(e)}${where(e)}` };
   }
-  await window.lmxv.done(result);
+  await window.bloodv.done(result);
 }
 
 void main();

@@ -3,7 +3,7 @@
 const fs = require('node:fs');
 const net = require('node:net');
 const args = process.argv.slice(2);
-if (process.env.FAKE_LOG) fs.appendFileSync(process.env.FAKE_LOG, `${JSON.stringify({ pid: process.pid, args, node: process.env.ELECTRON_RUN_AS_NODE ?? null, models: process.env.LMX_MODELS ?? null })}\n`);
+if (process.env.FAKE_LOG) fs.appendFileSync(process.env.FAKE_LOG, `${JSON.stringify({ pid: process.pid, args, node: process.env.ELECTRON_RUN_AS_NODE ?? null, models: process.env.BLOOD_MODELS ?? null })}\n`);
 if (args[0] === 'api') {
   const port = Number(args[args.indexOf('--port') + 1]);
   const parent = args.includes('--parent-pid');
@@ -13,7 +13,7 @@ if (args[0] === 'api') {
     process.stderr.write(`cannot bind 127.0.0.1:${port}: Address already in use (os error ${e.code === 'EADDRINUSE' ? 98 : 13})\n`);
     process.exit(1);
   });
-  setTimeout(() => s.listen(port, '127.0.0.1', () => process.stderr.write(`[info] lmx-engine 0 api listening on http://127.0.0.1:${port}/v1\n`)), 100);
+  setTimeout(() => s.listen(port, '127.0.0.1', () => process.stderr.write(`[info] blood-engine 0 api listening on http://127.0.0.1:${port}/v1\n`)), 100);
 } else if (args[0] === 'download') {
   const job = args[1];
   let n = 0;

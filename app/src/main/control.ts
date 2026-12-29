@@ -18,7 +18,7 @@ export interface Core {
   api: ApiServer;
 }
 
-/** The objects that own the files of BloodRunner. The app and `lmx` build them the same way. */
+/** The objects that own the files of BloodRunner. The app and `bloodrunner` build them the same way. */
 export function createCore(dir: () => string, packaged: boolean, workspace: () => string = defaultWorkspace): Core {
   const settings = new SettingsStore(() => path.join(dir(), 'settings.json'), { modelsDir: () => defaultModelsDir(packaged, dir()), agentWorkspace: workspace });
   const models = () => settings.modelsDir();
@@ -40,7 +40,7 @@ export function createCore(dir: () => string, packaged: boolean, workspace: () =
   return { dir, settings, downloads, localModels, api };
 }
 
-export const engineEnv = (s: SettingsStore): Record<string, string> => ({ LMX_MODELS: s.modelsDir(), ...(s.get('maxSpeed') ? { LMX_ALLCORES: '1' } : { LMX_NOPIPE: '1' }) });
+export const engineEnv = (s: SettingsStore): Record<string, string> => ({ BLOOD_MODELS: s.modelsDir(), ...(s.get('maxSpeed') ? { BLOOD_ALLCORES: '1' } : { BLOOD_NOPIPE: '1' }) });
 
 /** What only the running app can do. Without the app there is nothing to do. */
 export interface Hooks {
@@ -139,9 +139,9 @@ export class Control {
     const now = api.running;
     if (!now && !this.hooks.app) {
       const alone = await api.find();
-      if (alone) return { state: 'on', error: null, url: urlOf(alone.port), note: null, port: alone.port, owner: 'lmx', model: alone.model ?? null, variant: alone.variant ?? null, context: alone.context ?? null };
+      if (alone) return { state: 'on', error: null, url: urlOf(alone.port), note: null, port: alone.port, owner: 'terminal', model: alone.model ?? null, variant: alone.variant ?? null, context: alone.context ?? null };
     }
-    return { ...api.status, port: now?.options.port ?? settings.apiPort(), owner: now ? (now.alone ? 'lmx' : 'app') : null, model: now?.options.model ?? null, variant: now?.options.variant ?? null, context: now?.options.context ?? null };
+    return { ...api.status, port: now?.options.port ?? settings.apiPort(), owner: now ? (now.alone ? 'terminal' : 'app') : null, model: now?.options.model ?? null, variant: now?.options.variant ?? null, context: now?.options.context ?? null };
   }
 
   private list(): SettingInfo[] {
@@ -150,7 +150,7 @@ export class Control {
 
   private async set(key: string, value: unknown, signal: AbortSignal): Promise<SettingInfo> {
     const spec = specOf(key);
-    if (!spec) throw new Error(/^variant\./.test(key) ? 'Choose the version of a model with: lmx models use' : `There is no setting called "${key}".`);
+    if (!spec) throw new Error(/^variant\./.test(key) ? 'Choose the version of a model with: bloodrunner models use' : `There is no setting called "${key}".`);
     if (spec.readOnly) throw new Error(`${key} can only be changed in the app: open BloodRunner and choose the folder in its settings.`);
     const next = value === undefined ? undefined : parseSetting(spec, value);
     if (key === 'model' && typeof next === 'string') await this.use(next, undefined, signal);
@@ -233,7 +233,7 @@ export class Control {
 
   private known(model: string): VariantSpec[] {
     const all = this.core.downloads.all().filter((v) => v.model === model);
-    if (!all.length) throw new Error(`There is no model called "${model}". See: lmx models list`);
+    if (!all.length) throw new Error(`There is no model called "${model}". See: bloodrunner models list`);
     return all;
   }
 
@@ -249,7 +249,7 @@ export class Control {
       const { settings, downloads, localModels } = this.core;
       if (imported(model)) {
         const m = (await localModels.list()).models.find((x) => x.id === model);
-        if (!m) throw new Error(`There is no model called "${model}". See: lmx models list`);
+        if (!m) throw new Error(`There is no model called "${model}". See: bloodrunner models list`);
         if (m.missing) throw new Error(`The file of "${m.name}" is not at ${m.path} any more.`);
         return this.setPrefs({ model });
       }
@@ -258,7 +258,7 @@ export class Control {
       if (!kinds.length) throw new Error(all.some((v) => kindOf(v) === 'part') && all.length === 1 ? 'This is a part of another model, so it cannot be chosen by itself.' : 'Only chat models and Whisper can be chosen here. Pick image models and video voices in the app.');
       const states = await Promise.all(kinds.map((v) => downloads.peek(v)));
       const ready = kinds.filter((_, i) => states[i].status === 'done');
-      if (!ready.length) throw new Error(`"${model}"${variant ? ` (${variant})` : ''} is not downloaded yet. Get it with: lmx models download ${model}${variant ? ` ${variant}` : ''}`);
+      if (!ready.length) throw new Error(`"${model}"${variant ? ` (${variant})` : ''} is not downloaded yet. Get it with: bloodrunner models download ${model}${variant ? ` ${variant}` : ''}`);
       const now = model === 'whisper' ? settings.get('voice') : settings.prefs()[`variant.${model}`];
       const pick = ready.find((v) => v.id === now) ?? ready[0];
       this.setPrefs(model === 'whisper' ? { voice: pick.id } : { model, [`variant.${model}`]: pick.id });
@@ -304,7 +304,7 @@ export class Control {
     return this.exclusive(async () => {
       const { downloads, localModels } = this.core;
       if (imported(model)) {
-        if (!localModels.find(model)) throw new Error(`There is no model called "${model}". See: lmx models list`);
+        if (!localModels.find(model)) throw new Error(`There is no model called "${model}". See: bloodrunner models list`);
         const busy = this.hooks.busy();
         if (busy) throw new Error(busy);
         await this.hooks.unload(model);
@@ -343,9 +343,9 @@ export class Control {
     try {
       state = await downloads.remove(model, variant);
     } finally {
-      const served = was && ((was.options.auto === 'model' ? undefined : was.options.model) ?? process.env.LMX_API_MODEL);
+      const served = was && ((was.options.auto === 'model' ? undefined : was.options.model) ?? process.env.BLOOD_API_MODEL);
       if (served === model && !(await this.versions(model)).length) {
-        note = `The local API served ${model}, so it is off now. Start it with another model: lmx launch`;
+        note = `The local API served ${model}, so it is off now. Start it with another model: bloodrunner launch`;
         if (this.hooks.app) settings.patch({ localApi: false });
         api.emit('status', api.status);
       } else await this.restartApi(undefined, was);
@@ -393,13 +393,13 @@ export class Control {
   /** Fills in the model and version chosen in the settings where nothing was asked for. */
   private async chosen(asked: ApiOptions): Promise<ApiOptions> {
     const { auto, model, variant, ...rest } = asked;
-    const { LMX_API_MODEL, LMX_API_VARIANT } = process.env;
+    const { BLOOD_API_MODEL, BLOOD_API_VARIANT } = process.env;
     const want = { ...rest, ...(model && auto !== 'model' ? { model } : {}) };
-    const id = want.model ?? (LMX_API_MODEL || this.core.settings.get('model'));
+    const id = want.model ?? (BLOOD_API_MODEL || this.core.settings.get('model'));
     if (typeof id !== 'string' || imported(id)) return want;
     const there = await this.versions(id);
     if (variant && !auto && there.includes(variant)) return { ...want, variant };
-    if (LMX_API_VARIANT && (!LMX_API_MODEL || LMX_API_MODEL === id)) return want.model ? want : { ...want, model: id, auto: 'model' };
+    if (BLOOD_API_VARIANT && (!BLOOD_API_MODEL || BLOOD_API_MODEL === id)) return want.model ? want : { ...want, model: id, auto: 'model' };
     const pref = this.core.settings.prefs()[`variant.${id}`] as string | undefined;
     return pref && there.includes(pref) ? { ...want, model: id, variant: pref, auto: want.model ? 'variant' : 'model' } : want;
   }
@@ -414,7 +414,7 @@ export class Control {
     await api.start(this.hooks.engine(), engineEnv(settings), port ? { ...options, port, move: false } : options, was?.alone ?? false);
   }
 
-  /** The switch in the app. A server that `lmx` started is used instead of a second one. */
+  /** The switch in the app. A server that `bloodrunner` started is used instead of a second one. */
   async switchApi(on: boolean): Promise<void> {
     const { api, settings } = this.core;
     settings.patch({ localApi: on });
@@ -438,7 +438,7 @@ export class Control {
           const other = (['port', 'model', 'variant', 'context', 'idleMins'] as const).filter((k) => want[k] !== undefined && want[k] !== now.options[k]);
           if (!other.length) return this.apiState();
           const names = { port: 'port', model: 'model', variant: 'version', context: 'context size', idleMins: 'idle time' };
-          throw new Error(`The API already runs at ${api.status.url} with another ${other.map((k) => names[k]).join(' and ')}. Stop it first with: lmx launch --stop`);
+          throw new Error(`The API already runs at ${api.status.url} with another ${other.map((k) => names[k]).join(' and ')}. Stop it first with: bloodrunner launch --stop`);
         }
       }
       if (want.model !== undefined) await this.servable(want.model, want.variant);
@@ -465,10 +465,10 @@ export class Control {
   }
 
   private async servable(model: string, variant?: string): Promise<void> {
-    if (imported(model)) throw new Error('The API cannot use models that you imported yet. Pick one from: lmx models list');
+    if (imported(model)) throw new Error('The API cannot use models that you imported yet. Pick one from: bloodrunner models list');
     if (!(variant === undefined ? this.known(model) : [this.variant(model, variant)]).some((v) => kindOf(v) === 'chat')) throw new Error(`"${model}"${variant ? ` (${variant})` : ''} is not a chat model.`);
     const there = await this.versions(model);
-    if (variant === undefined ? !there.length : !there.includes(variant)) throw new Error(`"${model}"${variant ? ` (${variant})` : ''} is not downloaded yet. Get it with: lmx models download ${model}${variant ? ` ${variant}` : ''}`);
+    if (variant === undefined ? !there.length : !there.includes(variant)) throw new Error(`"${model}"${variant ? ` (${variant})` : ''} is not downloaded yet. Get it with: bloodrunner models download ${model}${variant ? ` ${variant}` : ''}`);
   }
 
   private async stopApi(signal: AbortSignal): Promise<ApiState> {
@@ -591,7 +591,7 @@ const say = (s: net.Socket, msg: unknown): void => {
 
 type Seen = { kind: 'none' | 'silent' | 'closed' } | { kind: 'app' | 'cli'; socket: net.Socket };
 
-/** Looks who listens. The socket of an app or `lmx` that answers is handed over paused. */
+/** Looks who listens. The socket of an app or `bloodrunner` that answers is handed over paused. */
 function look(sock: string): Promise<Seen> {
   return new Promise((resolve) => {
     const s = net.connect(sock);
@@ -685,7 +685,7 @@ class Owner {
       const id = m.id as number;
       if (m.cancel === true) return open.get(id)?.abort(new Error('The request was stopped.'));
       const fail = (error: string) => say(s, { id, error });
-      if (!this.app) return fail('Another lmx command is changing BloodRunner right now.');
+      if (!this.app) return fail('Another bloodrunner command is changing BloodRunner right now.');
       if (open.has(id) || open.size >= MAX_OPEN) return fail('Too many requests at once.');
       const stop = new AbortController();
       open.set(id, stop);
@@ -727,7 +727,7 @@ async function sweep(sock: string): Promise<void> {
   }
 }
 
-/** Becomes the owner. Returns the socket of the app instead if `lmx` asks and the app runs, and null when the wait is over. */
+/** Becomes the owner. Returns the socket of the app instead if `bloodrunner` asks and the app runs, and null when the wait is over. */
 async function own(dir: string, app: boolean, waitMs: number, signal?: AbortSignal): Promise<Owner | net.Socket | null> {
   const sock = controlPath(dir);
   readyFolder(sock, dir);
@@ -745,7 +745,7 @@ async function own(dir: string, app: boolean, waitMs: number, signal?: AbortSign
   }
 }
 
-/** The app's side: takes the files, answers `lmx`, and keeps trying if an `lmx` command holds them for long. */
+/** The app's side: takes the files, answers `bloodrunner`, and keeps trying if a `bloodrunner` command holds them for long. */
 export class ControlHost {
   private owner: Owner | null = null;
   private control: Control | null = null;
@@ -759,12 +759,12 @@ export class ControlHost {
       const got = await own(this.dir(), true, waitMs);
       if (got instanceof Owner) this.owner = got;
       else {
-        console.warn('Another lmx command still holds the settings. BloodRunner starts anyway and takes them over when it is done.');
+        console.warn('Another bloodrunner command still holds the settings. BloodRunner starts anyway and takes them over when it is done.');
         void this.retry();
       }
     } catch (e) {
       this.unshared = true;
-      console.warn(`lmx cannot reach this window: ${(e as Error).message}`);
+      console.warn(`bloodrunner cannot reach this window: ${(e as Error).message}`);
     }
     if (this.ended) this.close();
     return !!this.owner;
@@ -784,7 +784,7 @@ export class ControlHost {
     }
   }
 
-  /** Answers `lmx` and lets the app begin, now or as soon as the files are its own. */
+  /** Answers `bloodrunner` and lets the app begin, now or as soon as the files are its own. */
   async serve(control: Control): Promise<void> {
     this.control = control;
     if (!this.owner && !this.unshared) return;
@@ -846,7 +846,7 @@ class Remote {
   }
 }
 
-/** The app started while `lmx` worked on its own, so the request has to go there. */
+/** The app started while `bloodrunner` worked on its own, so the request has to go there. */
 class AppRuns extends Error {
   constructor(readonly socket: net.Socket) {
     super('BloodRunner has started.');
@@ -892,7 +892,7 @@ class Link implements ControlLink {
 
   private async alone<T>(change: () => Promise<T>, signal: AbortSignal): Promise<T> {
     const got = await own(userDataDir(), false, this.waitMs, signal);
-    if (!got) throw new Error('Another lmx command is changing BloodRunner right now. Try again in a moment.');
+    if (!got) throw new Error('Another bloodrunner command is changing BloodRunner right now. Try again in a moment.');
     if (!(got instanceof Owner)) throw new AppRuns(got);
     try {
       signal.throwIfAborted();

@@ -1,5 +1,5 @@
 [package]
-name = "lmx-engine"
+name = "blood-engine"
 version = "0.3.0"
 edition = "2021"
 publish = false

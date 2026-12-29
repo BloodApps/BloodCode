@@ -59,11 +59,11 @@ struct LoadedModel {
 }
 
 pub fn compute_threads() -> usize {
-    if let Some(n) = std::env::var("LMX_THREADS").ok().and_then(|v| v.parse::<usize>().ok()) {
+    if let Some(n) = std::env::var("BLOOD_THREADS").ok().and_then(|v| v.parse::<usize>().ok()) {
         return n.max(1);
     }
     let n = os::cpu_topology().map(|t| t.perf_cores as usize).unwrap_or(4).max(1);
-    if std::env::var("LMX_ALLCORES").is_ok() {
+    if std::env::var("BLOOD_ALLCORES").is_ok() {
         return n;
     }
     if n >= 6 {
@@ -110,7 +110,7 @@ fn lock(s: &Shared) -> std::sync::MutexGuard<'_, State> {
 fn hello() -> Json {
     Json::obj()
         .set("type", "hello")
-        .set("engine", "lmx-engine")
+        .set("engine", "blood-engine")
         .set("version", VERSION)
         .set("protocol", PROTOCOL)
         .set("phase", 1)
@@ -682,7 +682,7 @@ fn spawn_parent_watch(pid: u32) {
 }
 
 fn serve(parent_pid: Option<u32>) {
-    ipc::log("info", format!("lmx-engine {VERSION} serving with {} compute threads", compute_threads()));
+    ipc::log("info", format!("blood-engine {VERSION} serving with {} compute threads", compute_threads()));
     desktop::restore_cursor();
     if let Some(pid) = parent_pid {
         spawn_parent_watch(pid);
@@ -782,14 +782,14 @@ fn generate_cli(path: &str, msg: &str, max_new: usize, effort: &str) -> Result<(
     let t_load = std::time::Instant::now();
     let tok = tokenizer::Tokenizer::from_gguf(&gguf::Gguf::open(path)?)?;
     let mut base_model = model::Model::load(std::path::Path::new(path), threads)?;
-    if let Ok(p) = std::env::var("LMX_MTP") {
+    if let Ok(p) = std::env::var("BLOOD_MTP") {
         let n = base_model.attach(std::path::Path::new(&p))?;
         eprintln!("attached {n} MTP tensors");
     }
     let model = std::sync::Arc::new(base_model);
     let mtp_probe = std::cell::Cell::new((None::<u32>, 0u64, 0u64));
     eprintln!("model mapped in {:.1}s ({} layers, {} experts, {} threads)", t_load.elapsed().as_secs_f64(), model.cfg.n_layer, model.cfg.n_expert, model.threads);
-    if let Ok(v) = std::env::var("LMX_EXPBENCH") {
+    if let Ok(v) = std::env::var("BLOOD_EXPBENCH") {
         let (ntok, nexp): (usize, usize) = match v.split_once('x') { Some((a, b)) => (a.parse().unwrap_or(8), b.parse().unwrap_or(14)), None => (8, 14) };
         let (h, ne, nl) = (model.cfg.hidden, model.cfg.n_expert, model.cfg.n_layer);
         let step = |s: &mut u64| {
@@ -847,17 +847,17 @@ fn generate_cli(path: &str, msg: &str, max_new: usize, effort: &str) -> Result<(
             eprintln!("expert bench pass {pass} ({} threads): {ntok} tokens x {nexp} experts · experts {:.2} ms/layer = {:.1} GB/s · raw read {:.1} GB/s", pool.size(), secs * 1e3 / plan.len() as f64, bytes as f64 / secs / 1e9, bytes as f64 / rsecs / 1e9);
         }
         return Ok(());
-    }    let use_gpu = std::env::var("LMX_CPU").is_err();
+    }    let use_gpu = std::env::var("BLOOD_CPU").is_err();
     let mut gm = if use_gpu {
         let probe = hw::probe();
         let gpu_info = probe.compute_gpu().map(|g| (g.index, g.usable_vram_bytes()));
         match gpu_info {
             Some((i, budget)) => {
                 let t_up = std::time::Instant::now();
-                let ctx = std::env::var("LMX_CTX").ok().and_then(|v| v.parse::<usize>().ok()).unwrap_or(32768);
-                match gmodel::GpuModel::load(std::sync::Arc::clone(&model), i, ctx, budget, std::env::var("LMX_TURBO").is_ok()) {
+                let ctx = std::env::var("BLOOD_CTX").ok().and_then(|v| v.parse::<usize>().ok()).unwrap_or(32768);
+                match gmodel::GpuModel::load(std::sync::Arc::clone(&model), i, ctx, budget, std::env::var("BLOOD_TURBO").is_ok()) {
                     Ok(mut g) => {
-                        g.start_warm(std::env::var("LMX_WARMWAIT").is_ok());
+                        g.start_warm(std::env::var("BLOOD_WARMWAIT").is_ok());
                         eprintln!("GPU: {} · {:.2} GB in VRAM ({} expert cache slots) uploaded in {:.1}s", g.g.name, g.g.vram_used as f64 / 1e9, g.cached_experts().1, t_up.elapsed().as_secs_f64());
                         Some(g)
                     }
@@ -872,7 +872,7 @@ fn generate_cli(path: &str, msg: &str, max_new: usize, effort: &str) -> Result<(
     } else {
         None
     };
-    if let (Some(g), Ok(dir)) = (gm.as_mut(), std::env::var("LMX_TURBO")) {
+    if let (Some(g), Ok(dir)) = (gm.as_mut(), std::env::var("BLOOD_TURBO")) {
         let t = std::time::Instant::now();
         g.attach_drafter(std::path::Path::new(&dir))?;
         eprintln!("drafter attached in {:.1}s (tap mode {})", t.elapsed().as_secs_f64(), g.tap_mode);
@@ -884,7 +884,7 @@ fn generate_cli(path: &str, msg: &str, max_new: usize, effort: &str) -> Result<(
     };
     let msgs = [tokenizer::ChatMessage::new("user", text)];
     let ids = tokenizer::chat_prompt(&tok, &msgs, effort)?;
-    let reps = std::env::var("LMX_REPEAT").ok().and_then(|v| v.parse::<usize>().ok()).unwrap_or(1).max(1);
+    let reps = std::env::var("BLOOD_REPEAT").ok().and_then(|v| v.parse::<usize>().ok()).unwrap_or(1).max(1);
     for rep in 0..reps {
         if reps > 1 {
             eprintln!("--- run {}", rep + 1);
@@ -897,10 +897,10 @@ fn generate_cli(path: &str, msg: &str, max_new: usize, effort: &str) -> Result<(
             }
             None => None,
         };
-        let spec = std::env::var("LMX_SPEC").is_ok() && gm.as_ref().map(|g| g.mtp).unwrap_or(false);
+        let spec = std::env::var("BLOOD_SPEC").is_ok() && gm.as_ref().map(|g| g.mtp).unwrap_or(false);
         let max_chunk = gm.as_ref().map(|g| g.prefill_chunk()).unwrap_or(gmodel::NB);
         let tb_on = gm.as_ref().map(|g| g.drafter.is_some()).unwrap_or(false);
-        let tb_sel = std::env::var("LMX_NOSEL").is_err();
+        let tb_sel = std::env::var("BLOOD_NOSEL").is_err();
         let tb_log = std::cell::RefCell::new((Vec::<u32>::new(), Vec::<Vec<u32>>::new(), 0f64));
         let mut step = |ts: &[u32], want: bool, swaps: usize, report: Option<(&str, usize)>| -> Result<Option<Vec<f32>>, String> {
             match (gm.as_mut(), gs.as_mut()) {
@@ -930,7 +930,7 @@ fn generate_cli(path: &str, msg: &str, max_new: usize, effort: &str) -> Result<(
                                     hit += 1;
                                 }
                             }
-                            let d = g.mtp_draft(Some(0), actual, gsess.pos - 1 + std::env::var("LMX_MTP_SHIFT").map(|_| 1).unwrap_or(0))?;
+                            let d = g.mtp_draft(Some(0), actual, gsess.pos - 1 + std::env::var("BLOOD_MTP_SHIFT").map(|_| 1).unwrap_or(0))?;
                             mtp_probe.set((Some(model::argmax(&d)), tot, hit));
                         }
                     }
@@ -946,7 +946,7 @@ fn generate_cli(path: &str, msg: &str, max_new: usize, effort: &str) -> Result<(
                 }
             }
         };
-        if let Ok(pf) = std::env::var("LMX_PPL") {
+        if let Ok(pf) = std::env::var("BLOOD_PPL") {
             let text = std::fs::read_to_string(&pf).map_err(|e| format!("cannot read {pf}: {e}"))?;
             let ids = tok.encode(&text);
             let t0 = std::time::Instant::now();
@@ -971,8 +971,8 @@ fn generate_cli(path: &str, msg: &str, max_new: usize, effort: &str) -> Result<(
             }
             continue;
         }
-        let batched = std::env::var("LMX_NOBATCH").is_err();
-        let nb = std::env::var("LMX_CHUNK").ok().and_then(|v| v.parse::<usize>().ok()).unwrap_or(max_chunk).clamp(1, max_chunk);
+        let batched = std::env::var("BLOOD_NOBATCH").is_err();
+        let nb = std::env::var("BLOOD_CHUNK").ok().and_then(|v| v.parse::<usize>().ok()).unwrap_or(max_chunk).clamp(1, max_chunk);
         let (chunk, swaps) = if batched { (nb, runtime::PREFILL_SWAPS_PER_TOKEN * nb) } else { (1, 48) };
         let t_pre = std::time::Instant::now();
         let mut logits = None;
@@ -994,7 +994,7 @@ fn generate_cli(path: &str, msg: &str, max_new: usize, effort: &str) -> Result<(
         let mut n = 0;
         let mut out = std::io::stdout();
         let mut spec_stats = (0u64, 0u64);
-        let tspec = tb_on && std::env::var("LMX_TSPEC").is_ok();
+        let tspec = tb_on && std::env::var("BLOOD_TSPEC").is_ok();
         if tspec {
             drop(step);
             let (g, sess) = (gm.as_mut().unwrap(), gs.as_mut().unwrap());
@@ -1105,7 +1105,7 @@ fn bench_experts(path: &str) -> Result<(), String> {
 #[allow(clippy::too_many_arguments)]
 fn turbo_decode(g: &mut gmodel::GpuModel, sess: &mut gmodel::GSession, tok: &tokenizer::Tokenizer, stops: &[u32], first: Vec<f32>, max_new: usize, sel: bool, dec: &mut tokenizer::StreamDecoder, out: &mut std::io::Stdout) -> Result<(usize, u64, u64), String> {
     use std::io::Write;
-    let kmax = std::env::var("LMX_DFK").ok().and_then(|v| v.parse::<usize>().ok()).unwrap_or(7).clamp(1, 7);
+    let kmax = std::env::var("BLOOD_DFK").ok().and_then(|v| v.parse::<usize>().ok()).unwrap_or(7).clamp(1, 7);
     let mut n = 0usize;
     let (mut tries, mut acc_total) = (0u64, 0u64);
     let mut tm = [0f64; 3];
@@ -1272,7 +1272,7 @@ fn main() {
         }
         Some("tts") => {
             let (Some(voice), Some(out), Some(text)) = (args.get(1), args.get(2), args.get(3)) else {
-                eprintln!("usage: lmx-engine tts <voice> <out.wav> <text> [check|phonemes]");
+                eprintln!("usage: blood-engine tts <voice> <out.wav> <text> [check|phonemes]");
                 std::process::exit(2);
             };
             let mode = args.get(4).map(String::as_str).unwrap_or("");
@@ -1311,7 +1311,7 @@ fn main() {
         }
         Some("image") => {
             let (Some(prompt), Some(out)) = (args.get(1), args.get(2)) else {
-                eprintln!("usage: lmx-engine image <prompt> <out.png> [width] [height] [seed]");
+                eprintln!("usage: blood-engine image <prompt> <out.png> [width] [height] [seed]");
                 std::process::exit(2);
             };
             let env_path = |k: &str| std::env::var(k).ok().filter(|s| !s.is_empty()).map(std::path::PathBuf::from);
@@ -1322,9 +1322,9 @@ fn main() {
                 seed: arg_f(5).unwrap_or(42.0) as u64,
                 out: std::path::PathBuf::from(out),
                 variant: args.get(6).cloned(),
-                init: env_path("LMX_IMG_INIT"),
-                init_step: std::env::var("LMX_IMG_STEP").ok().and_then(|v| v.parse().ok()).unwrap_or(4),
-                latent_out: env_path("LMX_IMG_LAT"),
+                init: env_path("BLOOD_IMG_INIT"),
+                init_step: std::env::var("BLOOD_IMG_STEP").ok().and_then(|v| v.parse().ok()).unwrap_or(4),
+                latent_out: env_path("BLOOD_IMG_LAT"),
             };
             let gi = hw::probe().primary_gpu().map(|g| g.index).unwrap_or(0);
             let mut last = String::new();
@@ -1354,7 +1354,7 @@ fn main() {
         Some("simulate") => match (arg_f(1), arg_f(2), arg_f(3), arg_f(4)) {
             (Some(v), Some(r), Some(g), Some(rb)) => print!("{}", tuner::simulate(v, r, g, rb, arg_f(5).unwrap_or(12.0))),
             _ => {
-                eprintln!("usage: lmx-engine simulate <usable_vram_gib> <ram_gib> <gpu_bw_gbs> <ram_bw_gbs> [pcie_gbs]");
+                eprintln!("usage: blood-engine simulate <usable_vram_gib> <ram_gib> <gpu_bw_gbs> <ram_bw_gbs> [pcie_gbs]");
                 std::process::exit(2);
             }
         },
@@ -1367,7 +1367,7 @@ fn main() {
                 }
             },
             None => {
-                eprintln!("usage: lmx-engine inspect <model.gguf | any shard>");
+                eprintln!("usage: blood-engine inspect <model.gguf | any shard>");
                 std::process::exit(2);
             }
         },
@@ -1387,13 +1387,13 @@ fn main() {
                 }
             },
             _ => {
-                eprintln!("usage: lmx-engine meta <file.gguf> <key>");
+                eprintln!("usage: blood-engine meta <file.gguf> <key>");
                 std::process::exit(2);
             }
         },
         Some(cmd @ ("tokenize" | "chat-ids")) => {
             let (Some(p), Some(text)) = (args.get(1), args.get(if cmd == "tokenize" { 2 } else { 3 })) else {
-                eprintln!("usage: lmx-engine tokenize <file.gguf> <text> | chat-ids <file.gguf> <effort> <message>");
+                eprintln!("usage: blood-engine tokenize <file.gguf> <text> | chat-ids <file.gguf> <effort> <message>");
                 std::process::exit(2);
             };
             let t0 = std::time::Instant::now();
@@ -1425,7 +1425,7 @@ fn main() {
         }
         Some("tensor-stats") => {
             let Some(p) = args.get(1) else {
-                eprintln!("usage: lmx-engine tensor-stats <shard.gguf> [name filter]");
+                eprintln!("usage: blood-engine tensor-stats <shard.gguf> [name filter]");
                 std::process::exit(2);
             };
             let filter = args.get(2).map(String::as_str).unwrap_or("");
@@ -1469,7 +1469,7 @@ fn main() {
         }
         Some("download") => {
             let Some(p) = args.get(1) else {
-                eprintln!("usage: lmx-engine download <job.json>");
+                eprintln!("usage: blood-engine download <job.json>");
                 std::process::exit(2);
             };
             if args.get(2).map(String::as_str) != Some("--own") && os::start_alone(&["download", p, "--own"]) {
@@ -1479,7 +1479,7 @@ fn main() {
         }
         Some("deepseek-starts") => {
             let Some(out) = args.get(1) else {
-                eprintln!("usage: lmx-engine deepseek-starts <file>");
+                eprintln!("usage: blood-engine deepseek-starts <file>");
                 std::process::exit(2);
             };
             let r = runtime::load("deepseek-v4.1-flash", 4, 16384, Some("ud_iq1_s"), false).and_then(|(e, _)| runtime::make_starts(&e, std::path::Path::new(out)));
@@ -1490,7 +1490,7 @@ fn main() {
         }
         Some("generate") => {
             let (Some(p), Some(msg)) = (args.get(1), args.get(2)) else {
-                eprintln!("usage: lmx-engine generate <first-shard.gguf> <message> [max_new_tokens] [xhigh|high|low|off]");
+                eprintln!("usage: blood-engine generate <first-shard.gguf> <message> [max_new_tokens] [xhigh|high|low|off]");
                 std::process::exit(2);
             };
             if let Err(e) = generate_cli(p, msg, args.get(3).and_then(|s| s.parse().ok()).unwrap_or(48), args.get(4).map(String::as_str).unwrap_or("off")) {
@@ -1508,7 +1508,7 @@ fn main() {
                 }
             }
             Some(Err(e)) => eprintln!("error: {e}"),
-            None => eprintln!("usage: lmx-engine template <gguf>"),
+            None => eprintln!("usage: blood-engine template <gguf>"),
         },
         Some("agent-prompt") => match args.get(1).map(gguf::Gguf::open) {
             Some(Ok(g)) => {
@@ -1520,7 +1520,7 @@ fn main() {
                 let full = tokenizer::chat_prompt_with(&t, &msgs, tokenizer::Effort::Off, Some(&tools::schema(false))).map(|v| v.len()).unwrap_or(0);
                 println!("plain chat prompt: {plain} tokens · tools prompt: {full} tokens, of which {base} are cached once per model load");
             }
-            _ => eprintln!("usage: lmx-engine agent-prompt <gguf>"),
+            _ => eprintln!("usage: blood-engine agent-prompt <gguf>"),
         },
         Some("turbo-train") => {
             if let Err(e) = trainer::run(&args[1..]) {
@@ -1536,7 +1536,7 @@ fn main() {
         }
         Some("bench-experts") => {
             let Some(p) = args.get(1) else {
-                eprintln!("usage: lmx-engine bench-experts <gguf>");
+                eprintln!("usage: blood-engine bench-experts <gguf>");
                 std::process::exit(2);
             };
             if let Err(e) = bench_experts(p) {
@@ -1546,7 +1546,7 @@ fn main() {
         }
         Some("dq-cmp") => {
             let (Some(a), Some(b), Some(name)) = (args.get(1), args.get(2), args.get(3)) else {
-                eprintln!("usage: lmx-engine dq-cmp <a.gguf> <b.gguf> <tensor name> [rows]");
+                eprintln!("usage: blood-engine dq-cmp <a.gguf> <b.gguf> <tensor name> [rows]");
                 std::process::exit(2);
             };
             if let Err(e) = dq_cmp_cli(a, b, name, args.get(4).and_then(|s| s.parse().ok()).unwrap_or(64)) {
@@ -1556,7 +1556,7 @@ fn main() {
         }
         Some("gpu-mv") => {
             let (Some(p), Some(name)) = (args.get(1), args.get(2)) else {
-                eprintln!("usage: lmx-engine gpu-mv <shard.gguf> <tensor name>");
+                eprintln!("usage: blood-engine gpu-mv <shard.gguf> <tensor name>");
                 std::process::exit(2);
             };
             if let Err(e) = gpu_mv_cli(p, name, args.get(3).and_then(|s| s.parse().ok()).unwrap_or(1)) {
@@ -1565,7 +1565,7 @@ fn main() {
             }
         }
 
-        Some("--version") => println!("lmx-engine {VERSION} (protocol {PROTOCOL})"),
+        Some("--version") => println!("blood-engine {VERSION} (protocol {PROTOCOL})"),
         Some(other) => {
             eprintln!("unknown command '{other}'. Use: serve | probe | bench | simulate | --version");
             std::process::exit(2);
@@ -1605,7 +1605,7 @@ fn dq_cmp_cli(a: &str, b: &str, name: &str, nrows: usize) -> Result<(), String> 
         let na: f64 = p.iter().map(|u| (*u as f64).powi(2)).sum::<f64>().sqrt();
         let nb: f64 = q.iter().map(|v| (*v as f64).powi(2)).sum::<f64>().sqrt();
         let cs = dot / (na * nb).max(1e-30);
-        if cs < 0.9 && std::env::var("LMX_DQROWS").is_ok() {
+        if cs < 0.9 && std::env::var("BLOOD_DQROWS").is_ok() {
             println!("  row {k}: cos {cs:.4} norms {na:.4} vs {nb:.4} first {:?} vs {:?}", &p[..4.min(cols)], &q[..4.min(cols)]);
         }
         worst = worst.min(cs);

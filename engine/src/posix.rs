@@ -138,7 +138,7 @@ pub struct PerfHold(Option<std::process::Child>);
 #[cfg(target_os = "linux")]
 pub fn perf_hold() -> PerfHold {
     use std::process::{Command, Stdio};
-    if std::env::var("LMX_NOPERF").is_ok() {
+    if std::env::var("BLOOD_NOPERF").is_ok() {
         return PerfHold(None);
     }
     let child = Command::new("powerprofilesctl")

@@ -34,7 +34,7 @@ const paint = (c: Rgb, a: number) => `rgba(${Math.round(c[0])},${Math.round(c[1]
 
 export function askUpdate(): Promise<UpdateInfo | null> {
   if (!navigator.onLine) return Promise.resolve(null);
-  return window.lmx.updateCheck().then((u) => (u && !u.error && u.newer && u.latest ? u : null)).catch(() => null);
+  return window.blood.updateCheck().then((u) => (u && !u.error && u.newer && u.latest ? u : null)).catch(() => null);
 }
 
 export function inTime<T>(ask: Promise<T | null>): Promise<T | null> {

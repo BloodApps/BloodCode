@@ -37,7 +37,7 @@ body:
       options:
         - App
         - Engine
-        - lmx
+        - Terminal command
         - Local API or opencode
         - Install, update or uninstall
         - Website or documentation

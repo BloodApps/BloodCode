@@ -9,7 +9,7 @@ export function uncensoredBuilds(model: ModelRec | undefined, hw: HwReport, acti
   if (!builds.length) return null;
   const room = 0.7 * (hw.ram.installed_gb ?? hw.ram.total_gb) + (primaryGpu(hw)?.vram_gb ?? 0) - 1;
   return h('div', { class: 'tier mine' },
-    h('div', { class: 'm-group tier-head' }, 'Uncensored Qwen 4'),
+    h('div', { class: 'm-group tier-head' }, 'Raw blood: uncensored Qwen 4'),
     ...builds.map((v) => h('div', { class: 'card tier-row' },
       h('div', { class: 'tier-main' },
         h('div', { class: 'tier-name' }, h('span', null, model.name), h('span', { class: 'tier-ver' }, v.label)),

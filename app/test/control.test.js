@@ -19,10 +19,10 @@ let links = [];
 let servers = [];
 
 beforeEach(() => {
-  dir = fs.mkdtempSync(path.join(os.tmpdir(), 'lmx-test-'));
-  Object.assign(process.env, { LMX_PROFILE: path.join(dir, 'profile'), LMX_MODELS: path.join(dir, 'models'), LMX_ENGINE: path.join(__dirname, 'support', 'engine.js'), FAKE_LOG: path.join(dir, 'engine.log') });
-  delete process.env.LMX_API_PORT;
-  fs.mkdirSync(process.env.LMX_PROFILE);
+  dir = fs.mkdtempSync(path.join(os.tmpdir(), 'blood-test-'));
+  Object.assign(process.env, { BLOOD_PROFILE: path.join(dir, 'profile'), BLOOD_MODELS: path.join(dir, 'models'), BLOOD_ENGINE: path.join(__dirname, 'support', 'engine.js'), FAKE_LOG: path.join(dir, 'engine.log') });
+  delete process.env.BLOOD_API_PORT;
+  fs.mkdirSync(process.env.BLOOD_PROFILE);
 });
 
 afterEach(async () => {
@@ -39,7 +39,7 @@ afterEach(async () => {
   fs.rmSync(dir, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
 });
 
-const file = (name) => path.join(process.env.LMX_PROFILE, name);
+const file = (name) => path.join(process.env.BLOOD_PROFILE, name);
 const stored = () => JSON.parse(fs.readFileSync(file('settings.json'), 'utf8'));
 const runs = (kind) => (fs.existsSync(process.env.FAKE_LOG) ? fs.readFileSync(process.env.FAKE_LOG, 'utf8').trim().split('\n').map((l) => JSON.parse(l)).filter((r) => !kind || r.args[0] === kind) : []);
 const lives = (pid) => {
@@ -108,15 +108,15 @@ function tiny() {
 }
 
 function downloaded(model = 'tiny', dirName = 'q4', name = 'tiny.gguf', sha256 = 'a'.repeat(64)) {
-  const at = path.join(process.env.LMX_MODELS, model, dirName);
+  const at = path.join(process.env.BLOOD_MODELS, model, dirName);
   fs.mkdirSync(at, { recursive: true });
   fs.writeFileSync(path.join(at, name), '0123456789');
   fs.writeFileSync(path.join(at, 'manifest.json'), JSON.stringify({ repo: 'a/b', revision: 'x', files: [{ file: name, bytes: 10, sha256 }] }));
 }
 
 test('folders follow the environment', () => {
-  assert.equal(userDataDir(), process.env.LMX_PROFILE);
-  assert.equal(defaultModelsDir(false), process.env.LMX_MODELS);
+  assert.equal(userDataDir(), process.env.BLOOD_PROFILE);
+  assert.equal(defaultModelsDir(false), process.env.BLOOD_MODELS);
   if (process.platform !== 'linux') return;
   const { XDG_DATA_HOME } = process.env;
   process.env.XDG_DATA_HOME = '/data';
@@ -134,17 +134,17 @@ test('settings are replaced in one step and keep keys this version does not know
   assert.deepEqual(stored(), { later: { a: 1 }, maxSpeed: false, modelsDir: '/models' });
   assert.notEqual(fs.statSync(file('settings.json')).ino, inode);
   assert.match(fs.readFileSync(file('settings.json'), 'utf8'), /^ {2}"modelsDir": "\/models"/m);
-  assert.deepEqual(fs.readdirSync(process.env.LMX_PROFILE), ['settings.json']);
+  assert.deepEqual(fs.readdirSync(process.env.BLOOD_PROFILE), ['settings.json']);
 });
 
 test('a damaged settings file is kept as a copy', async () => {
   fs.writeFileSync(file('settings.json'), '{"modelsDir": "/precious", ');
   const l = await link();
   await l.run('settings.list', {});
-  assert.equal(fs.readdirSync(process.env.LMX_PROFILE).length, 1);
+  assert.equal(fs.readdirSync(process.env.BLOOD_PROFILE).length, 1);
   await l.run('settings.set', { key: 'maxSpeed', value: 'off' });
   assert.equal(stored().maxSpeed, false);
-  const copy = fs.readdirSync(process.env.LMX_PROFILE).find((n) => n.startsWith('settings.damaged-'));
+  const copy = fs.readdirSync(process.env.BLOOD_PROFILE).find((n) => n.startsWith('settings.damaged-'));
   assert.equal(fs.readFileSync(file(copy), 'utf8'), '{"modelsDir": "/precious", ');
 });
 
@@ -167,7 +167,7 @@ test('settings are checked, stored and reset without the app', async () => {
   await assert.rejects(l.run('settings.set', { key: 'permMode', value: 'bypass' }), /no setting called "permMode"/);
   await assert.rejects(l.run('settings.set', { key: 'modelsDir', value: '/no/such/folder' }), /no folder/);
   await assert.rejects(l.run('models.use', { model: 'nope' }), /no model called "nope"/);
-  assert.equal(fs.existsSync(controlPath(process.env.LMX_PROFILE)), false);
+  assert.equal(fs.existsSync(controlPath(process.env.BLOOD_PROFILE)), false);
 });
 
 test('two processes change settings at the same time without loss', async () => {
@@ -185,7 +185,7 @@ test('a change through the running app survives a later save of the app', async 
   assert.equal(a.owned, true);
   const l = await link();
   assert.equal(l.app, true);
-  if (process.platform !== 'win32') assert.equal(fs.statSync(controlPath(process.env.LMX_PROFILE)).mode & 0o777, 0o600);
+  if (process.platform !== 'win32') assert.equal(fs.statSync(controlPath(process.env.BLOOD_PROFILE)).mode & 0o777, 0o600);
   await l.run('settings.set', { key: 'agentSearch', value: 'brave' });
   await l.run('settings.set', { key: 'theme', value: 'light' });
   assert.deepEqual((await a.do('told')).map((m) => m.type), ['settings', 'prefs']);
@@ -216,7 +216,7 @@ test('a socket left by a crash does not block anyone', posix, async () => {
   const a = await app();
   a.child.kill('SIGKILL');
   await once(a.child, 'exit');
-  assert.equal(fs.existsSync(controlPath(process.env.LMX_PROFILE)), true);
+  assert.equal(fs.existsSync(controlPath(process.env.BLOOD_PROFILE)), true);
   const some = await Promise.all([link(), link(), link()]);
   await Promise.all(some.map((l, i) => l.run('settings.set', { key: ['theme', 'voiceLang', 'idleMins'][i], value: ['light', 'de', 5][i] })));
   assert.deepEqual(stored().prefs, { theme: 'light', voiceLang: 'de', idleMins: 5 });
@@ -224,11 +224,11 @@ test('a socket left by a crash does not block anyone', posix, async () => {
 });
 
 test('a second command waits, and the app starts even if one holds on', posix, async () => {
-  const sock = controlPath(process.env.LMX_PROFILE);
+  const sock = controlPath(process.env.BLOOD_PROFILE);
   const other = net.createServer((s) => s.write('{"bloodrunner":1,"app":false}\n')).listen(sock);
   await once(other, 'listening');
   const l = await link({ waitMs: 200 });
-  await assert.rejects(l.run('settings.set', { key: 'theme', value: 'light' }), /Another lmx command/);
+  await assert.rejects(l.run('settings.set', { key: 'theme', value: 'light' }), /Another bloodrunner command/);
   const a = await app({ APP_WAIT: '200' });
   assert.equal(a.owned, false);
   other.close();
@@ -244,7 +244,7 @@ test('a deep folder gets a short socket path', posix, () => {
 test('requests that are not valid are refused', async () => {
   await app();
   const talk = async (text) => {
-    const s = net.connect(controlPath(process.env.LMX_PROFILE));
+    const s = net.connect(controlPath(process.env.BLOOD_PROFILE));
     let got = '';
     s.on('data', (d) => (got += d));
     s.on('error', () => {});
@@ -266,7 +266,7 @@ test('requests that are not valid are refused', async () => {
   assert.equal((await talk('{"id":7,"op":"status","args":{}}\n')).id, 7);
 });
 
-test('a download that lmx starts is followed, taken over and never started twice', posix, async () => {
+test('a download that the command starts is followed, taken over and never started twice', posix, async () => {
   tiny();
   const l = await link();
   const s = await l.run('download.start', { model: 'tiny', variant: 'q4' });
@@ -303,7 +303,7 @@ test('models can be chosen and removed without the app', async () => {
   const st = await l.run('status', {});
   assert.deepEqual([st.model, st.variant], ['tiny', 'q4']);
   await l.run('models.remove', { model: 'tiny' });
-  assert.equal(fs.existsSync(path.join(process.env.LMX_MODELS, 'tiny')), false);
+  assert.equal(fs.existsSync(path.join(process.env.BLOOD_MODELS, 'tiny')), false);
   await assert.rejects(l.run('models.remove', { model: 'whisper' }), /is not on this computer/);
 });
 
@@ -311,16 +311,16 @@ test('the API runs without the app, once, and can be stopped', posix, async () =
   const port = await freePort();
   const l = await link();
   const on = await l.run('api.start', { port, context: 8192, idleMins: 0 });
-  assert.deepEqual(on, { state: 'on', error: null, url: `http://127.0.0.1:${port}/v1`, note: null, port, owner: 'lmx', model: null, variant: null, context: 8192 });
-  assert.equal(fs.existsSync(controlPath(process.env.LMX_PROFILE)), false);
+  assert.deepEqual(on, { state: 'on', error: null, url: `http://127.0.0.1:${port}/v1`, note: null, port, owner: 'terminal', model: null, variant: null, context: 8192 });
+  assert.equal(fs.existsSync(controlPath(process.env.BLOOD_PROFILE)), false);
   const [run] = runs('api');
   assert.deepEqual(run.args, ['api', '--port', String(port), '--context', '8192', '--idle-mins', '0']);
-  assert.equal(run.models, process.env.LMX_MODELS);
+  assert.equal(run.models, process.env.BLOOD_MODELS);
   const other = await link();
   assert.equal((await other.run('api.start', {})).port, port);
   await assert.rejects(other.run('api.start', { port: port + 1 }), /already runs at .* with another port/);
   assert.equal(runs('api').length, 1);
-  assert.equal((await other.run('status', {})).api.owner, 'lmx');
+  assert.equal((await other.run('status', {})).api.owner, 'terminal');
   assert.equal((await other.run('api.stop', {})).state, 'off');
   assert.equal(lives(run.pid), false);
   assert.equal(fs.existsSync(file('api.json')), false);
@@ -352,7 +352,7 @@ test('a taken port gives a clear error', posix, async () => {
   }
 });
 
-test('the app takes over the API server of lmx, and its switch stops it', posix, async () => {
+test('the app takes over the API server of the command, and its switch stops it', posix, async () => {
   const port = await freePort();
   const l = await link();
   await l.run('api.start', { port });
@@ -377,7 +377,7 @@ test('the app takes over the API server of lmx, and its switch stops it', posix,
 test('a reused pid is never stopped', posix, async () => {
   const bystander = spawn(process.execPath, ['-e', 'setInterval(() => {}, 1000)'], { stdio: 'ignore' });
   try {
-    fs.writeFileSync(file('api.json'), JSON.stringify({ pid: bystander.pid, port: 8787, mark: '1 lmx-engine api --port 8787' }));
+    fs.writeFileSync(file('api.json'), JSON.stringify({ pid: bystander.pid, port: 8787, mark: '1 blood-engine api --port 8787' }));
     const l = await link();
     assert.equal((await l.run('status', {})).api.state, 'off');
     await l.run('api.stop', {});
@@ -390,7 +390,7 @@ test('a reused pid is never stopped', posix, async () => {
 
 /** Another command that has the files. */
 async function holder() {
-  const s = net.createServer((c) => c.on('error', () => {}).write('{"bloodrunner":1,"app":false}\n')).listen(controlPath(process.env.LMX_PROFILE));
+  const s = net.createServer((c) => c.on('error', () => {}).write('{"bloodrunner":1,"app":false}\n')).listen(controlPath(process.env.BLOOD_PROFILE));
   servers.push(s);
   await once(s, 'listening');
   return s;
@@ -443,7 +443,7 @@ test('a start that is stopped leaves no server, whenever that happens', posix, a
   tiny();
   downloaded();
   const core = createCore(userDataDir, false);
-  const mine = new Control(core, { app: true, engine: () => process.env.LMX_ENGINE, busy: () => null, unload: async () => {}, restartEngine: () => {}, tell: () => {} });
+  const mine = new Control(core, { app: true, engine: () => process.env.BLOOD_ENGINE, busy: () => null, unload: async () => {}, restartEngine: () => {}, tell: () => {} });
   const early = new AbortController();
   const peek = core.downloads.peek.bind(core.downloads);
   core.downloads.peek = (v) => (early.abort(), peek(v));
@@ -562,8 +562,8 @@ test('removing the model that the API serves turns it off', posix, async () => {
 test('a folder that others can write to is not trusted', posix, async () => {
   const { TMPDIR } = process.env;
   process.env.TMPDIR = dir;
-  process.env.LMX_PROFILE = path.join(dir, 'x'.repeat(120));
-  const sock = controlPath(process.env.LMX_PROFILE);
+  process.env.BLOOD_PROFILE = path.join(dir, 'x'.repeat(120));
+  const sock = controlPath(process.env.BLOOD_PROFILE);
   fs.mkdirSync(path.dirname(sock));
   fs.chmodSync(path.dirname(sock), 0o777);
   let asked = 0;
@@ -590,7 +590,7 @@ test('a server is known again in another time zone', { skip: process.platform ==
   try {
     process.env.TZ = 'Asia/Tokyo';
     const api = new ApiServer(() => port, files);
-    await api.start(process.env.LMX_ENGINE, {}, { port }, true);
+    await api.start(process.env.BLOOD_ENGINE, {}, { port }, true);
     assert.equal(api.status.state, 'on');
     await api.leave();
     process.env.TZ = 'America/New_York';

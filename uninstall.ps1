@@ -1,7 +1,7 @@
 $dir = $PSScriptRoot
 Write-Host ''
 Write-Host '  Uninstalling BloodRunner...'
-Get-Process BloodRunner, lmx-engine -ErrorAction SilentlyContinue | Where-Object { $_.Path -and $_.Path.StartsWith($dir, [StringComparison]::OrdinalIgnoreCase) } | Stop-Process -Force -ErrorAction SilentlyContinue
+Get-Process BloodRunner, blood-engine -ErrorAction SilentlyContinue | Where-Object { $_.Path -and $_.Path.StartsWith($dir, [StringComparison]::OrdinalIgnoreCase) } | Stop-Process -Force -ErrorAction SilentlyContinue
 $shell = New-Object -ComObject WScript.Shell
 foreach ($p in @([Environment]::GetFolderPath('Programs'), [Environment]::GetFolderPath('Desktop'))) {
   $lnk = Join-Path $p 'BloodRunner.lnk'
@@ -19,8 +19,8 @@ if ($reg -and $reg.GetValueNames() -contains 'Path') {
   $new = @($old -split ';' | Where-Object { [Environment]::ExpandEnvironmentVariables($_).TrimEnd('\') -ne $bin }) -join ';'
   if ($new -ne $old) {
     $reg.SetValue('Path', $new, $reg.GetValueKind('Path'))
-    [Environment]::SetEnvironmentVariable('LMX_PATH_CHANGED', '1', 'User')
-    [Environment]::SetEnvironmentVariable('LMX_PATH_CHANGED', $null, 'User')
+    [Environment]::SetEnvironmentVariable('BLOOD_PATH_CHANGED', '1', 'User')
+    [Environment]::SetEnvironmentVariable('BLOOD_PATH_CHANGED', $null, 'User')
   }
 }
 if ($reg) { $reg.Close() }

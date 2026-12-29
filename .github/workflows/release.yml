@@ -26,7 +26,7 @@ jobs:
           curl -fsSL -o /tmp/glslang.tgz "https://github.com/KhronosGroup/glslang/releases/download/$GLSLANG/glslang-$GLSLANG-linux-x86_64-release.tar.gz"
           echo "2c34071f56ecf39d16233294d3739cf43f981fd39080f2fd9dccb782101191ce  /tmp/glslang.tgz" | sha256sum -c -
           mkdir -p /tmp/glslang && tar -xzf /tmp/glslang.tgz -C /tmp/glslang
-          echo "LMX_GLSLANG=/tmp/glslang/bin/glslang" >> "$GITHUB_ENV"
+          echo "BLOOD_GLSLANG=/tmp/glslang/bin/glslang" >> "$GITHUB_ENV"
       - name: Build and package
         run: bash scripts/package-linux.sh
       - name: Upload to the release
@@ -43,7 +43,7 @@ jobs:
           curl -fsSL -o /tmp/glslang.tgz "https://github.com/KhronosGroup/glslang/releases/download/$GLSLANG/glslang-$GLSLANG-macos-universal-release.tar.gz"
           echo "4f8c05f2888a73ed0b7b274bc524af9130e09ae94b43c0f3f9ed83cfae852834  /tmp/glslang.tgz" | shasum -a 256 -c -
           mkdir -p /tmp/glslang && tar -xzf /tmp/glslang.tgz -C /tmp/glslang
-          echo "LMX_GLSLANG=/tmp/glslang/bin/glslang" >> "$GITHUB_ENV"
+          echo "BLOOD_GLSLANG=/tmp/glslang/bin/glslang" >> "$GITHUB_ENV"
       - name: Signing certificate
         env:
           P12: ${{ secrets.MAC_SIGN_P12 }}
@@ -56,8 +56,8 @@ jobs:
           printf '%s' "$P12" | base64 -D > "$RUNNER_TEMP/sign.p12"
       - name: Build and package
         env:
-          LMX_SIGN_PASSWORD: ${{ secrets.MAC_SIGN_PASSWORD }}
-        run: LMX_SIGN_P12="$RUNNER_TEMP/sign.p12" bash scripts/package-macos.sh
+          BLOOD_SIGN_PASSWORD: ${{ secrets.MAC_SIGN_PASSWORD }}
+        run: BLOOD_SIGN_P12="$RUNNER_TEMP/sign.p12" bash scripts/package-macos.sh
       - name: Upload to the release
         env:
           GH_TOKEN: ${{ github.token }}

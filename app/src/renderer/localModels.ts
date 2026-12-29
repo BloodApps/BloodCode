@@ -31,7 +31,7 @@ export function localMemory(m: ModelRec, shared: boolean): string {
 }
 
 export function localNotReady(m: ModelRec): string {
-  return m.problem ?? (m.runs === false ? `This model cannot run on this ${PC}.` : 'BloodRunner cannot find or read the model file. Check Settings → Models.');
+  return m.problem ?? (m.runs === false ? `This model cannot run on this ${PC}.` : 'BloodRunner cannot find or read the model file. Check Settings → Blood bank.');
 }
 
 function estimate(d: LocalDetails, deps: LocalDeps): string[] {
@@ -92,7 +92,7 @@ export function createLocalModels(deps: LocalDeps) {
     picking = true;
     let r: LocalPickResult | null;
     try {
-      r = await window.lmx.localPick();
+      r = await window.blood.localPick();
     } catch {
       r = { ok: false, error: 'That file could not be read.', missing: [], incomplete: [] };
     } finally {
@@ -119,7 +119,7 @@ export function createLocalModels(deps: LocalDeps) {
     let off = () => {};
     const m = openModal('Use your own model', () => {
       off();
-      if (checking) void window.lmx.localCancel(token);
+      if (checking) void window.blood.localCancel(token);
     });
 
     const name = h('input', { class: 'ask-input lm-name', type: 'text', maxlength: 80, spellcheck: 'false', 'aria-label': 'Model name' });
@@ -146,7 +146,7 @@ export function createLocalModels(deps: LocalDeps) {
     const file = h('span', { class: 'sk-imp-stage' }, 'Starting…');
     const stop = button('Stop check', 'btn-ghost', () => {
       stop.disabled = true;
-      void window.lmx.localCancel(token);
+      void window.blood.localCancel(token);
     });
     const progress = h('div', { class: 'lm-check' },
       h('div', { class: 'lm-check-row' }, h('span', { class: 'spinner-sm' }), h('div', { class: 'sk-imp-text' }, h('span', { class: 'sk-imp-name' }, 'Checking the file'), file), pct, stop),
@@ -167,7 +167,7 @@ export function createLocalModels(deps: LocalDeps) {
         ...(checking ? [progress] : d.check === 'unverified' ? [button('Check file', 'btn-ghost lm-checkbtn', () => void verify())] : []),
         h('div', { class: 'lm-mem' }, ...estimate(d, deps).map((t) => h('p', { class: 'lm-text' }, t))),
         ...(d.existing ? [h('p', { class: 'lm-text' }, `This file is already in your list as “${d.existing.name}”. Importing it updates that entry.`)] : []),
-        ...(d.erasable ? [h('p', { class: 'lm-text warn' }, 'This file is inside one of BloodRunner’s own folders. “Erase everything” in Settings would delete it too.')] : []),
+        ...(d.erasable ? [h('p', { class: 'lm-text warn' }, 'This file is inside one of BloodRunner’s own folders. “Bleed out: erase everything” in Settings would delete it too.')] : []),
         ...(error ? [note('bad', 'alert', error)] : []),
       );
       sync();
@@ -188,7 +188,7 @@ export function createLocalModels(deps: LocalDeps) {
         file.textContent = e.file;
       });
       render();
-      const r = await window.lmx.localVerify(token);
+      const r = await window.blood.localVerify(token);
       off();
       checking = false;
       if (!m.isOpen()) return;
@@ -206,7 +206,7 @@ export function createLocalModels(deps: LocalDeps) {
       adding = true;
       error = null;
       sync();
-      const r = await window.lmx.localAdd(token, name.value.trim());
+      const r = await window.blood.localAdd(token, name.value.trim());
       adding = false;
       if (r.ok) {
         const open = m.isOpen();
@@ -256,7 +256,7 @@ export function createLocalModels(deps: LocalDeps) {
       const name = input.value.trim();
       if (!name || saving) return;
       saving = true;
-      const r = await window.lmx.localRename(model.id, name);
+      const r = await window.blood.localRename(model.id, name);
       saving = false;
       if (!r.ok) {
         error.textContent = r.error;
@@ -278,7 +278,7 @@ export function createLocalModels(deps: LocalDeps) {
     if (deps.locked() || removing.has(model.id)) return;
     removing.add(model.id);
     paint();
-    const r = await window.lmx.localRemove(model.id);
+    const r = await window.blood.localRemove(model.id);
     removing.delete(model.id);
     if (!r.ok) {
       deps.toast(r.error);
@@ -317,7 +317,7 @@ export function createLocalModels(deps: LocalDeps) {
             deps.load(model.id);
           }
         } }, h('span', { class: 'knob' })),
-        ib('folder', `Show in folder · ${model.path}`, () => void window.lmx.localReveal(model.id), '', model.missing),
+        ib('folder', `Show in folder · ${model.path}`, () => void window.blood.localReveal(model.id), '', model.missing),
         ib('edit', 'Rename', () => rename(model)),
         ib('trash', sure ? 'Click again to remove. Only the entry goes, your file stays.' : 'Remove from this list. Your file stays.', () => {
           window.clearTimeout(timer);
@@ -336,7 +336,7 @@ export function createLocalModels(deps: LocalDeps) {
 
   function paint() {
     box?.replaceChildren(
-      h('div', { class: 'm-group lm-head' }, h('span', null, 'Your local models'), button('Import model', 'btn-ghost', () => void openImport())),
+      h('div', { class: 'm-group lm-head' }, h('span', null, 'Transfusion: your own models'), button('Import model', 'btn-ghost', () => void openImport())),
       ...(listError ? [h('div', { class: 'lm-note warn' }, icon('alert', 15), h('span', null, listError))] : []),
       ...(list.length ? list.map(row) : [h('div', { class: 'set-muted lm-empty' }, `Already have a Qwen 4 GGUF file? Import it and use it here. The file stays where it is on your ${PC}.`)]),
     );
@@ -346,7 +346,7 @@ export function createLocalModels(deps: LocalDeps) {
     const el = h('div', { class: 'tier mine lm-list' });
     box = el;
     paint();
-    void window.lmx.localList().then((r) => {
+    void window.blood.localList().then((r) => {
       if (!r || box !== el) return;
       list = r.models;
       listError = r.error;

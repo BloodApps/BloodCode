@@ -159,17 +159,17 @@ const DAY = 86_400_000;
 const CTX_STEPS = [4096, 8192, 16384, 32768, 65536, 98304, 131072, 196608, 262144, 393216, 524288, 786432, 1048576];
 
 const GREETINGS: [number, number, string[]][] = [
-  [0, 5, ['Night run', 'Night owl mode', 'Burning the midnight oil?']],
-  [5, 9, ['Coffee first, then a run', 'Rise and run', 'Early run']],
-  [9, 12, ['Ready for a local run?', 'Morning run', 'Fresh brain, fresh run']],
-  [12, 17, ['Afternoon run', 'Ready for a local run?', 'Midday run']],
-  [17, 22, ['Evening run', 'Ready for a local run?', 'After-hours run']],
-  [22, 24, ['Late run', 'One more prompt?', 'Night shift']],
+  [0, 5, ['Night blood', 'Blood moon run', 'Still got a pulse?']],
+  [5, 9, ['Coffee in the blood?', 'First blood of the day', 'Get the blood flowing']],
+  [9, 12, ['Warm blood, fresh run', 'Morning run', 'What gets your blood pumping?']],
+  [12, 17, ['Afternoon run', 'Keep the blood flowing', 'Ready to run?']],
+  [17, 22, ['Evening run', 'Second wind?', 'It runs in your blood']],
+  [22, 24, ['Late run', 'One more drop?', 'Blood never sleeps']],
 ];
 
 function greeting(): string {
   const hr = new Date().getHours();
-  const set = GREETINGS.find(([a, b]) => hr >= a && hr < b)?.[2] ?? ['Ready for a local run?'];
+  const set = GREETINGS.find(([a, b]) => hr >= a && hr < b)?.[2] ?? ['Ready to run?'];
   return set[Math.floor(Math.random() * set.length)];
 }
 
@@ -217,7 +217,7 @@ export function runMain(root: HTMLElement, ctx: MainCtx, onRescan: () => void): 
   let draftFolder: string | null = store.load<string | null>('lastFolder', null);
   const folderOf = (): string | null => current?.folder ?? (current && current.messages.length ? agentCfg?.workspace ?? null : draftFolder);
   async function pickFolder(): Promise<string | null> {
-    const p = await window.lmx.chooseWorkspace();
+    const p = await window.blood.chooseWorkspace();
     if (!p) return null;
     draftFolder = p;
     store.save('lastFolder', p);
@@ -230,15 +230,15 @@ export function runMain(root: HTMLElement, ctx: MainCtx, onRescan: () => void): 
   }
   let agentCfg: AgentSettings | null = null;
   let maxSpeed = true;
-  void window.lmx.perf().then((p) => {
+  void window.blood.perf().then((p) => {
     maxSpeed = p?.maxSpeed !== false;
   });
   let localApi: LocalApi | null = null;
   let addingToOpencode = false;
-  void window.lmx.localApi().then((a) => {
+  void window.blood.localApi().then((a) => {
     localApi ??= a;
   });
-  void window.lmx.agentSettings().then((s) => {
+  void window.blood.agentSettings().then((s) => {
     agentCfg = s;
     renderControls();
   });
@@ -255,7 +255,7 @@ export function runMain(root: HTMLElement, ctx: MainCtx, onRescan: () => void): 
   let imageThread: string | null = images[0] ? threadOf(images[0]) : null;
   const threadItems = (tid: string | null): ImageItem[] => (tid ? images.filter((x) => threadOf(x) === tid).sort((a, b) => a.created - b.created) : []);
   let imagesRoot: string | null = null;
-  void window.lmx.imagesDir().then((d) => (imagesRoot = d));
+  void window.blood.imagesDir().then((d) => (imagesRoot = d));
   let videoDraft: { id: string; folder: string } | null = null;
   let pcOn = false;
   const qwenPicked = (): boolean => hasQwen4() && /^qwen4/i.test(pickedModel()?.id ?? '');
@@ -263,13 +263,13 @@ export function runMain(root: HTMLElement, ctx: MainCtx, onRescan: () => void): 
   const pcModel = () => ctx.plan.models.find((m) => /^qwen4/i.test(m.id)) ?? null;
   const PC_MIN_CTX = 32768;
   let videosRoot: string | null = null;
-  void window.lmx.videosDir().then((d) => (videosRoot = d));
+  void window.blood.videosDir().then((d) => (videosRoot = d));
   const isVideoChat = (): boolean => (current ? !!current.video : sideMode === 'video');
   const mediaCache = new Map<string, Promise<string | null>>();
   const mediaUrl = (p: string): Promise<string | null> => {
     let u = mediaCache.get(p);
     if (!u) {
-      u = window.lmx.mediaUrl(p).catch(() => null);
+      u = window.blood.mediaUrl(p).catch(() => null);
       mediaCache.set(p, u);
     }
     return u;
@@ -337,11 +337,11 @@ export function runMain(root: HTMLElement, ctx: MainCtx, onRescan: () => void): 
 
   const variantOf = (id: string) => store.load<string | null>(`variant.${id}`, null) ?? ctx.plan.models.find((x) => x.id === id)?.plan?.pack ?? null;
   const isDeep = (id: string | undefined): boolean => /^deepseek/i.test(id ?? '');
-  const deepTurbo = (): boolean => store.load<boolean>('deepTurbo', true);
-  const turboOf = (id: string): boolean => !id.startsWith('local:') && (!isDeep(id) || deepTurbo());
-  const setDeepTurbo = (on: boolean): void => {
-    if (active || on === deepTurbo()) return;
-    store.save('deepTurbo', on);
+  const adrenaline = (): boolean => store.load<boolean>('adrenaline', true);
+  const turboOf = (id: string): boolean => !id.startsWith('local:') && (!isDeep(id) || adrenaline());
+  const setAdrenaline = (on: boolean): void => {
+    if (active || on === adrenaline()) return;
+    store.save('adrenaline', on);
     if (loadedId && isDeep(loadedId)) loadModel(loadedId);
     renderControls();
   };
@@ -355,7 +355,7 @@ export function runMain(root: HTMLElement, ctx: MainCtx, onRescan: () => void): 
   const unloadModel = () => whenFree(() => send({ type: 'unload' }));
   const localModels = createLocalModels({
     plan: () => ctx.plan,
-    sharedMemory: () => window.lmx.platform === 'darwin' || primaryGpu(ctx.hw)?.discrete === false,
+    sharedMemory: () => window.blood.platform === 'darwin' || primaryGpu(ctx.hw)?.discrete === false,
     has: (id) => downloaded.has(id),
     selectedId: () => model()?.id ?? null,
     loadedId: () => loadedId,
@@ -449,7 +449,7 @@ export function runMain(root: HTMLElement, ctx: MainCtx, onRescan: () => void): 
             if (reload) loadModel(m.id);
             else if (loadNow && loadedId !== m.id && !loading && !active) loadModel(m.id);
           },
-        }, h('span', { class: 'ctl-item-name' }, m.name), h('span', { class: 'ctl-item-sub' }, [v?.label, isLoaded ? 'Loaded' : null, m.turbo && turboOf(m.id) ? 'Turbo' : null, m.local ? 'Your model' : null].filter(Boolean).join(' · ')));
+        }, h('span', { class: 'ctl-item-name' }, m.name), h('span', { class: 'ctl-item-sub' }, [v?.label, isLoaded ? 'Loaded' : null, m.turbo && turboOf(m.id) ? 'Adrenaline' : null, m.local ? 'Your model' : null].filter(Boolean).join(' · ')));
       });
     });
   }
@@ -506,11 +506,11 @@ export function runMain(root: HTMLElement, ctx: MainCtx, onRescan: () => void): 
     else closeTbMenu();
   };
   tbCleanup?.();
-  window.addEventListener('lmx:model-menu', onTbEvent);
+  window.addEventListener('blood:model-menu', onTbEvent);
   document.body.append(tbMenu);
   tbCleanup = () => {
     closeTbMenu();
-    window.removeEventListener('lmx:model-menu', onTbEvent);
+    window.removeEventListener('blood:model-menu', onTbEvent);
     tbMenu.remove();
   };
   document.querySelector('.status-pill')?.classList.add('clickable');
@@ -558,7 +558,7 @@ export function runMain(root: HTMLElement, ctx: MainCtx, onRescan: () => void): 
       else ctx.modelId = null;
     }
     const on = loadedId;
-    const stale = !!on && !loading && ((has(`variant.${on}`) && !!variantOf(on) && variantOf(on) !== loadedVariant) || (has('context') && contextLen() !== loadedCtx) || (has('deepTurbo') && isDeep(on)));
+    const stale = !!on && !loading && ((has(`variant.${on}`) && !!variantOf(on) && variantOf(on) !== loadedVariant) || (has('context') && contextLen() !== loadedCtx) || (has('adrenaline') && isDeep(on)));
     if (on && stale && !active) loadModel(on);
     if (!active) renderAll();
     else {
@@ -570,7 +570,7 @@ export function runMain(root: HTMLElement, ctx: MainCtx, onRescan: () => void): 
 
   function renderControls() {
     const m = model();
-    window.dispatchEvent(new CustomEvent('lmx:picked', { detail: qwenPicked() }));
+    window.dispatchEvent(new CustomEvent('blood:picked', { detail: qwenPicked() }));
     const have = haveModel();
     const on = !!m && loadedId === m.id;
     const state = loading ? 'loading' : on ? 'on' : 'off';
@@ -611,7 +611,7 @@ export function runMain(root: HTMLElement, ctx: MainCtx, onRescan: () => void): 
           sections: () => [{
             title: 'Working folder',
             items: [
-              ...(ws ? [{ label: wsName, sub: ws, icon: 'folder', checked: true, onClick: () => void window.lmx.showItem(ws) }] : []),
+              ...(ws ? [{ label: wsName, sub: ws, icon: 'folder', checked: true, onClick: () => void window.blood.showItem(ws) }] : []),
               { label: ws ? 'Change folder…' : 'Choose a folder…', icon: 'edit', onClick: () => void pickFolder() },
             ],
             note: 'The AI reads, writes and runs commands in this folder.',
@@ -625,12 +625,12 @@ export function runMain(root: HTMLElement, ctx: MainCtx, onRescan: () => void): 
     });
     const turboPop = isDeep(m?.id)
       ? iconPop({
-          icon: 'bolt', tip: deepTurbo() ? 'DeepSeek Turbo: on' : 'DeepSeek Turbo: off', on: deepTurbo(), off: !deepTurbo(), disabled: !!active || loading,
+          icon: 'bolt', tip: adrenaline() ? 'Adrenaline: on' : 'Adrenaline: off', on: adrenaline(), off: !adrenaline(), disabled: !!active || loading,
           sections: () => [{
-            title: 'DeepSeek Turbo',
+            title: 'Adrenaline for DeepSeek',
             items: [
-              { label: 'On', sub: 'Much faster, less accurate.', checked: deepTurbo(), onClick: () => setDeepTurbo(true) },
-              { label: 'Off', sub: 'Much slower, more accurate.', checked: !deepTurbo(), onClick: () => setDeepTurbo(false) },
+              { label: 'On', sub: 'Much faster, less accurate.', checked: adrenaline(), onClick: () => setAdrenaline(true) },
+              { label: 'Off', sub: 'Much slower, more accurate.', checked: !adrenaline(), onClick: () => setAdrenaline(false) },
             ],
           }],
         })
@@ -764,7 +764,7 @@ export function runMain(root: HTMLElement, ctx: MainCtx, onRescan: () => void): 
   const sideNewBtn = h('button', { class: 'btn btn-primary side-new', 'data-tip': 'New chat', onclick: () => (sideMode === 'jobs' ? createJob() : sideMode === 'video' ? newVideo() : sideMode === 'image' ? newImage() : newChat()) }, icon('plus', 16), sideNewLabel);
   const sideTabs = h('div', { class: 'side-tabs four', role: 'tablist' });
   function renderSideTabs() {
-    const label = sideMode === 'jobs' ? 'New job' : sideMode === 'video' ? 'New video' : sideMode === 'image' ? 'New image' : 'New chat';
+    const label = sideMode === 'jobs' ? 'New pulse' : sideMode === 'video' ? 'New video' : sideMode === 'image' ? 'New image' : 'New chat';
     sideNewLabel.textContent = label;
     sideNewBtn.dataset.tip = label;
     const runningJob = jobs.some((j) => isJobRunning(j));
@@ -775,7 +775,7 @@ export function runMain(root: HTMLElement, ctx: MainCtx, onRescan: () => void): 
       tab('chats', 'chat', 'Chat', false),
       tab('video', 'film', 'Video', rendering),
       tab('image', 'image', 'Image', !!imageRun),
-      tab('jobs', 'agent', 'Job', runningJob),
+      tab('jobs', 'agent', 'Pulse', runningJob),
     );
   }
   function setChatTools(v: boolean) {
@@ -842,7 +842,7 @@ export function runMain(root: HTMLElement, ctx: MainCtx, onRescan: () => void): 
     const out: PaletteItem[] = [];
     const actions: PaletteItem[] = [
       { group: 'Actions', title: 'New chat', icon: 'plus', hint: '', run: () => { setSideMode('chats'); newChat(); } },
-      { group: 'Actions', title: 'New job', icon: 'agent', run: () => { setSideMode('jobs'); createJob(); } },
+      { group: 'Actions', title: 'New pulse', icon: 'agent', run: () => { setSideMode('jobs'); createJob(); } },
       { group: 'Actions', title: 'New video', icon: 'film', run: () => { setSideMode('video'); newVideo(); } },
       { group: 'Actions', title: 'Settings', icon: 'gear', run: () => showView('models') },
       { group: 'Actions', title: 'Open the side panel', icon: 'sidebar', run: () => { if (current?.messages.length) panel.show(); else toast('Open a chat first. The side panel shows what the AI did in it.'); } },
@@ -858,8 +858,8 @@ export function runMain(root: HTMLElement, ctx: MainCtx, onRescan: () => void): 
           })
           .filter((x): x is { c: Chat; sub: string } => !!x)
           .slice(0, 30);
-    out.push(...found.map(({ c, sub }) => ({ group: c.jobId ? 'Job runs' : c.video ? 'Videos' : 'Chats', title: c.title, sub, icon: c.jobId ? 'clock' : c.video ? 'film' : 'chat', run: () => { setSideMode(c.video ? 'video' : 'chats'); openChat(c); } })));
-    out.push(...jobs.filter((j) => !ql || j.name.toLowerCase().includes(ql) || j.prompt.toLowerCase().includes(ql)).slice(0, 10).map((j) => ({ group: 'Jobs', title: j.name, sub: describe(j.schedule), icon: 'agent', run: () => { setSideMode('jobs'); openJob(j); } })));
+    out.push(...found.map(({ c, sub }) => ({ group: c.jobId ? 'Pulse runs' : c.video ? 'Videos' : 'Chats', title: c.title, sub, icon: c.jobId ? 'clock' : c.video ? 'film' : 'chat', run: () => { setSideMode(c.video ? 'video' : 'chats'); openChat(c); } })));
+    out.push(...jobs.filter((j) => !ql || j.name.toLowerCase().includes(ql) || j.prompt.toLowerCase().includes(ql)).slice(0, 10).map((j) => ({ group: 'Pulses', title: j.name, sub: describe(j.schedule), icon: 'agent', run: () => { setSideMode('jobs'); openJob(j); } })));
     return ql ? out : [...out.filter((x) => x.group !== 'Actions'), ...out.filter((x) => x.group === 'Actions')];
   }
 
@@ -885,7 +885,7 @@ export function runMain(root: HTMLElement, ctx: MainCtx, onRescan: () => void): 
   function renderJobList() {
     clear(chatList);
     if (!jobs.length) {
-      chatList.append(emptyCard('job', 'No jobs yet', 'Give the AI a task to repeat, like a market brief every morning at 7.'));
+      chatList.append(emptyCard('job', 'No pulse yet', 'A pulse is a task the AI repeats on a schedule, like a market brief every morning at 7.'));
       return;
     }
     for (const j of jobs) {
@@ -939,7 +939,7 @@ export function runMain(root: HTMLElement, ctx: MainCtx, onRescan: () => void): 
         ),
       );
     }
-    chatList.append(h('button', { class: 'vid-folder', type: 'button', title: videosRoot ?? 'Videos folder', onclick: () => void window.lmx.openMediaDir('videos') }, icon('folder', 13), 'Open the Videos folder'));
+    chatList.append(h('button', { class: 'vid-folder', type: 'button', title: videosRoot ?? 'Videos folder', onclick: () => void window.blood.openMediaDir('videos') }, icon('folder', 13), 'Open the Videos folder'));
   }
 
   function imageThumb(it: ImageItem): HTMLElement {
@@ -974,7 +974,7 @@ export function runMain(root: HTMLElement, ctx: MainCtx, onRescan: () => void): 
       store.save('images', images);
       if (imageThread === tid) imageThread = images[0] ? threadOf(images[0]) : null;
       if (gone.some((it) => panel.video?.path === it.path)) panel.clearVideo();
-      void window.lmx.deleteVideo({ files: gone.flatMap((it) => [it.path, ...(it.thumb ? [it.thumb] : [])]) });
+      void window.blood.deleteVideo({ files: gone.flatMap((it) => [it.path, ...(it.thumb ? [it.thumb] : [])]) });
       renderImages();
       return;
     }
@@ -1031,7 +1031,7 @@ export function runMain(root: HTMLElement, ctx: MainCtx, onRescan: () => void): 
         ),
       );
     }
-    chatList.append(h('button', { class: 'vid-folder', type: 'button', title: imagesRoot ?? 'Images folder', onclick: () => void window.lmx.openMediaDir('images') }, icon('folder', 13), 'Open the Images folder'));
+    chatList.append(h('button', { class: 'vid-folder', type: 'button', title: imagesRoot ?? 'Images folder', onclick: () => void window.blood.openMediaDir('images') }, icon('folder', 13), 'Open the Images folder'));
   }
 
   function renderImages() {
@@ -1062,7 +1062,7 @@ export function runMain(root: HTMLElement, ctx: MainCtx, onRescan: () => void): 
       toast('Download the image model first.');
       return;
     }
-    const dir = imagesRoot ?? (imagesRoot = await window.lmx.imagesDir());
+    const dir = imagesRoot ?? (imagesRoot = await window.blood.imagesDir());
     if (!dir) {
       toast('Could not open the Images folder.');
       return;
@@ -1079,7 +1079,7 @@ export function runMain(root: HTMLElement, ctx: MainCtx, onRescan: () => void): 
     if (!jobId && !o.thread) imageThread = thread;
     send({ type: 'image', id, prompt, width, height, seed, variant: chosenImage(), out: `${dir}${sep}${slug}-${stamp}.png`, ...(o.editOf ? { edit_of: o.editOf.path, init_step: 5 } : {}) });
     loadedId = null;
-    void window.lmx.keepAwake(true);
+    void window.blood.keepAwake(true);
     renderImages();
     renderControls();
   }
@@ -1138,7 +1138,7 @@ export function runMain(root: HTMLElement, ctx: MainCtx, onRescan: () => void): 
         const stepFiles = c.messages.flatMap((x) => (x.steps ?? []).flatMap((s) => (s.kind === 'video' && s.path && /\.(mp4|webm|m4v|mov)$/i.test(s.path) ? [s.path, ...(s.thumb ? [s.thumb] : [])] : [])));
         const files = Array.from(new Set([...mine.flatMap((v) => [v.path, ...(v.thumb ? [v.thumb] : [])]), ...stepFiles]));
         if (panel.video && files.includes(panel.video.path)) panel.clearVideo();
-        void window.lmx.deleteVideo({ files, folder: c.folder });
+        void window.blood.deleteVideo({ files, folder: c.folder });
         videos = videos.filter((v) => v.chatId !== c.id);
         store.save('videos', videos);
       }
@@ -1259,7 +1259,7 @@ export function runMain(root: HTMLElement, ctx: MainCtx, onRescan: () => void): 
   }, { passive: false });
   new ResizeObserver(edgeAttach).observe(attachStrip);
   const sees = () => !!model()?.vision;
-  const attachBtn = h('button', { class: 'attach-btn', type: 'button', onclick: () => void addFiles(window.lmx.pickFiles()) }, icon('plus', 18));
+  const attachBtn = h('button', { class: 'attach-btn', type: 'button', onclick: () => void addFiles(window.blood.pickFiles()) }, icon('plus', 18));
   const renderAttach = () => {
     attachBtn.dataset.tip = sees() ? 'Add files or images' : 'Add files';
     attachRow.classList.toggle('hidden', !pending.length && !attaching);
@@ -1310,7 +1310,7 @@ export function runMain(root: HTMLElement, ctx: MainCtx, onRescan: () => void): 
   }
   function fetchVoice(st: ReturnType<typeof variantsOf>[number] | undefined, v: string) {
     const at = st && st.total > 0 ? ` ${fmt((100 * st.done) / st.total)}%` : '';
-    if (!st || ['missing', 'paused', 'error'].includes(st.status)) void window.lmx.download('start', 'whisper', v);
+    if (!st || ['missing', 'paused', 'error'].includes(st.status)) void window.blood.download('start', 'whisper', v);
     toast(st?.status === 'error' ? `The voice model download stopped: ${st.error ?? 'unknown reason'}. Trying again.` : !st || st.status === 'missing' ? 'Downloading the voice model. Voice typing works when it is done.' : st.status === 'paused' ? 'Resuming the voice model download.' : `The voice model is still downloading.${at}`);
   }
   function dictation(begin: () => (text: string) => void): HTMLButtonElement {
@@ -1390,7 +1390,7 @@ export function runMain(root: HTMLElement, ctx: MainCtx, onRescan: () => void): 
         draw();
       } catch (err) {
         const name = err instanceof DOMException ? err.name : '';
-        toast(name === 'NotFoundError' ? `No microphone was found on this ${PC}. Plug one in to use voice typing.` : name === 'NotAllowedError' ? window.lmx.platform === 'win32' ? 'The microphone is blocked. Allow desktop apps to use it in Windows Settings → Privacy → Microphone.' : window.lmx.platform === 'darwin' ? 'The microphone is blocked. Allow BloodRunner in System Settings → Privacy & Security → Microphone.' : 'The microphone is blocked. Allow it in your sound settings.' : 'BloodRunner could not start the microphone.');
+        toast(name === 'NotFoundError' ? `No microphone was found on this ${PC}. Plug one in to use voice typing.` : name === 'NotAllowedError' ? window.blood.platform === 'win32' ? 'The microphone is blocked. Allow desktop apps to use it in Windows Settings → Privacy → Microphone.' : window.blood.platform === 'darwin' ? 'The microphone is blocked. Allow BloodRunner in System Settings → Privacy & Security → Microphone.' : 'The microphone is blocked. Allow it in your sound settings.' : 'BloodRunner could not start the microphone.');
       }
     };
     btn.addEventListener('mousedown', (e) => e.preventDefault());
@@ -1421,8 +1421,8 @@ export function runMain(root: HTMLElement, ctx: MainCtx, onRescan: () => void): 
     const list = Array.from(e.dataTransfer?.files ?? []);
     if (!list.length) return;
     e.preventDefault();
-    const paths = list.map((f) => window.lmx.filePath(f)).filter(Boolean);
-    if (paths.length) void addFiles(window.lmx.readFiles(paths));
+    const paths = list.map((f) => window.blood.filePath(f)).filter(Boolean);
+    if (paths.length) void addFiles(window.blood.readFiles(paths));
   });
   input.addEventListener('paste', (e) => {
     const imgs = Array.from(e.clipboardData?.items ?? []).filter((it) => it.kind === 'file' && it.type.startsWith('image/'));
@@ -1431,9 +1431,9 @@ export function runMain(root: HTMLElement, ctx: MainCtx, onRescan: () => void): 
     for (const it of imgs) {
       const f = it.getAsFile();
       if (!f) continue;
-      const p = window.lmx.filePath(f);
+      const p = window.blood.filePath(f);
       if (p) {
-        void addFiles(window.lmx.readFiles([p]));
+        void addFiles(window.blood.readFiles([p]));
         continue;
       }
       const rd = new FileReader();
@@ -1466,8 +1466,8 @@ export function runMain(root: HTMLElement, ctx: MainCtx, onRescan: () => void): 
     stop: () => {
       if (imageRun) send({ type: 'image_stop', id: imageRun.id });
     },
-    copy: (p) => void window.lmx.copyImage(p).then((ok) => toast(ok ? 'Image copied.' : 'Could not copy the image.')),
-    showItem: (p) => void window.lmx.showItem(p),
+    copy: (p) => void window.blood.copyImage(p).then((ok) => toast(ok ? 'Image copied.' : 'Could not copy the image.')),
+    showItem: (p) => void window.blood.showItem(p),
     open: (p) => void showImage(p),
     chatBusy: () => !!active,
     mic: (box) => dictation(() => (text) => insertText(box, text)),
@@ -1568,8 +1568,8 @@ export function runMain(root: HTMLElement, ctx: MainCtx, onRescan: () => void): 
       s.status = 'running';
       scheduleRender();
     },
-    showItem: (p) => void window.lmx.showItem(p),
-    preview: (p) => { panel.show('browser'); void window.lmx.browserNav('preview', p); },
+    showItem: (p) => void window.blood.showItem(p),
+    preview: (p) => { panel.show('browser'); void window.blood.browserNav('preview', p); },
     showBrowser: () => panel.show('browser'),
     playVideo: (p) => void playPath(p),
     thumbUrl: (p) => mediaUrl(p),
@@ -1582,11 +1582,11 @@ export function runMain(root: HTMLElement, ctx: MainCtx, onRescan: () => void): 
     pruning = true;
     pruneAt = Date.now();
     const all = [...videos.map((v) => v.path), ...images.map((i) => i.path)];
-    if (!window.lmx.existing) {
+    if (!window.blood.existing) {
       pruning = false;
       return;
     }
-    void window.lmx.existing(all).then((found) => {
+    void window.blood.existing(all).then((found) => {
       pruning = false;
       const ok = new Set(found);
       const nv = videos.filter((v) => ok.has(v.path));
@@ -1729,7 +1729,7 @@ export function runMain(root: HTMLElement, ctx: MainCtx, onRescan: () => void): 
         copyButton(() => m.text),
         h('button', { class: 'copy-btn', type: 'button', title: 'Edit and send again (replaces the replies after it)', onclick: () => editFrom(index) }, icon('edit', 14), h('span', null, 'Edit')),
       );
-      const files = m.files?.length ? h('div', { class: 'msg-files' }, ...m.files.map((r) => fileChip(r, { onOpen: r.path ? () => void window.lmx.showItem(r.path) : undefined }))) : null;
+      const files = m.files?.length ? h('div', { class: 'msg-files' }, ...m.files.map((r) => fileChip(r, { onOpen: r.path ? () => void window.blood.showItem(r.path) : undefined }))) : null;
       return h('div', { class: 'msg user' }, h('div', { class: 'user-col' }, files, m.text ? h('div', { class: 'bubble' }, ...linkify(m.text)) : null, actions));
     }
     const body = m.agent ? h('div', { class: 'agent-steps' }) : h('div', { class: 'md' });
@@ -1761,14 +1761,14 @@ export function runMain(root: HTMLElement, ctx: MainCtx, onRescan: () => void): 
   const SECTIONS: [string, string, string][] = [
     ['about', 'info', 'Version & Updates'],
     ['model', 'memory', 'Model & memory'],
-    ['models', 'layers', 'Models'],
+    ['models', 'layers', 'Blood bank (models)'],
     ['voice', 'mic', 'Voice'],
     ['agent', 'agent', 'Tools'],
     ['privacy', 'lock', 'Privacy & security'],
     ['look', 'palette', 'Appearance'],
     ['chats', 'chat', 'Chats'],
     ['storage', 'folder', 'Storage'],
-    ['pc', 'cpu', `This ${PC}`],
+    ['pc', 'cpu', `Vitals of this ${PC}`],
   ];
 
   function memBar(label: string, usedMb: number | null, totalGb: number | null, note: string): HTMLElement {
@@ -1792,21 +1792,21 @@ export function runMain(root: HTMLElement, ctx: MainCtx, onRescan: () => void): 
     const sub = state === 'error' ? `Not running. ${localApi?.error ?? 'It could not start.'} Click the switch to try again.`
       : state === 'starting' ? `Starting… ${twice}`
       : state === 'on' ? `${localApi?.note ? `${localApi.note} ` : ''}Running at ${localApi?.url}, for programs on this ${PC} only, without a password. ${twice}`
-      : `Lets other programs on this ${PC} use your models through an OpenAI-compatible address. ${twice}`;
+      : `Connects other programs on this ${PC} to your models through an OpenAI-compatible address. ${twice}`;
     // The `local_api` events redraw the row. The reply to this call can be older than them.
-    const set = (enabled: boolean) => void window.lmx.localApi({ enabled });
+    const set = (enabled: boolean) => void window.blood.localApi({ enabled });
     const toOpencode = () => {
       if (addingToOpencode) return;
       addingToOpencode = true;
       renderModels();
-      void window.lmx.addToOpencode().then((r) => {
+      void window.blood.addToOpencode().then((r) => {
         if (r) notify(r.message, { kind: r.ok ? 'ok' : 'error', ms: 15_000 });
       }).finally(() => {
         addingToOpencode = false;
         if (view === 'models') renderModels();
       });
     };
-    return setRow('Allow local API', sub, h('div', { class: 'row-acts' },
+    return setRow('Bloodline (local API)', sub, h('div', { class: 'row-acts' },
       state === 'on' ? h('button', { class: 'btn btn-sm btn-ghost', type: 'button', disabled: addingToOpencode, onclick: toOpencode }, 'Add to opencode') : null,
       state === 'error' && localApi?.enabled ? h('button', { class: 'btn btn-sm btn-ghost', type: 'button', onclick: () => set(false) }, 'Turn off') : null,
       h('button', { class: `switch ${on ? 'on' : ''}`, role: 'switch', 'aria-checked': String(on), type: 'button', onclick: () => set(!on) }, h('span', { class: 'knob' })),
@@ -1880,9 +1880,9 @@ export function runMain(root: HTMLElement, ctx: MainCtx, onRescan: () => void): 
             ? [h('button', { class: 'btn btn-sm btn-ghost', type: 'button', disabled: true }, `Not supported on this ${PC}`)]
             : done
               ? [sel ? h('span', { class: 'badge accent' }, 'In Image tab') : h('button', { class: 'btn btn-sm btn-ghost', type: 'button', onclick: () => { setImageVariant(v); renderModels(); imageView.render(); } }, 'Use for images'),
-                 ...(sel ? [] : [ib('trash', 'Delete this image model', () => void window.lmx.download('remove', 'qwen-image-2.1-turbo', v))])]
+                 ...(sel ? [] : [ib('trash', 'Delete this image model', () => void window.blood.download('remove', 'qwen-image-2.1-turbo', v))])]
               : busy
-                ? [bar, h('span', { class: 'v-pct' }, `${fmt(pct)}%`), ib('pause', 'Pause', () => parts.forEach((p) => void window.lmx.download('pause', p.model, p.variant)))]
+                ? [bar, h('span', { class: 'v-pct' }, `${fmt(pct)}%`), ib('pause', 'Pause', () => parts.forEach((p) => void window.blood.download('pause', p.model, p.variant)))]
                 : got > 0
                   ? [bar, h('button', { class: 'btn btn-sm btn-primary', type: 'button', onclick: () => startImageDownload(v) }, 'Resume')]
                   : [h('button', { class: 'btn btn-sm btn-primary', type: 'button', onclick: () => startImageDownload(v) }, icon('download', 14), 'Download')]),
@@ -1942,14 +1942,14 @@ export function runMain(root: HTMLElement, ctx: MainCtx, onRescan: () => void): 
       sec('about', 'info', 'Version & Updates', updateRow()),
       sec('model', 'memory', 'Model & memory',
         h('div', { class: 'card set-card' },
-          setRow(lm ? `${lm.name} is loaded` : loading ? 'Loading…' : 'No model loaded', lm ? `${lm.local ? 'Your model' : vlabel(lm.id)} · ${ctxLabel(loadedCtx)} context${lm.turbo && !lm.local ? ' · Turbo on' : ''}` : 'Loads automatically when you send a message.', loadSw),
+          setRow(lm ? `${lm.name} is loaded` : loading ? 'Loading…' : 'No model loaded', lm ? `${lm.local ? 'Your model' : vlabel(lm.id)} · ${ctxLabel(loadedCtx)} context${lm.turbo && !lm.local ? ' · Adrenaline on' : ''}` : 'Loads automatically when you send a message.', loadSw),
           h('div', { class: 'mem-grid' },
             memBar('RAM', mem.ram_mb, ctx.hw.ram.total_gb, 'Model files and working memory used by the engine'),
             memBar('Graphics memory', mem.vram_mb, g ? g.vram_gb : null, gpuOff ? `Not used: ${gpuOff}` : 'Model layers and the expert cache on the GPU'),
           ),
-          setRow('Maximum speed', maxSpeed ? `On, for every model. Turn it off if your ${PC} gets too loud or hot.` : 'Off: quieter and cooler, but slower, most of all with long prompts.', h('button', {
+          setRow('High pressure', maxSpeed ? `Maximum speed is on, for every model. Turn it off if your ${PC} gets too loud or hot.` : 'Maximum speed is off: quieter and cooler, but slower, most of all with long prompts.', h('button', {
             class: `switch ${maxSpeed ? 'on' : ''}`, role: 'switch', 'aria-checked': String(maxSpeed), type: 'button', disabled: !!active,
-            onclick: async () => { const p = await window.lmx.perf({ maxSpeed: !maxSpeed }); maxSpeed = !!p?.maxSpeed; toast(maxSpeed ? 'Maximum speed on. The engine restarted.' : 'Maximum speed off. The engine restarted.'); renderModels(); },
+            onclick: async () => { const p = await window.blood.perf({ maxSpeed: !maxSpeed }); maxSpeed = !!p?.maxSpeed; toast(maxSpeed ? 'High pressure on. The engine restarted.' : 'High pressure off. The engine restarted.'); renderModels(); },
           }, h('span', { class: 'knob' }))),
           localApiRow(),
           setRow('Turn the model off when idle', 'Frees all its memory after a quiet period. It reloads on your next message.',
@@ -1959,7 +1959,7 @@ export function runMain(root: HTMLElement, ctx: MainCtx, onRescan: () => void): 
             }, { cls: 'sel-plain' })),
         ),
       ),
-      sec('models', 'layers', 'Models',
+      sec('models', 'layers', 'Blood bank (models)',
         ...tiers(),
         localModels.section(),
         uncensoredBuilds(ctx.plan.models.find((x) => x.id === 'qwen4-35b-a3b'), ctx.hw, (m, vid) => rowActions(m, vid, true)),
@@ -1973,7 +1973,7 @@ export function runMain(root: HTMLElement, ctx: MainCtx, onRescan: () => void): 
             { value: 'turbo', label: 'Whisper Large v3 Turbo', sub: '574 MB · most accurate' },
           ], store.load<string>('voice', 'off'), (v) => {
             store.save('voice', v);
-            if (v !== 'off' && variantsOf('whisper').find((x) => x.variant === v)?.status !== 'done') void window.lmx.download('start', 'whisper', v);
+            if (v !== 'off' && variantsOf('whisper').find((x) => x.variant === v)?.status !== 'done') void window.blood.download('start', 'whisper', v);
             renderModels();
             renderMic();
           }, { cls: 'sel-plain', width: 300 })),
@@ -1996,7 +1996,7 @@ export function runMain(root: HTMLElement, ctx: MainCtx, onRescan: () => void): 
             { value: 'duckduckgo', label: 'DuckDuckGo' },
             { value: 'bing', label: 'Bing' },
             { value: 'brave', label: 'Brave Search' },
-          ], agentCfg?.search ?? 'duckduckgo', async (v) => { agentCfg = await window.lmx.agentSettings({ search: v as AgentSettings['search'] }); }, { cls: 'sel-plain' })),
+          ], agentCfg?.search ?? 'duckduckgo', async (v) => { agentCfg = await window.blood.agentSettings({ search: v as AgentSettings['search'] }); }, { cls: 'sel-plain' })),
           setRow('Research limit', 'How much the AI may search and read online before it has to answer with what it found.', select([
             { value: 'quick', label: 'Quick · 4 lookups, about 1½ min' },
             { value: 'balanced', label: 'Balanced · 8 lookups, about 4 min' },
@@ -2012,22 +2012,22 @@ export function runMain(root: HTMLElement, ctx: MainCtx, onRescan: () => void): 
       ),
       sec('privacy', 'lock', 'Privacy & security',
         h('div', { class: 'card set-card' },
-          setRow('App lock', store.vaultOn() ? 'On. BloodRunner asks for your PIN when it opens. Chats and jobs are stored encrypted (AES-256, key made from your PIN with scrypt). Three wrong PINs erase everything.' : 'Ask for a PIN when BloodRunner opens and keep chats and jobs encrypted on disk. Three wrong PINs erase everything.', h('button', {
+          setRow('Blood seal (app lock)', store.vaultOn() ? 'On. BloodRunner asks for your PIN when it opens. Chats and pulses are stored encrypted (AES-256, key made from your PIN with scrypt). Three wrong PINs erase everything.' : 'Ask for a PIN when BloodRunner opens and keep chats and pulses encrypted on disk. Three wrong PINs erase everything.', h('button', {
             class: `switch ${store.vaultOn() ? 'on' : ''}`, role: 'switch', 'aria-checked': String(store.vaultOn()), type: 'button',
             onclick: async () => {
               if (!store.vaultOn()) {
                 const ok = await setupPin(async (pin) => {
                   const data = store.secureData();
-                  const done = await window.lmx.lockEnable(pin, data, store.plainSnapshot());
+                  const done = await window.blood.lockEnable(pin, data, store.plainSnapshot());
                   if (done) store.useVault(data);
                   return done;
                 });
-                if (ok) toast('App lock is on. BloodRunner restarts once to remove the old unencrypted copies.');
+                if (ok) toast('The blood seal is on. BloodRunner restarts once to remove the old unencrypted copies.');
               } else {
-                const ok = await askPin('Turn off the app lock', 'Enter your PIN. Chats are then stored without encryption.', async (pin) => {
+                const ok = await askPin('Turn off the blood seal (app lock)', 'Enter your PIN. Chats are then stored without encryption.', async (pin) => {
                   store.flushNow();
                   const mem = store.secureData();
-                  const r = await window.lmx.lockDisable(pin);
+                  const r = await window.blood.lockDisable(pin);
                   if (r.ok) {
                     store.leaveVault(mem);
                     return null;
@@ -2035,15 +2035,15 @@ export function runMain(root: HTMLElement, ctx: MainCtx, onRescan: () => void): 
                   if (r.unsaved) return 'Your chats could not be saved without the lock. Free some space, then try again.';
                   return r.wipe ? 'Too many wrong PINs. Erasing everything…' : `Wrong PIN. ${r.left} ${r.left === 1 ? 'try' : 'tries'} left before everything is erased.`;
                 });
-                if (ok) toast('App lock is off.');
+                if (ok) toast('The blood seal is off.');
               }
               renderModels();
             },
           }, h('span', { class: 'knob' }))),
-          store.vaultOn() ? setRow('Lock now', 'Closes your chats until the PIN is entered again.', h('button', { class: 'btn btn-sm btn-ghost', type: 'button', onclick: () => { store.flushNow(); window.setTimeout(() => void window.lmx.lockNow(), 450); } }, icon('lock', 14), 'Lock')) : null,
+          store.vaultOn() ? setRow('Lock now', 'Closes your chats until the PIN is entered again.', h('button', { class: 'btn btn-sm btn-ghost', type: 'button', onclick: () => { store.flushNow(); window.setTimeout(() => void window.blood.lockNow(), 450); } }, icon('lock', 14), 'Lock')) : null,
         ),
         h('div', { class: 'card set-card danger-card' },
-          setRow('Panic: erase everything', `Deletes every downloaded model, all chats and jobs, the agent browser profile, settings and caches from this ${PC}, then restarts BloodRunner like new. Files made by AI models in your folders stay.`, h('button', { class: 'btn btn-sm btn-danger', type: 'button', disabled: !!active, onclick: () => void confirmPanic() }, icon('alert', 14), 'Erase everything')),
+          setRow('Bleed out: erase everything', `Deletes every downloaded model, all chats and pulses, the agent browser profile, settings and caches from this ${PC}, then restarts BloodRunner like new. Files made by AI models in your folders stay.`, h('button', { class: 'btn btn-sm btn-danger', type: 'button', disabled: !!active, onclick: () => void confirmPanic() }, icon('alert', 14), 'Erase everything')),
         ),
       ),
       sec('look', 'palette', 'Appearance',
@@ -2061,14 +2061,14 @@ export function runMain(root: HTMLElement, ctx: MainCtx, onRescan: () => void): 
           setRow('Model files folder', modelsFolder(), h('button', { class: 'btn btn-sm btn-ghost', type: 'button', onclick: async () => { const was = modelsFolder(); const err = await chooseFolder(); if (err) toast(err); movedFolder = modelsFolder() !== was; renderModels(); } }, 'Change')),
         ),
       ),
-      sec('pc', 'cpu', `This ${PC}`,
+      sec('pc', 'cpu', `Vitals of this ${PC}`,
         h('div', { class: 'card set-card' },
           h('div', { class: 'pc-strip flat' },
             pcItem('gpu', g ? g.name : 'No GPU', g ? PC === 'Mac' ? 'Shared memory' : `${fmt(g.vram_gb, 1)} GB` : 'CPU only'),
             pcItem('ram', `${fmt(ctx.hw.ram.installed_gb ?? ctx.hw.ram.total_gb)} GB RAM`, `${fmt(b.ram_bw_gbs)} GB/s`),
             pcItem('cpu', ctx.hw.cpu.brand.replace(/\(R\)|\(TM\)|CPU|@.*$/g, '').replace(/\s+/g, ' ').trim(), `${ctx.hw.cpu.physical_cores} cores`),
           ),
-          setRow('Scan again', 'Re-check the hardware after an upgrade or driver update.', h('button', { class: 'btn btn-sm btn-ghost', type: 'button', onclick: () => onRescan() }, icon('refresh', 14), 'Re-scan')),
+          setRow('Check vitals again', 'Measures the hardware again after an upgrade or driver update.', h('button', { class: 'btn btn-sm btn-ghost', type: 'button', onclick: () => onRescan() }, icon('refresh', 14), 'Check')),
         ),
       ),
     );
@@ -2103,7 +2103,7 @@ export function runMain(root: HTMLElement, ctx: MainCtx, onRescan: () => void): 
   const install = async () => {
     Object.assign(updNow, { stage: 'load', done: 0, total: upd?.asset?.size ?? 0, error: '' });
     paintUpdate();
-    const err = await window.lmx.updateInstall();
+    const err = await window.blood.updateInstall();
     Object.assign(updNow, { stage: err ? '' : 'install', error: err ?? '' });
     paintUpdate();
   };
@@ -2115,11 +2115,11 @@ export function runMain(root: HTMLElement, ctx: MainCtx, onRescan: () => void): 
     const notes = h('pre', { class: 'upd-notes hidden' });
     const showNumber = () => { if (ownVersion && !num.childElementCount) num.append(pixelText(ownVersion) as unknown as Node); };
     if (ownVersion) showNumber();
-    else void window.lmx.version().then((v) => { ownVersion = v ?? ''; showNumber(); });
+    else void window.blood.version().then((v) => { ownVersion = v ?? ''; showNumber(); });
     const check = async () => {
       Object.assign(updNow, { stage: 'check', error: '' });
       paintUpdate();
-      upd = await window.lmx.updateCheck();
+      upd = await window.blood.updateCheck();
       Object.assign(updNow, { stage: '', error: upd?.error ?? '' });
       paintUpdate();
     };
@@ -2140,8 +2140,8 @@ export function runMain(root: HTMLElement, ctx: MainCtx, onRescan: () => void): 
         : stage === 'install' ? [state('new', 'Installing. BloodRunner restarts by itself.')]
         : stage === 'check' ? [h('button', { class: 'btn btn-sm btn-ghost', type: 'button', disabled: true }, h('span', { class: 'spinner-xs' }), 'Checking')]
         : error ? [state('bad', error), h('button', { class: 'btn btn-sm btn-ghost', type: 'button', onclick: () => void (upd?.newer && upd.installable ? install() : check()) }, icon('refresh', 14), 'Try again')]
-        : upd?.newer && upd.asset && upd.installable ? [state('new', `Version ${upd.latest} is here`), h('button', { class: 'btn btn-sm btn-primary', type: 'button', onclick: () => void install() }, icon('download', 14), `Update · ${mb(upd.asset.size)} MB`)]
-        : upd?.newer ? [state('new', `Version ${upd.latest} is here. ${window.lmx.platform === 'darwin' ? 'Download it and drag it to Applications to get it.' : 'Run the installer again to get it.'}`), again()]
+        : upd?.newer && upd.asset && upd.installable ? [state('new', `Fresh blood: version ${upd.latest} is here`), h('button', { class: 'btn btn-sm btn-primary', type: 'button', onclick: () => void install() }, icon('download', 14), `Update · ${mb(upd.asset.size)} MB`)]
+        : upd?.newer ? [state('new', `Fresh blood: version ${upd.latest} is here. ${window.blood.platform === 'darwin' ? 'Download it and drag it to Applications to get it.' : 'Run the installer again to get it.'}`), again()]
         : upd ? [state('ok', icon('check', 14) as unknown as Node, 'Up to date'), again()]
         : [h('button', { class: 'btn btn-sm btn-ghost', type: 'button', onclick: () => void check() }, icon('refresh', 14), 'Check for updates')]
       ));
@@ -2163,7 +2163,7 @@ export function runMain(root: HTMLElement, ctx: MainCtx, onRescan: () => void): 
       if (!fits) {
         el.replaceChildren(
           h('button', { class: 'btn btn-sm btn-ghost', type: 'button', disabled: true }, `Not supported on this ${PC}`),
-          h('button', { class: 'icon-btn sm2', type: 'button', title: `Re-scan this ${PC}`, onclick: () => onRescan() }, icon('refresh', 15)),
+          h('button', { class: 'icon-btn sm2', type: 'button', title: `Check the vitals of this ${PC} again`, onclick: () => onRescan() }, icon('refresh', 15)),
         );
         return;
       }
@@ -2172,7 +2172,7 @@ export function runMain(root: HTMLElement, ctx: MainCtx, onRescan: () => void): 
         el.replaceChildren(h('span', { class: 'set-muted' }, 'Not available'));
         return;
       }
-      const act = (a: 'start' | 'pause' | 'remove') => void window.lmx.download(a, s.model, s.variant);
+      const act = (a: 'start' | 'pause' | 'remove') => void window.blood.download(a, s.model, s.variant);
       const ib = (ic: string, title: string, fn: () => void, cls = '') => h('button', { class: `icon-btn sm2 ${cls}`, type: 'button', title, 'aria-label': title, onclick: fn }, icon(ic, 15));
       const pct = s.total > 0 ? Math.min(100, (100 * s.done) / s.total) : 0;
       const bar = () => h('div', { class: 'mini-bar', title: s.error ?? `${fmt(pct)}%` }, h('div', { class: 'mini-fill', style: { width: `${pct.toFixed(1)}%` } }));
@@ -2198,7 +2198,7 @@ export function runMain(root: HTMLElement, ctx: MainCtx, onRescan: () => void): 
       el.replaceChildren(
         sel ? h('span', { class: 'badge accent' }, 'In chat') : h('button', { class: 'btn btn-sm btn-ghost', type: 'button', onclick: () => { pickThis(); renderModels(); } }, 'Use in chat'),
                 h('button', { class: `switch ${on ? 'on' : ''}`, role: 'switch', 'aria-checked': String(on), type: 'button', disabled: loading || !!active, title: on ? 'Turn off and free the memory' : 'Turn on now', onclick: () => { if (on) unloadModel(); else { pickThis(); loadModel(m.id); } } }, h('span', { class: 'knob' })),
-        ib('folder', `Show in folder · ${s.dir}`, () => void window.lmx.reveal(s.model, s.variant)),
+        ib('folder', `Show in folder · ${s.dir}`, () => void window.blood.reveal(s.model, s.variant)),
         ib('trash', armed ? 'Click again to delete these files' : 'Delete files', () => {
           if (!armed) {
             armed = true;
@@ -2277,7 +2277,7 @@ export function runMain(root: HTMLElement, ctx: MainCtx, onRescan: () => void): 
   }
 
   async function pcAllowed(voice: boolean): Promise<boolean> {
-    const s = await window.lmx.pcPermission();
+    const s = await window.blood.pcPermission();
     if (!s || s.platform !== 'darwin') return true;
     if (s.accessibility && (!voice || s.microphone === 'granted')) return true;
     return new Promise<boolean>((resolve) => {
@@ -2292,7 +2292,7 @@ export function runMain(root: HTMLElement, ctx: MainCtx, onRescan: () => void): 
         h('div', { class: 'pcp-row' },
           h('span', { class: `pcp-dot ${ok ? 'ok' : ''}` }),
           h('div', { class: 'pcp-text' }, h('b', null, title), h('small', null, sub)),
-          ok ? h('span', { class: 'pcp-ok' }, 'Allowed') : h('button', { class: 'btn btn-sm', type: 'button', onclick: async () => { await window.lmx.pcPermissionAsk(kind); void recheck(); } }, label),
+          ok ? h('span', { class: 'pcp-ok' }, 'Allowed') : h('button', { class: 'btn btn-sm', type: 'button', onclick: async () => { await window.blood.pcPermissionAsk(kind); void recheck(); } }, label),
         );
       const body = h('div', { class: 'pcp-rows' });
       const status = h('p', { class: 'pcp-note' }, 'After you switch BloodRunner on in System Settings, come back and press Check again. Already on? Switch it off and on again.');
@@ -2304,7 +2304,7 @@ export function runMain(root: HTMLElement, ctx: MainCtx, onRescan: () => void): 
         );
       };
       const recheck = async () => {
-        const st = await window.lmx.pcPermission();
+        const st = await window.blood.pcPermission();
         if (!st) return;
         if (st.accessibility && (!voice || st.microphone === 'granted')) finish(true);
         else render(st);
@@ -2326,7 +2326,7 @@ export function runMain(root: HTMLElement, ctx: MainCtx, onRescan: () => void): 
     if (!(await pcAllowed(true))) return;
     const q = pcModel();
     if (!q || !hasQwen4()) {
-      toast('PC Runner (Voice) needs Qwen 4. Download it in Settings → Models first.');
+      toast('PC Runner (Voice) needs Qwen 4. Download it in Settings → Blood bank first.');
       return;
     }
     if (!qwenPicked()) {
@@ -2354,7 +2354,7 @@ export function runMain(root: HTMLElement, ctx: MainCtx, onRescan: () => void): 
       return;
     }
     const quickest = variantsOf('whisper').find((x) => x.variant === 'small')?.status === 'done' ? 'small' : v;
-    const ok = await window.lmx.pcVoice({
+    const ok = await window.blood.pcVoice({
       whisper: quickest,
       lang: store.load<string>('voiceLang', 'auto'),
       mic: store.load<string>('micId', 'default'),
@@ -2362,8 +2362,8 @@ export function runMain(root: HTMLElement, ctx: MainCtx, onRescan: () => void): 
     });
     if (!ok) toast('PC Runner (Voice) could not start. Is the engine running?');
   }
-  window.addEventListener('lmx:pcvoice', () => void startVoicePc());
-  window.addEventListener('lmx:update-now', (e) => {
+  window.addEventListener('blood:pcvoice', () => void startVoicePc());
+  window.addEventListener('blood:update-now', (e) => {
     upd = (e as CustomEvent<import('./api.js').UpdateInfo>).detail;
     openSettingsAt('about');
     if (upd.asset && upd.installable && !updNow.stage) void install();
@@ -2374,7 +2374,7 @@ export function runMain(root: HTMLElement, ctx: MainCtx, onRescan: () => void): 
       const q = pcModel();
       if (!(await pcAllowed(false))) return;
       if (!q || !hasQwen4()) {
-        toast('PC Runner needs Qwen 4. Download it in Settings → Models first.');
+        toast('PC Runner needs Qwen 4. Download it in Settings → Blood bank first.');
         return;
       }
       if (!qwenPicked()) {
@@ -2489,7 +2489,7 @@ export function runMain(root: HTMLElement, ctx: MainCtx, onRescan: () => void): 
       return;
     }
     if (active) {
-      toast(active.chat?.jobId ? 'A job is running. Wait for it, or press stop.' : 'The AI is still answering. Wait for it, or press stop.');
+      toast(active.chat?.jobId ? 'A pulse is running. Wait for it, or press stop.' : 'The AI is still answering. Wait for it, or press stop.');
       return;
     }
     if (imageRun) {
@@ -2498,14 +2498,14 @@ export function runMain(root: HTMLElement, ctx: MainCtx, onRescan: () => void): 
     }
     const m = model();
     if (!m || !haveModel()) {
-      toast(m?.local ? localNotReady(m) : `Download ${short(m)} first — open Settings → Models to get it.`);
+      toast(m?.local ? localNotReady(m) : `Download ${short(m)} first — open Settings → Blood bank to get it.`);
       return;
     }
     if (isPcChat()) {
       const q = pcModel();
       if (!(await pcAllowed(false))) return;
       if (!q || !downloaded.has(q.id)) {
-        toast('PC Runner needs Qwen 4. Download it in Settings → Models first.');
+        toast('PC Runner needs Qwen 4. Download it in Settings → Blood bank first.');
         return;
       }
       if (!qwenPicked()) {
@@ -2519,7 +2519,7 @@ export function runMain(root: HTMLElement, ctx: MainCtx, onRescan: () => void): 
     }
     if (isVideoChat() && !current) {
       const cid = newId('c');
-      const ws = await window.lmx.videoWorkspace(cid);
+      const ws = await window.blood.videoWorkspace(cid);
       if (!ws) {
         toast('Could not create a folder for this video.');
         return;
@@ -2635,7 +2635,7 @@ export function runMain(root: HTMLElement, ctx: MainCtx, onRescan: () => void): 
       chat.vlen = chat.vlen ?? store.load<string>('videoLength', '5');
       chat.voice = chat.voice ?? store.load<string>('videoVoice', 'off');
       chat.vsound = chat.vsound ?? store.load<string>('videoSound', 'on');
-      void window.lmx.videoPrefs({ fmt: chat.vfmt, len: chat.vlen, sound: chat.vsound, voice: voiceReady() ? chat.voice : 'off' });
+      void window.blood.videoPrefs({ fmt: chat.vfmt, len: chat.vlen, sound: chat.vsound, voice: voiceReady() ? chat.voice : 'off' });
     }
     const reply: Msg = useTools ? { role: 'assistant', text: '', agent: true, steps: [], at: Date.now() } : { role: 'assistant', text: '', at: Date.now() };
     if (opts.skill?.names.length) {
@@ -2975,15 +2975,15 @@ export function runMain(root: HTMLElement, ctx: MainCtx, onRescan: () => void): 
         el.querySelectorAll<HTMLElement>('.tool-row').forEach((r) => r.classList.add('open'));
       });
     },
-    showItem: (p) => void window.lmx.showItem(p),
-    preview: (p) => { panel.show('browser'); void window.lmx.browserNav('preview', p); },
+    showItem: (p) => void window.blood.showItem(p),
+    preview: (p) => { panel.show('browser'); void window.blood.browserNav('preview', p); },
     playVideo: (p) => void playPath(p),
     media: () => {
       pruneMediaSoon();
       return mediaList();
     },
     openMedia: (m) => void (m.kind === 'image' ? showImage(m.path) : playPath(m.path)),
-    copyImage: (p) => void window.lmx.copyImage(p).then((ok) => toast(ok ? 'Image copied.' : 'Could not copy the image.')),
+    copyImage: (p) => void window.blood.copyImage(p).then((ok) => toast(ok ? 'Image copied.' : 'Could not copy the image.')),
     clearFinished: () => {
       store.save('tasksCleared', Date.now());
       for (const [k, t] of tasks) if (t.state !== 'running') tasks.delete(k);
@@ -3046,7 +3046,7 @@ export function runMain(root: HTMLElement, ctx: MainCtx, onRescan: () => void): 
     },
     runNow: (j: Job) => {
       if (runJob(j)) return;
-      if (active || loading || imageRun) toast('The AI is busy right now. The job can run when it is free.');
+      if (active || loading || imageRun) toast('The AI is busy right now. The pulse can run when it is free.');
       else if ((j.kind ?? 'agent') === 'image') toast('Download the image model in the Image tab first.');
       else {
         const m = pickedModel();
@@ -3057,7 +3057,7 @@ export function runMain(root: HTMLElement, ctx: MainCtx, onRescan: () => void): 
       if (imageRun?.jobId === j.id) send({ type: 'image_stop', id: imageRun.id });
       else if (isJobRunning(j)) stop();
     },
-    pickFolder: () => window.lmx.chooseWorkspace(),
+    pickFolder: () => window.blood.chooseWorkspace(),
     openRun: (id: string) => {
       if (id.startsWith('img:')) {
         const it = images.find((x) => x.id === id.slice(4));
@@ -3087,7 +3087,7 @@ export function runMain(root: HTMLElement, ctx: MainCtx, onRescan: () => void): 
     busy: () => !!active || loading || !!imageRun || jobStarting,
     sizes: SIZES,
     imageReady: () => imageReady(),
-    openMedia: (k: 'videos' | 'images') => void window.lmx.openMediaDir(k),
+    openMedia: (k: 'videos' | 'images') => void window.blood.openMediaDir(k),
     mic: dictation(() => {
       const j = currentJob;
       const box = () => (j && j === currentJob ? jobView.querySelector<HTMLTextAreaElement>('.jb-prompt') : null);
@@ -3109,7 +3109,7 @@ export function runMain(root: HTMLElement, ctx: MainCtx, onRescan: () => void): 
 
   function renderJobView() {
     if (!currentJob || !jobs.includes(currentJob)) {
-      jobView.replaceChildren(h('div', { class: 'jb-empty' }, h('div', { class: 'iv-empty' }, logo(48), h('h1', { class: 'greet' }, 'Agent Jobs'), h('p', { class: 'sub' }, 'Tasks the AI does on its own, on your schedule.'), h('button', { class: 'btn btn-primary', type: 'button', onclick: () => createJob() }, icon('plus', 14), 'New job'))));
+      jobView.replaceChildren(h('div', { class: 'jb-empty' }, h('div', { class: 'iv-empty' }, logo(48), h('h1', { class: 'greet' }, 'Pulse'), h('p', { class: 'sub' }, 'Tasks the AI does on its own, on your schedule.'), h('button', { class: 'btn btn-primary', type: 'button', onclick: () => createJob() }, icon('plus', 14), 'New pulse'))));
       return;
     }
     const scroll = jobView.scrollTop;
@@ -3158,7 +3158,7 @@ export function runMain(root: HTMLElement, ctx: MainCtx, onRescan: () => void): 
     const start = () => {
       chats.unshift(chat);
       persist();
-      void window.lmx.keepAwake(true);
+      void window.blood.keepAwake(true);
       run(chat, { thinking: j.thinking, perm: kind === 'video' ? 'bypass' : j.perm, tools: true, model: m.id });
       renderChatList();
       if (view === 'job') renderJobView();
@@ -3168,7 +3168,7 @@ export function runMain(root: HTMLElement, ctx: MainCtx, onRescan: () => void): 
       return true;
     }
     jobStarting = true;
-    void window.lmx.videoWorkspace(chat.id).then((ws) => {
+    void window.blood.videoWorkspace(chat.id).then((ws) => {
       jobStarting = false;
       if (!ws || active || loading || imageRun) {
         j.lastStatus = 'error';
@@ -3183,7 +3183,7 @@ export function runMain(root: HTMLElement, ctx: MainCtx, onRescan: () => void): 
   }
 
   function jobFinished(chat: Chat, msg: Msg, status: 'done' | 'error' | 'stopped') {
-    void window.lmx.keepAwake(false);
+    void window.blood.keepAwake(false);
     const j = jobs.find((x) => x.id === chat.jobId);
     if (!j) return;
     j.lastEnd = Date.now();
@@ -3579,7 +3579,7 @@ export function runMain(root: HTMLElement, ctx: MainCtx, onRescan: () => void): 
       if (m.type === 'image_done' || m.type === 'error') {
         const run = imageRun;
         imageRun = null;
-        void window.lmx.keepAwake(false);
+        void window.blood.keepAwake(false);
         const job = run.jobId ? jobs.find((x) => x.id === run.jobId) : undefined;
         if (job) {
           job.lastEnd = Date.now();
@@ -3893,7 +3893,7 @@ export function runMain(root: HTMLElement, ctx: MainCtx, onRescan: () => void): 
     showView('job');
   } else input.focus();
   sendIdle();
-  if (!window.lmx.demo) {
+  if (!window.blood.demo) {
     void request<{ hw: HwReport }>({ type: 'probe' }, ['probe_result'])
       .then((r) => {
         const live = r.hw;

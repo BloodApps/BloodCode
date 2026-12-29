@@ -1,8 +1,8 @@
 #!/bin/sh
 set -eu
 
-REPO="${LMX_REPO:-jonathansigg/BloodRunner}"
-BASE="${LMX_BASE_URL:-https://github.com/$REPO/releases/latest/download}"
+REPO="${BLOOD_REPO:-jonathansigg/BloodRunner}"
+BASE="${BLOOD_BASE_URL:-https://github.com/$REPO/releases/latest/download}"
 GLSLANG_VERSION=16.6.0
 NODE_VERSION=26.15.0
 PAYLOAD_BYTES=0
@@ -61,7 +61,7 @@ build_from_source() {
     PATH="$tools/node/bin:$PATH"
   fi
 
-  g="${LMX_GLSLANG:-}"
+  g="${BLOOD_GLSLANG:-}"
   if [ -z "$g" ]; then
     say "Downloading glslang $GLSLANG_VERSION for the build..."
     gf="glslang-$GLSLANG_VERSION-linux-x86_64-release.tar.gz"; gs=2c34071f56ecf39d16233294d3739cf43f981fd39080f2fd9dccb782101191ce
@@ -71,20 +71,20 @@ build_from_source() {
     tar -xzf "$tmp/glslang.tgz" -C "$tools/glslang"
     g="$tools/glslang/bin/glslang"
   fi
-  LMX_GLSLANG="$g"
-  export PATH LMX_GLSLANG
+  BLOOD_GLSLANG="$g"
+  export PATH BLOOD_GLSLANG
 
-  if [ -n "${LMX_SRC:-}" ]; then
-    src="$LMX_SRC"
+  if [ -n "${BLOOD_SRC:-}" ]; then
+    src="$BLOOD_SRC"
   else
     say "Downloading the source..."
-    fetch "https://github.com/$REPO/archive/refs/heads/${LMX_BRANCH:-main}.tar.gz" "$tmp/src.tgz" || die "Could not download the source from https://github.com/$REPO"
+    fetch "https://github.com/$REPO/archive/refs/heads/${BLOOD_BRANCH:-main}.tar.gz" "$tmp/src.tgz" || die "Could not download the source from https://github.com/$REPO"
     mkdir -p "$tmp/src"
     tar -xzf "$tmp/src.tgz" -C "$tmp/src" --strip-components=1
     src="$tmp/src"
   fi
   say "Building BloodRunner. This takes a few minutes..."
-  if ! LMX_ROOT="$src" LMX_OUT="$tmp/out" bash "$src/scripts/package-linux.sh" >"$tmp/build.log" 2>&1; then
+  if ! BLOOD_ROOT="$src" BLOOD_OUT="$tmp/out" bash "$src/scripts/package-linux.sh" >"$tmp/build.log" 2>&1; then
     tail -40 "$tmp/build.log" >&2
     die "The build failed (the end of its log is above)."
   fi
@@ -92,44 +92,47 @@ build_from_source() {
   built=1
 }
 
-ours_lmx() { [ -f "$1" ] && grep -q '^# BloodRunner lmx launcher$' "$1" 2>/dev/null; }
 quoted() { printf "'"; printf '%s' "$1" | sed "s/'/'\\\\''/g"; printf "'"; }
 
-install_lmx() {
-  lmx=""
-  [ -f "$dir/resources/app/dist/main/cli.js" ] || return 0
-  printf '#!/bin/sh\n# BloodRunner lmx launcher\nexport ELECTRON_RUN_AS_NODE=1\nexec %s %s "$@"\n' "$(quoted "$dir/bloodrunner")" "$(quoted "$dir/resources/app/dist/main/cli.js")" >"$dir/lmx"
-  chmod 755 "$dir/lmx"
-  if { [ -e "$bin/lmx" ] || [ -L "$bin/lmx" ]; } && ! ours_lmx "$bin/lmx"; then
-    lmx="$dir/lmx"
-    warn "$bin/lmx is another program, so it was left alone. BloodRunner's lmx is: $lmx"
-    return 0
-  fi
-  rm -f "$bin/lmx"
-  cp "$dir/lmx" "$bin/lmx"
-  chmod 755 "$bin/lmx"
-  lmx=lmx
-  found="$(command -v lmx 2>/dev/null || true)"
-  if [ -n "$found" ] && [ "$found" != "$bin/lmx" ]; then
-    lmx="$bin/lmx"
-    warn "Another lmx comes first on your PATH ($found). BloodRunner's lmx is: $lmx"
+# One command for both: without words it opens the app, with words it is the terminal command.
+write_command() {
+  app="$(quoted "$dir/bloodrunner")"
+  cli="$(quoted "$dir/resources/app/dist/main/cli.js")"
+  cat >"$bin/bloodrunner" <<EOF
+#!/bin/sh
+# BloodRunner launcher
+case "\${1:-}" in
+  [!-]* | -h | -V | -y | --help | --version | --yes | --no-tui | --plan | --status | --stop | --write | --check | --background | \
+  --output | --output=* | --model | --model=* | --variant | --variant=* | --context | --context=* | --port | --port=* | --idle | --idle=* | --name | --name=*)
+    export ELECTRON_RUN_AS_NODE=1
+    exec $app $cli "\$@"
+    ;;
+esac
+exec $app$flags \${DISPLAY:+--ozone-platform=x11} "\$@"
+EOF
+  chmod 755 "$bin/bloodrunner"
+  command=bloodrunner
+  found="$(command -v bloodrunner 2>/dev/null || true)"
+  if [ -n "$found" ] && [ "$found" != "$bin/bloodrunner" ]; then
+    command="$bin/bloodrunner"
+    warn "Another bloodrunner comes first on your PATH ($found). This one is: $command"
   fi
 }
 
 install_linux() {
   share="${XDG_DATA_HOME:-$HOME/.local/share}"
-  dir="${LMX_INSTALL_DIR:-$share/BloodRunner/app}"
+  dir="${BLOOD_INSTALL_DIR:-$share/BloodRunner/app}"
   bin="$HOME/.local/bin"
   say "Unpacking..."
   mkdir -p "$tmp/x"
   tar -xzf "$pkg" -C "$tmp/x"
   [ -x "$tmp/x/BloodRunner/bloodrunner" ] || die "The download does not look like a BloodRunner build."
-  if ! "$tmp/x/BloodRunner/resources/engine/lmx-engine" simulate 6.8 16 272 45 13 >/dev/null 2>"$tmp/eng.err"; then
+  if ! "$tmp/x/BloodRunner/resources/engine/blood-engine" simulate 6.8 16 272 45 13 >/dev/null 2>"$tmp/eng.err"; then
     die "The BloodRunner engine cannot run on this Linux: $(head -1 "$tmp/eng.err")
-  Update your distribution, or build from source with: curl -fsSL https://raw.githubusercontent.com/$REPO/main/install.sh | LMX_FROM_SOURCE=1 sh"
+  Update your distribution, or build from source with: curl -fsSL https://raw.githubusercontent.com/$REPO/main/install.sh | BLOOD_FROM_SOURCE=1 sh"
   fi
   if [ -e "$dir" ] && [ ! -x "$dir/bloodrunner" ] && [ -n "$(ls -A "$dir" 2>/dev/null)" ]; then
-    die "$dir already exists and is not a BloodRunner install. Pick another folder with LMX_INSTALL_DIR."
+    die "$dir already exists and is not a BloodRunner install. Pick another folder with BLOOD_INSTALL_DIR."
   fi
   if pgrep -f "$dir/" >/dev/null 2>&1; then
     say "Closing the running BloodRunner..."
@@ -139,7 +142,7 @@ install_linux() {
   fi
   mkdir -p "$(dirname "$dir")"
   if [ -e "$dir.old" ]; then
-    [ -x "$dir.old/bloodrunner" ] || [ -z "${LMX_INSTALL_DIR:-}" ] || die "$dir.old is not a BloodRunner folder. Move it away, then try again."
+    [ -x "$dir.old/bloodrunner" ] || [ -z "${BLOOD_INSTALL_DIR:-}" ] || die "$dir.old is not a BloodRunner folder. Move it away, then try again."
     rm -rf "$dir.old"
   fi
   if [ -e "$dir" ]; then mv "$dir" "$dir.old"; fi
@@ -151,7 +154,7 @@ install_linux() {
     prof=/etc/apparmor.d/bloodrunner
     if [ -f "$prof" ] && grep -qF "\"$dir/bloodrunner\"" "$prof"; then
       :
-    elif [ -z "${LMX_NO_SUDO:-}" ] && have sudo && { [ -x /usr/sbin/apparmor_parser ] || [ -x /sbin/apparmor_parser ]; } \
+    elif [ -z "${BLOOD_NO_SUDO:-}" ] && have sudo && { [ -x /usr/sbin/apparmor_parser ] || [ -x /sbin/apparmor_parser ]; } \
       && say "Your Linux blocks app sandboxes unless AppArmor has a rule for the app (VS Code and Chrome use the same rule)." \
       && ask "Add that rule for BloodRunner now? It asks for your password once."; then
       printf 'abi <abi/4.0>,\ninclude <tunables/global>\n\nprofile bloodrunner "%s/bloodrunner" flags=(unconfined) {\n  userns,\n\n  include if exists <local/bloodrunner>\n}\n' "$dir" >"$tmp/aa"
@@ -169,9 +172,7 @@ install_linux() {
   fi
 
   mkdir -p "$bin"
-  printf '#!/bin/sh\nexec "%s/bloodrunner"%s ${DISPLAY:+--ozone-platform=x11} "$@"\n' "$dir" "$flags" >"$bin/bloodrunner"
-  chmod 755 "$bin/bloodrunner"
-  install_lmx
+  write_command
   icons="$share/icons/hicolor/256x256/apps"
   apps="$share/applications"
   mkdir -p "$icons" "$apps"
@@ -182,7 +183,7 @@ Type=Application
 Name=BloodRunner
 GenericName=Local AI
 Comment=Fast local AI for 8 GB GPUs
-Exec="$bin/bloodrunner" %U
+Exec="$bin/bloodrunner"
 Icon=$icons/bloodrunner.png
 Terminal=false
 Categories=Development;Utility;
@@ -207,25 +208,25 @@ EOF
   echo
   printf '  \033[32mInstalled to %s\033[0m\n' "$dir"
   say "Open it from the app menu, the desktop icon, or the bloodrunner command."
-  [ -z "$lmx" ] || say "In a terminal, $lmx does the same jobs. Start with: $lmx help"
+  say "In a terminal it also manages models, settings and the local API. Start with: $command help"
   case ":$PATH:" in *":$bin:"*) ;; *) note "(~/.local/bin is not on your PATH yet; it will be after you log in again.)" ;; esac
   say "Uninstall any time with: sh \"$dir/uninstall.sh\""
   echo
-  if [ -z "${LMX_NO_LAUNCH:-}" ] && { [ -n "${DISPLAY:-}" ] || [ -n "${WAYLAND_DISPLAY:-}" ]; }; then
+  if [ -z "${BLOOD_NO_LAUNCH:-}" ] && { [ -n "${DISPLAY:-}" ] || [ -n "${WAYLAND_DISPLAY:-}" ]; }; then
     say "Opening BloodRunner..."
     (cd "$HOME" && nohup "$bin/bloodrunner" >/dev/null 2>&1 &)
   fi
 }
 
-mac_lmx_link() { [ -L "$1" ] && case "$(readlink "$1")" in *BloodRunner*.app/Contents/Resources/bin/lmx) true ;; *) false ;; esac; }
+mac_link() { [ -L "$1" ] && case "$(readlink "$1")" in *BloodRunner*.app/Contents/Resources/bin/bloodrunner) true ;; *) false ;; esac; }
 
-link_lmx() {
-  target="$1/Contents/Resources/bin/lmx"
-  lmx=""
+link_command() {
+  target="$1/Contents/Resources/bin/bloodrunner"
+  command=""
   [ -x "$target" ] || return 0
   to=""
   for d in /opt/homebrew/bin /usr/local/bin "$HOME/.local/bin"; do
-    if mac_lmx_link "$d/lmx"; then to="$d"; break; fi
+    if mac_link "$d/bloodrunner"; then to="$d"; break; fi
   done
   if [ -z "$to" ]; then
     for d in /opt/homebrew/bin /usr/local/bin; do
@@ -233,19 +234,19 @@ link_lmx() {
     done
   fi
   [ -n "$to" ] || to="$HOME/.local/bin"
-  if { [ -e "$to/lmx" ] || [ -L "$to/lmx" ]; } && ! mac_lmx_link "$to/lmx"; then
-    lmx="$target"
-    warn "$to/lmx is another program, so it was left alone. BloodRunner's lmx is: $lmx"
+  if { [ -e "$to/bloodrunner" ] || [ -L "$to/bloodrunner" ]; } && ! mac_link "$to/bloodrunner"; then
+    command="$target"
+    warn "$to/bloodrunner is another program, so it was left alone. The command of BloodRunner is: $command"
     return 0
   fi
-  if ! { mkdir -p "$to" && ln -sfn "$target" "$to/lmx"; } 2>/dev/null; then
-    lmx="$target"
-    warn "Could not add lmx to $to. BloodRunner's lmx is: $lmx"
+  if ! { mkdir -p "$to" && ln -sfn "$target" "$to/bloodrunner"; } 2>/dev/null; then
+    command="$target"
+    warn "Could not add bloodrunner to $to. The command of BloodRunner is: $command"
     return 0
   fi
   case ":$PATH:" in
-    *":$to:"*) lmx=lmx ;;
-    *) lmx="$to/lmx"; note "($to is not on your PATH. Add it to use lmx by its name.)" ;;
+    *":$to:"*) command=bloodrunner ;;
+    *) command="$to/bloodrunner"; note "($to is not on your PATH. Add it to use bloodrunner by its name.)" ;;
   esac
 }
 
@@ -258,10 +259,10 @@ install_macos() {
   trap 'exit 130' INT TERM
   asset=BloodRunner-macos-arm64.dmg
   pkg="$tmp/$asset"
-  if [ -n "${LMX_DMG:-}" ]; then
-    [ -f "$LMX_DMG" ] || die "$LMX_DMG does not exist."
-    cp "$LMX_DMG" "$pkg"
-    if [ -f "$LMX_DMG.sha256" ]; then cp "$LMX_DMG.sha256" "$tmp/sum"; fi
+  if [ -n "${BLOOD_DMG:-}" ]; then
+    [ -f "$BLOOD_DMG" ] || die "$BLOOD_DMG does not exist."
+    cp "$BLOOD_DMG" "$pkg"
+    if [ -f "$BLOOD_DMG.sha256" ]; then cp "$BLOOD_DMG.sha256" "$tmp/sum"; fi
   else
     say "Downloading the latest release..."
     fetch "$BASE/$asset" "$pkg" || die "Could not download BloodRunner. $REPO may have no release yet. Otherwise, check your connection and try again."
@@ -275,8 +276,8 @@ install_macos() {
   hdiutil attach -quiet -nobrowse -readonly -mountpoint "$tmp/vol" "$pkg" || die "The download could not be opened."
   ours() { [ "$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$1/Contents/Info.plist" 2>/dev/null)" = io.github.jonathansigg.bloodrunner ]; }
   ours "$tmp/vol/BloodRunner.app" || die "The download does not look like BloodRunner."
-  dest="${LMX_INSTALL_DIR:-/Applications/BloodRunner.app}"
-  if [ -z "${LMX_INSTALL_DIR:-}" ] && [ ! -w /Applications ]; then dest="$HOME/Applications/BloodRunner.app"; fi
+  dest="${BLOOD_INSTALL_DIR:-/Applications/BloodRunner.app}"
+  if [ -z "${BLOOD_INSTALL_DIR:-}" ] && [ ! -w /Applications ]; then dest="$HOME/Applications/BloodRunner.app"; fi
   mkdir -p "$(dirname "$dest")"
   if [ -e "$dest" ] && ! ours "$dest"; then die "$dest already exists and is not BloodRunner. Move it away, then try again."; fi
   say "Installing..."
@@ -291,11 +292,11 @@ install_macos() {
   mv "$tmp/BloodRunner.app" "$dest" || { [ -e "$tmp/old.app" ] && mv "$tmp/old.app" "$dest"; die "Could not write to $(dirname "$dest")."; }
   echo
   printf '  \033[32mInstalled to %s\033[0m\n' "$dest"
-  link_lmx "$dest"
-  [ -z "$lmx" ] || say "In a terminal, start with: $lmx help"
+  link_command "$dest"
+  [ -z "$command" ] || say "In a terminal, start with: $command help"
   say "Uninstall any time with: bash \"$dest/Contents/Resources/uninstall.sh\""
   echo
-  if [ -z "${LMX_NO_LAUNCH:-}" ]; then
+  if [ -z "${BLOOD_NO_LAUNCH:-}" ]; then
     say "Opening BloodRunner..."
     open "$dest" || true
   fi
@@ -317,7 +318,7 @@ esac
 asset="BloodRunner-linux-$arch.tar.gz"
 say "Detected Linux ($arch)."
 
-if [ "$arch" != x64 ] && [ -z "${LMX_TARBALL:-}" ]; then
+if [ "$arch" != x64 ] && [ -z "${BLOOD_TARBALL:-}" ]; then
   die "ARM Linux is not supported yet: BloodRunner's engine currently needs an Intel or AMD x86-64 CPU with AVX2."
 fi
 
@@ -345,7 +346,7 @@ if [ "$vk" = no ] || [ "$icd" = no ]; then
   note "NVIDIA cards get Vulkan from NVIDIA's own driver."
 fi
 
-tmp="$(mktemp -d 2>/dev/null || mktemp -d -t lmx)"
+tmp="$(mktemp -d 2>/dev/null || mktemp -d -t blood)"
 trap 'rm -rf "$tmp"' EXIT
 trap 'exit 130' INT TERM
 pkg="$tmp/$asset"
@@ -353,23 +354,23 @@ want=""
 built=""
 local_pkg=""
 self_pkg=""
-if [ -n "${LMX_TARBALL:-}" ]; then
-  [ -f "$LMX_TARBALL" ] || die "$LMX_TARBALL does not exist."
-  cp "$LMX_TARBALL" "$pkg"
-  if [ -f "$LMX_TARBALL.sha256" ]; then want="$(cut -d' ' -f1 "$LMX_TARBALL.sha256")"; fi
+if [ -n "${BLOOD_TARBALL:-}" ]; then
+  [ -f "$BLOOD_TARBALL" ] || die "$BLOOD_TARBALL does not exist."
+  cp "$BLOOD_TARBALL" "$pkg"
+  if [ -f "$BLOOD_TARBALL.sha256" ]; then want="$(cut -d' ' -f1 "$BLOOD_TARBALL.sha256")"; fi
   local_pkg=1
-  say "Installing from $LMX_TARBALL"
-elif [ "$PAYLOAD_BYTES" -gt 0 ] && [ -z "${LMX_FROM_SOURCE:-}" ]; then
+  say "Installing from $BLOOD_TARBALL"
+elif [ "$PAYLOAD_BYTES" -gt 0 ] && [ -z "${BLOOD_FROM_SOURCE:-}" ]; then
   [ -f "$0" ] || die "Run this installer with: sh BloodRunner-linux-x64.run"
   [ "$(wc -c <"$0")" -gt "$PAYLOAD_BYTES" ] || die "This installer file is incomplete. Download it again."
   say "Checking the installer file..."
   tail -c "$PAYLOAD_BYTES" "$0" >"$pkg"
   [ "$(sha256_of "$pkg")" = "$PAYLOAD_SHA256" ] || die "This installer file is damaged or incomplete. Download it again."
   self_pkg=1
-elif [ -z "${LMX_FROM_SOURCE:-}" ] && say "Downloading the latest release..." && fetch "$BASE/$asset" "$pkg" 2>/dev/null; then
+elif [ -z "${BLOOD_FROM_SOURCE:-}" ] && say "Downloading the latest release..." && fetch "$BASE/$asset" "$pkg" 2>/dev/null; then
   if fetch "$BASE/$asset.sha256" "$tmp/sum" 2>/dev/null; then want="$(cut -d' ' -f1 "$tmp/sum")"; fi
 else
-  if [ -z "${LMX_FROM_SOURCE:-}" ]; then say "There is no ready-made build for this computer yet, so it will be built from source."; fi
+  if [ -z "${BLOOD_FROM_SOURCE:-}" ]; then say "There is no ready-made build for this computer yet, so it will be built from source."; fi
   build_from_source
 fi
 if [ -n "$want" ]; then

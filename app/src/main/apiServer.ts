@@ -88,17 +88,17 @@ const ours = async (r: ApiRecord): Promise<boolean> => (await markOf(r.pid)) ===
 
 export async function taken(port: number): Promise<string> {
   const next = (await otherPort()) ?? 18787;
-  return `Port ${port}${port === fixedPort() ? ', set by LMX_API_PORT,' : ''} is in use by another program. Pick another one, for example: lmx launch --port ${next}, or for good: lmx settings set localApiPort ${next}`;
+  return `Port ${port}${port === fixedPort() ? ', set by BLOOD_API_PORT,' : ''} is in use by another program. Pick another one, for example: bloodrunner launch --port ${next}, or for good: bloodrunner settings set localApiPort ${next}`;
 }
 
 function explain(said: string, port: number): string {
   if (!/^cannot bind/.test(said)) return said;
-  if (/os error (98|48|10048)\b/.test(said)) return `Port ${port} is in use by another program. Pick another one with lmx launch --port N`;
-  if (/os error (13|10013)\b/.test(said)) return `BloodRunner may not use port ${port}. Pick another one, for example: lmx launch --port 8788`;
+  if (/os error (98|48|10048)\b/.test(said)) return `Port ${port} is in use by another program. Pick another one with bloodrunner launch --port N`;
+  if (/os error (13|10013)\b/.test(said)) return `BloodRunner may not use port ${port}. Pick another one, for example: bloodrunner launch --port 8788`;
   return said;
 }
 
-/** The engine as an API server: a child of the app, or on its own (`alone`) when `lmx` starts it. */
+/** The engine as an API server: a child of the app, or on its own (`alone`) when `bloodrunner` starts it. */
 export class ApiServer extends EventEmitter {
   private child: ChildProcess | null = null;
   private record: ApiRecord | null = null;
@@ -159,7 +159,7 @@ export class ApiServer extends EventEmitter {
     if (port === null) return this.set('error', 'No free port was found.');
     const expected = this.savedPort();
     if (options.move && port !== expected) {
-      const why = fixed !== null ? `The API runs on port ${port}, set by LMX_API_PORT.` : `Port ${expected} is in use by another program, so the API runs on port ${port}.`;
+      const why = fixed !== null ? `The API runs on port ${port}, set by BLOOD_API_PORT.` : `Port ${expected} is in use by another program, so the API runs on port ${port}.`;
       this.note = `${why} If you added it to opencode, click "Add to opencode" again.`;
     } else if (options.move && fixed === null && port !== DEFAULT_PORT) this.note = `The API runs on port ${port}, saved in the app settings.`;
     options = this.options = { ...options, port };
@@ -300,13 +300,13 @@ export class ApiServer extends EventEmitter {
     }
   }
 
-  /** The server an earlier `lmx` started, if it still lives. Changes nothing. */
+  /** The server an earlier `bloodrunner` started, if it still lives. Changes nothing. */
   async find(): Promise<ApiOptions | null> {
     const r = this.saved();
     return r && (await ours(r)) ? r : null;
   }
 
-  /** Takes over the server an earlier `lmx` started. */
+  /** Takes over the server an earlier `bloodrunner` started. */
   async adopt(): Promise<boolean> {
     if (this.running) return true;
     const run = this.run;

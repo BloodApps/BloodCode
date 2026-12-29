@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
-ROOT="$(cd "${LMX_ROOT:-$(dirname "$0")/..}" && pwd)"
-OUT="${LMX_OUT:-$ROOT/release}"
+ROOT="$(cd "${BLOOD_ROOT:-$(dirname "$0")/..}" && pwd)"
+OUT="${BLOOD_OUT:-$ROOT/release}"
 ELECTRON_VERSION=45.4.1
 ELECTRON_ZIP="electron-v$ELECTRON_VERSION-darwin-arm64.zip"
 ELECTRON_SHA256=d080c3b05a01bd16137f2c12ab9ebf083c577757fe846844ba325bafa8e8bdf4
@@ -10,20 +10,20 @@ MOLTENVK_TAR=MoltenVK-macos.tar
 MOLTENVK_SHA256=f95765a6229cb7b915990a2890ce12ebe36a730b021545d3d52ae69ce4c4024e
 APP_ID=io.github.jonathansigg.bloodrunner
 NAME=BloodRunner-macos-arm64.dmg
-SIGN="${LMX_SIGN_ID:--}"
+SIGN="${BLOOD_SIGN_ID:--}"
 keychain=""
 
 [ "$(uname -s)" = Darwin ] && [ "$(uname -m)" = arm64 ] || { echo "Run this on a Mac with Apple Silicon." >&2; exit 1; }
 version=$(sed -n 's/^ *"version": *"\([^"]*\)".*/\1/p' "$ROOT/app/package.json" | head -1)
 echo "Packaging BloodRunner $version for Apple Silicon"
 
-if [ -z "${LMX_SKIP_BUILD:-}" ]; then
+if [ -z "${BLOOD_SKIP_BUILD:-}" ]; then
   (cd "$ROOT/app" && npm ci --ignore-scripts && npm run build)
-  if [ -z "${LMX_GLSLANG:-}" ]; then LMX_GLSLANG="$(command -v glslang || command -v glslangValidator || true)"; export LMX_GLSLANG; fi
-  [ -n "$LMX_GLSLANG" ] || { echo "glslang not found: install it or set LMX_GLSLANG" >&2; exit 1; }
+  if [ -z "${BLOOD_GLSLANG:-}" ]; then BLOOD_GLSLANG="$(command -v glslang || command -v glslangValidator || true)"; export BLOOD_GLSLANG; fi
+  [ -n "$BLOOD_GLSLANG" ] || { echo "glslang not found: install it or set BLOOD_GLSLANG" >&2; exit 1; }
   (cd "$ROOT/engine" && MACOSX_DEPLOYMENT_TARGET=13.0 RUSTFLAGS="${RUSTFLAGS:-} --remap-path-prefix=$HOME=~ --remap-path-prefix=$ROOT=." cargo build --release)
 fi
-engine="$ROOT/engine/target/release/lmx-engine"
+engine="$ROOT/engine/target/release/blood-engine"
 [ -x "$engine" ] || { echo "Engine not built at $engine" >&2; exit 1; }
 [ -f "$ROOT/app/dist/main/main.js" ] || { echo "App not built (app/dist missing)" >&2; exit 1; }
 
@@ -33,8 +33,8 @@ fetch() {
   if [ -n "$1" ]; then cp "$1" "$3"; else curl -fsSL --retry 3 "$2" -o "$3"; fi
   echo "$4  $3" | shasum -a 256 -c - >/dev/null || { echo "$(basename "$3") failed its checksum" >&2; exit 1; }
 }
-fetch "${LMX_ELECTRON_ZIP:-}" "https://github.com/electron/electron/releases/download/v$ELECTRON_VERSION/$ELECTRON_ZIP" "$work/electron.zip" "$ELECTRON_SHA256"
-fetch "${LMX_MOLTENVK_TAR:-}" "https://github.com/KhronosGroup/MoltenVK/releases/download/v$MOLTENVK_VERSION/$MOLTENVK_TAR" "$work/moltenvk.tar" "$MOLTENVK_SHA256"
+fetch "${BLOOD_ELECTRON_ZIP:-}" "https://github.com/electron/electron/releases/download/v$ELECTRON_VERSION/$ELECTRON_ZIP" "$work/electron.zip" "$ELECTRON_SHA256"
+fetch "${BLOOD_MOLTENVK_TAR:-}" "https://github.com/KhronosGroup/MoltenVK/releases/download/v$MOLTENVK_VERSION/$MOLTENVK_TAR" "$work/moltenvk.tar" "$MOLTENVK_SHA256"
 
 stage="$work/stage"
 mkdir -p "$stage" "$work/electron" "$work/moltenvk"
@@ -90,28 +90,28 @@ node -e '
 cp -R "$ROOT/app/dist" "$ROOT/app/ui" "$app/"
 cp "$ROOT/app/assets/icon.png" "$app/assets/"
 cp "$ROOT/app/assets/icon.icns" "$res/icon.icns"
-cp "$engine" "$res/engine/lmx-engine"
-strip -x "$res/engine/lmx-engine" 2>/dev/null || true
-chmod 755 "$res/engine/lmx-engine"
+cp "$engine" "$res/engine/blood-engine"
+strip -x "$res/engine/blood-engine" 2>/dev/null || true
+chmod 755 "$res/engine/blood-engine"
 lipo "$work/moltenvk/MoltenVK/MoltenVK/dynamic/dylib/macOS/libMoltenVK.dylib" -thin arm64 -output "$res/engine/libMoltenVK.dylib"
 cp "$work/moltenvk/MoltenVK/LICENSE" "$res/engine/LICENSE.MoltenVK.txt"
 cp "$work/electron/LICENSE" "$res/LICENSE.electron.txt"
 cp "$work/electron/LICENSES.chromium.html" "$res/"
 [ -f "$ROOT/LICENSE" ] && cp "$ROOT/LICENSE" "$res/LICENSE.txt"
 mkdir -p "$res/bin"
-install -m 755 "$ROOT/scripts/lmx-macos.sh" "$res/bin/lmx"
+install -m 755 "$ROOT/scripts/bloodrunner-macos.sh" "$res/bin/bloodrunner"
 [ -f "$ROOT/uninstall-macos.sh" ] && install -m 755 "$ROOT/uninstall-macos.sh" "$res/uninstall.sh"
 find "$bundle" -name .DS_Store -delete
 xattr -cr "$bundle"
 touch "$bundle"
 
-if [ -n "${LMX_SIGN_P12:-}" ]; then
+if [ -n "${BLOOD_SIGN_P12:-}" ]; then
   keychain="$work/sign.keychain-db"
   pass="$(uuidgen)"
   security create-keychain -p "$pass" "$keychain"
   security set-keychain-settings "$keychain"
   security unlock-keychain -p "$pass" "$keychain"
-  security import "$LMX_SIGN_P12" -k "$keychain" -f pkcs12 -P "${LMX_SIGN_PASSWORD:-}" -T /usr/bin/codesign >/dev/null || { echo "The signing certificate or its password is wrong" >&2; exit 1; }
+  security import "$BLOOD_SIGN_P12" -k "$keychain" -f pkcs12 -P "${BLOOD_SIGN_PASSWORD:-}" -T /usr/bin/codesign >/dev/null || { echo "The signing certificate or its password is wrong" >&2; exit 1; }
   security set-key-partition-list -S apple-tool:,apple: -s -k "$pass" "$keychain" >/dev/null
   lists=()
   while IFS= read -r item; do [ -z "$item" ] || lists+=("$item"); done < <(security list-keychains -d user | sed 's/^ *"//; s/"$//')
@@ -121,7 +121,7 @@ if [ -n "${LMX_SIGN_P12:-}" ]; then
 fi
 sign() { codesign --force --timestamp=none ${keychain:+--keychain "$keychain"} --sign "$SIGN" "$@" 2>"$work/sign.log" || { cat "$work/sign.log" >&2; echo "Could not sign $*" >&2; exit 1; }; }
 sign --identifier "$APP_ID.moltenvk" "$res/engine/libMoltenVK.dylib"
-sign --identifier "$APP_ID.engine" "$res/engine/lmx-engine"
+sign --identifier "$APP_ID.engine" "$res/engine/blood-engine"
 find "$in/Frameworks" -type f \( -name '*.dylib' -o -name '*.so' -o -name chrome_crashpad_handler -o -name ShipIt \) -print0 | while IFS= read -r -d '' f; do sign "$f"; done
 for f in "$in/Frameworks/"*.framework; do sign "$f"; done
 for f in "$in/Frameworks/"*.app; do sign "$f"; done
@@ -130,7 +130,7 @@ codesign --verify --deep --strict "$bundle" || { echo "The signature does not ch
 if [ "$SIGN" = - ]; then echo "Signed without a certificate"; else echo "Signed with certificate $SIGN"; fi
 
 mkdir -p "$OUT"
-if [ -n "${LMX_APP_ONLY:-}" ]; then
+if [ -n "${BLOOD_APP_ONLY:-}" ]; then
   rm -rf "$OUT/BloodRunner.app"
   ditto "$bundle" "$OUT/BloodRunner.app"
   echo "Done: $OUT/BloodRunner.app"

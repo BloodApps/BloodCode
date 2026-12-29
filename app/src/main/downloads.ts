@@ -97,7 +97,7 @@ VARIANTS.push(
 );
 
 VARIANTS.push(
-  { model: 'qwen4-35b-a3b', id: 'turbo', drafter: true, label: 'Turbo drafter', note: '790 MB · speculative drafter (DFlash2)', repo: 'RadixArk/Qwen4-35B-A3B-Dflash2', revision: '162f0a55c9d0649a91eaf7d4514df15f6c5c95c8', dir: 'turbo', files: [{ path: 'config.json', bytes: 2072, sha256: '62812584d0cb5a1824a8141d7996cd546a97df952fe785a8e6e0c07e96a0801f' }, { path: 'model.safetensors', bytes: 790326352, sha256: '50dd263ecee4e8e8ec26c1a7c3d3b9630450305483c35cad2f4b60cb7ad3dc9d' }] },
+  { model: 'qwen4-35b-a3b', id: 'turbo', drafter: true, label: 'Adrenaline drafter', note: '790 MB · speculative drafter (DFlash2)', repo: 'RadixArk/Qwen4-35B-A3B-Dflash2', revision: '162f0a55c9d0649a91eaf7d4514df15f6c5c95c8', dir: 'turbo', files: [{ path: 'config.json', bytes: 2072, sha256: '62812584d0cb5a1824a8141d7996cd546a97df952fe785a8e6e0c07e96a0801f' }, { path: 'model.safetensors', bytes: 790326352, sha256: '50dd263ecee4e8e8ec26c1a7c3d3b9630450305483c35cad2f4b60cb7ad3dc9d' }] },
 );
 
 VARIANTS.push(
@@ -502,12 +502,12 @@ export class Downloads extends EventEmitter {
     const st = fs.statSync(engine);
     const dir = this.paths.home();
     const end = process.platform === 'win32' ? '.exe' : '';
-    const name = `lmx-download-${Math.round(st.mtimeMs).toString(36)}${end}`;
+    const name = `blood-download-${Math.round(st.mtimeMs).toString(36)}${end}`;
     const exe = path.join(dir, name);
     fs.mkdirSync(dir, { recursive: true });
     if (!fs.existsSync(exe) || fs.statSync(exe).size !== st.size) {
       for (const old of fs.readdirSync(dir)) {
-        if (!old.startsWith('lmx-download-') || old === name) continue;
+        if (!old.startsWith('blood-download-') || old === name) continue;
         try {
           fs.rmSync(path.join(dir, old), { force: true });
         } catch {

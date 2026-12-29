@@ -1,6 +1,8 @@
 # Features
 
-Most of these features come from LocalMaxxer 0.3.0. The [local API](local-api.md), [`lmx`](lmx.md) and [model import](models.md#your-own-gguf-files) are new in BloodRunner.
+The names are explained in the [blood vocabulary](vocabulary.md).
+
+Most of these features come from LocalMaxxer 0.3.0. The [local API](local-api.md), [`bloodrunner`](cli.md) and [model import](models.md#your-own-gguf-files) are new in BloodRunner.
 
 ## Chat
 
@@ -89,9 +91,9 @@ Open the **Image** tab, describe a picture and click **Make image**. Qwen-Image-
 - **Small tweak** keeps the picture almost exactly and changes details.
 - **New take** draws it again from a new start.
 
-## Jobs
+## Pulse
 
-Give BloodRunner a prompt and a schedule, and it does the work on time while the app is running. A job can research and write, make a video or make a picture.
+A pulse is a task that comes back like a heartbeat. Give BloodRunner a prompt and a schedule, and it does the work on time while the app is running. A pulse can research and write, make a video or make a picture.
 
 | When | Example |
 |---|---|
@@ -100,15 +102,15 @@ Give BloodRunner a prompt and a schedule, and it does the work on time while the
 | Every 2 hours | Turn new CSV files into an HTML report with charts |
 | Once, Friday at 9:00 | Draft next week's blog post from my outline |
 
-Each job has its own permission mode. A job in Bypass mode works without anyone watching, so choose its folder and task with care.
+Each pulse has its own permission mode. A pulse in Bypass mode works without anyone watching, so choose its folder and task with care.
 
-## App lock and privacy
+## Blood seal and privacy
 
 | Feature | Details |
 |---|---|
-| **App lock** | Off by default. Set a PIN with 4 to 8 digits under **Settings > Privacy & security**. Chats and jobs are then encrypted on disk with AES-256-GCM. The key is made from your PIN with scrypt. |
+| **Blood seal** | The app lock. Off by default. Set a PIN with 4 to 8 digits under **Settings > Privacy & security**. Chats and pulses are then encrypted on disk with AES-256-GCM. The key is made from your PIN with scrypt. |
 | **Three wrong PINs** | Erase everything. There is no way to recover a forgotten PIN. |
-| **Panic button** | "Erase everything" in the same section deletes models, chats, jobs, the profile of the agent's browser and all settings. Files the AI made in your folders stay. |
+| **Bleed out** | "Bleed out: erase everything" in the same section deletes models, chats, pulses, the profile of the agent's browser and all settings. Files the AI made in your folders stay. |
 | **Checked downloads** | Built-in model files are pinned to an exact version and checked with SHA-256. |
 
 A short PIN protects against a curious person, not against someone who copies your disk and tries every PIN. Use the disk encryption of your system for that.

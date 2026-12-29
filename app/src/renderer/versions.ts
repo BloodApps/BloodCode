@@ -48,13 +48,13 @@ export function openVersions(model: { id: string; name: string }, pc: { ram: num
   document.body.append(back);
 
   void (async () => {
-    const r = await window.lmx.modelRepos(model.id);
+    const r = await window.blood.modelRepos(model.id);
     const repos = r?.repos ?? [];
     if (!repos.length) {
       list.replaceChildren(h('div', { class: 'vr-empty' }, r?.error ? `Could not reach Hugging Face: ${r.error}` : 'No downloadable versions found for this model yet.'));
       return;
     }
-    const infos = (await Promise.all(repos.map((repo) => window.lmx.hubRepo(repo, model.id)))).filter((x): x is HubRepo => !!x);
+    const infos = (await Promise.all(repos.map((repo) => window.blood.hubRepo(repo, model.id)))).filter((x): x is HubRepo => !!x);
     const byLabel = new Map<string, Row>();
     for (const info of infos) {
       const author = info.repo.split('/')[0];
@@ -79,7 +79,7 @@ export function openVersions(model: { id: string; name: string }, pc: { ram: num
       const fits = x.bytes / 1e9 <= mine;
       const start = async () => {
         slot.replaceChildren(h('span', { class: 'spinner-sm' }));
-        const res = await window.lmx.hubAdd(x.repo, x.id, model.id);
+        const res = await window.blood.hubAdd(x.repo, x.id, model.id);
         if (!res.ok) {
           slot.replaceChildren(h('span', { class: 'vr-err' }, res.error ?? 'Could not start'));
           return;

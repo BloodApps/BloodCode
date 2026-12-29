@@ -62,7 +62,7 @@ export async function ingest(list: Attachment[]): Promise<FileRef[]> {
     }
     if (payload !== null) {
       cache.set(ref.id, payload);
-      if (!(await window.lmx.blobPut(ref.id, payload))) ref.error = ref.error ?? 'Could not save this file';
+      if (!(await window.blood.blobPut(ref.id, payload))) ref.error = ref.error ?? 'Could not save this file';
     }
     out.push(ref);
   }
@@ -77,7 +77,7 @@ export async function prefetch(refs: FileRef[]): Promise<void> {
   await Promise.all(
     refs
       .filter((r) => !r.error && r.kind !== 'other' && !cache.has(r.id))
-      .map(async (r) => cache.set(r.id, (await window.lmx.blobGet(r.id)) ?? '')),
+      .map(async (r) => cache.set(r.id, (await window.blood.blobGet(r.id)) ?? '')),
   );
 }
 
@@ -88,7 +88,7 @@ export function missing(refs: FileRef[]): boolean {
 export function drop(refs: FileRef[]): void {
   const ids = refs.map((r) => r.id);
   for (const id of ids) cache.delete(id);
-  if (ids.length) void window.lmx.blobDrop(ids);
+  if (ids.length) void window.blood.blobDrop(ids);
 }
 
 export function sizeLabel(n: number): string {

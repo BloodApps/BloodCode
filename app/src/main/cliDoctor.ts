@@ -55,7 +55,7 @@ export const system = (engine: () => string): System => ({
     }),
   probe: (exe, modelsDir, ms) =>
     new Promise((resolve, reject) => {
-      execFile(exe, ['probe'], { timeout: ms, windowsHide: true, maxBuffer: 16 << 20, env: { ...process.env, LMX_MODELS: modelsDir } }, (err, stdout, stderr) => {
+      execFile(exe, ['probe'], { timeout: ms, windowsHide: true, maxBuffer: 16 << 20, env: { ...process.env, BLOOD_MODELS: modelsDir } }, (err, stdout, stderr) => {
         if (err) return reject(new Error(err.killed ? `no answer within ${ms / 1000} seconds` : stderr.trim().split('\n').pop() || err.message));
         try {
           resolve(JSON.parse(stdout.trim().split('\n').pop() ?? '') as Record<string, unknown>);
@@ -74,7 +74,7 @@ export async function doctor(c: Ctx): Promise<number> {
   try {
     status = await (await c.link()).run('status', {});
   } catch (e) {
-    add('Control', 'fail', (e as Error).message, 'Close BloodRunner and other lmx commands, then try again.');
+    add('Control', 'fail', (e as Error).message, 'Close BloodRunner and other bloodrunner commands, then try again.');
   }
 
   let engine: string | null = null;
@@ -89,18 +89,18 @@ export async function doctor(c: Ctx): Promise<number> {
   if (status) {
     const dir = sys.folder(status.modelsDir);
     const free = dir.free === null ? 'free space unknown' : `${size(dir.free)} free`;
-    if (!dir.writable) add('Models', 'fail', `${status.modelsDir} is not writable`, 'Choose another folder with lmx settings set modelsDir <folder>.');
+    if (!dir.writable) add('Models', 'fail', `${status.modelsDir} is not writable`, 'Choose another folder with bloodrunner settings set modelsDir <folder>.');
     else if (dir.free !== null && dir.free < 6e9) add('Models', 'warn', `${status.modelsDir}, ${free}`, 'The smallest chat model needs about 6 GB.');
     else add('Models', 'ok', `${status.modelsDir}, ${free}`);
 
-    add('App', 'ok', status.app ? 'running' : 'not running, lmx does the work itself');
+    add('App', 'ok', status.app ? 'running' : 'not running, this command does the work itself');
 
     const { port, state, owner } = status.api;
     const used = await sys.port(port);
     if (state === 'on' || state === 'starting') add('API port', 'ok', `${port} is used by the local API${owner ? ` run by ${owner}` : ''}`);
     else if (used === 'free') add('API port', 'ok', `${port} is free`);
-    else if (used === 'api') add('API port', 'warn', `${port} is used by a BloodRunner API that was started outside the app and lmx`, 'Stop it, or choose another port with lmx launch --port N.');
-    else add('API port', 'fail', `${port} is taken by another program`, 'Stop that program, or choose another port with lmx launch --port N.');
+    else if (used === 'api') add('API port', 'warn', `${port} is used by a BloodRunner API that was started outside the app and this command`, 'Stop it, or choose another port with bloodrunner launch --port N.');
+    else add('API port', 'fail', `${port} is taken by another program`, 'Stop that program, or choose another port with bloodrunner launch --port N.');
   }
 
   if (engine) {

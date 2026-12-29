@@ -8,16 +8,18 @@ The first BloodRunner release will be 0.4.0. It is based on LocalMaxxer 0.3.0.
 
 ### Added
 
-- An OpenAI-compatible API for programs on the same computer, with streaming, token counts and tool calls. Turn it on with "Allow local API" in Settings.
-- `lmx`, a terminal command for models, settings and the local API.
-- An "Add to opencode" button and `lmx connect opencode`, which add your models to the opencode coding agent.
-- Import of Qwen 4 GGUF files that are already on your disk. You manage them under Settings > Models.
+- An OpenAI-compatible API for programs on the same computer, with streaming, token counts and tool calls. It is called Bloodline in Settings.
+- `bloodrunner`, a terminal command for models, settings and the local API.
+- An "Add to opencode" button and `bloodrunner connect opencode`, which add your models to the opencode coding agent.
+- Import of Qwen 4 GGUF files that are already on your disk. You manage them under Settings > Blood bank.
 - Downloads for uncensored Qwen 4 builds, pinned to a version and checked with SHA-256.
 - Support for the expert formats IQ1_S and IQ1_M on the GPU, which some of these builds use.
 
 ### Changed
 
 - **Breaking:** the project is now called BloodRunner. It has its own folders, app ID, icon and red theme, and can be installed next to LocalMaxxer. Settings, chats and models of LocalMaxxer are not picked up by themselves. To keep your models, choose the old folder in Settings.
+- **Breaking:** the features have [new names](docs/vocabulary.md): Turbo is Adrenaline, jobs are Pulse, the app lock is the blood seal, and more. The setting `deepTurbo` is now `adrenaline`, environment variables start with `BLOOD_` and the engine program is `blood-engine`.
+- `bloodrunner` opens the app, and with words behind it, such as `bloodrunner launch`, it is the terminal command.
 - "PC Maxxer" is now called "PC Runner".
 - Installers and updates come from the BloodRunner repository.
 - If the port of the local API is busy, the app picks a free one.

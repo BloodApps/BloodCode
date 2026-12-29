@@ -25,7 +25,7 @@ Closes #
 
 - [ ] There is an issue for this, or it is only a typo or a small wording fix
 - [ ] This pull request has one topic
-- [ ] `npm test` passes in `app/`, if I changed the app or `lmx`
+- [ ] `npm test` passes in `app/`, if I changed the app or `bloodrunner`
 - [ ] `cargo test --locked` passes in `engine/`, if I changed the engine
 - [ ] I updated the docs, if they describe what I changed
 - [ ] I added a line to `CHANGELOG.md` under `Unreleased`, if users will notice the change

@@ -56,7 +56,7 @@ gh workflow run release.yml --ref v0.4.0 -f tag=v0.4.0
 ## 4. Check
 
 - All nine files are there: the four for Windows, `BloodRunner-linux-x64.run`, `BloodRunner-linux-x64.tar.gz` with its `.sha256`, and `BloodRunner-macos-arm64.dmg` with its `.sha256`. The names must be exact, because the installers and the update look for them.
-- Install it on each system, open the app, load a model and run `lmx doctor`.
+- Install it on each system, open the app, load a model and run `bloodrunner doctor`.
 - From the second release on: update an older version with **Settings > Version & Updates**.
 
 ## Versions

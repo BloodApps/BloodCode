@@ -8,7 +8,7 @@ export function copyButton(getText: () => string, label = 'Copy'): HTMLButtonEle
   let timer: number | undefined;
   btn.addEventListener('click', async (e) => {
     e.stopPropagation();
-    const ok = await window.lmx.copy(getText());
+    const ok = await window.blood.copy(getText());
     text.textContent = ok ? 'Copied' : 'Copy failed';
     btn.classList.toggle('done', ok);
     window.clearTimeout(timer);
@@ -28,7 +28,7 @@ function link(url: string, ...label: Node[]): HTMLElement {
   el.addEventListener('click', (e) => {
     e.preventDefault();
     e.stopPropagation();
-    void window.lmx.openLink(to);
+    void window.blood.openLink(to);
   });
   return el;
 }

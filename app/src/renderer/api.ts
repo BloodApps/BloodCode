@@ -91,7 +91,7 @@ export interface Skill {
   added: number;
 }
 
-export interface LmxBridge {
+export interface BloodBridge {
   skills(): Promise<Skill[] | null>;
   skillPick(): Promise<string[] | null>;
   skillImport(path: string): Promise<{ skill?: Skill; error?: string } | null>;
@@ -203,7 +203,7 @@ export interface DlState {
 
 declare global {
   interface Window {
-    lmx: LmxBridge;
+    blood: BloodBridge;
   }
 }
 
@@ -343,7 +343,7 @@ const listeners = new Set<Listener>();
 let seq = 0;
 
 export function initEvents(): void {
-  window.lmx.onEvent((m) => listeners.forEach((l) => l(m)));
+  window.blood.onEvent((m) => listeners.forEach((l) => l(m)));
 }
 
 export function on(cb: Listener): () => void {
@@ -357,7 +357,7 @@ export function newId(prefix = 'r'): string {
 }
 
 export function send(msg: object): Promise<boolean> {
-  return window.lmx.send(msg);
+  return window.blood.send(msg);
 }
 
 export function request<T = any>(
