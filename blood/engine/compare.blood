@@ -1,0 +1,239 @@
+namespace engine.compare
+
+// Checks that this engine answers the app like the Rust engine does. check.sh runs it.
+
+const SECOND: u64 = 1_000_000_000
+
+pub fn main() -> u8 needs { std.sys.Env, std.sys.Stdio, std.sys.Process } {
+    let args = std.os.args()
+    if args.len() != 2 {
+        std.sys.Stdio.eprintln("Usage: engine.compare RUST_ENGINE BLOOD_ENGINE")
+        return if args.is_empty() { 0 } else { 2 }
+    }
+    try {
+        let same = same_output(args[0], args[1])?
+        let known = known_answers(args[0])?
+        if same && known { 0 } else { 1 }
+    } catch {
+        std.sys.IoError { kind, path } => { std.sys.Stdio.eprintln("$path: ${kind.message()}"); 1 },
+    }
+}
+
+struct Case {
+    name: str
+    input: std.bytes.Bytes
+}
+
+/// Input that both engines can handle. They must write the same bytes and exit with the same code.
+priv fn cases() -> Vec<Case> {
+    let long_type = "{\"type\":\"${std.text.repeat("n", 1_000_000)}\"}"
+    let largest = "{\"type\":\"config\",\"x\":\"${std.text.repeat("x", engine.MAX_FRAME - 24)}\"}"
+    assert largest.len() == engine.MAX_FRAME
+    [
+        Case { name: "only the start", input: frames([]) },
+        Case { name: "hello", input: frames([r#"{"type":"hello","id":"a"}"#, r#"{"type":"hello"}"#]) },
+        Case {
+            name: "config",
+            input: frames([
+                r#"{"type":"config","idle_unload_secs":600.7}"#,
+                r#"{"type":"config"}"#,
+                r#"{"type":"config","idle_unload_secs":-3}"#,
+            ]),
+        },
+        Case {
+            name: "unknown type",
+            input: frames([r#"{"type":"nöpe \"x\"\n","id":"a"}"#, r#"{"id":"a"}"#, r#"{"type":3,"id":4}"#, "[]"]),
+        },
+        Case { name: "two ids", input: frames([r#"{"id":"a","type":"nope","id":"b"}"#]) },
+        Case {
+            name: "messages without an answer",
+            input: frames([
+                r#"{"type":"cancel","id":"a"}"#,
+                r#"{"type":"tool_decision","id":"a"}"#,
+                r#"{"type":"tool_output","id":"a"}"#,
+                r#"{"type":"tool_answer","id":"a"}"#,
+                r#"{"type":"image_stop"}"#,
+                r#"{"type":"prime"}"#,
+            ]),
+        },
+        Case { name: "shutdown", input: frames([r#"{"type":"shutdown"}"#, r#"{"type":"hello"}"#]) },
+        // More than fits into the pipes, in both directions.
+        Case { name: "long answers", input: frames([long_type.clone(), long_type.clone(), long_type]) },
+        Case { name: "largest frame", input: frames([largest]) },
+        Case { name: "too large frame", input: after_hello([1, 0, 0, 1, '{', '}']) },
+        Case { name: "length cut off", input: after_hello([2, 0]) },
+        Case { name: "body cut off", input: after_hello([9, 0, 0, 0, '{']) },
+        Case { name: "body missing", input: after_hello([9, 0, 0, 0]) },
+        Case { name: "empty body", input: after_hello([0, 0, 0, 0]) },
+        Case { name: "not UTF-8", input: after_hello([1, 0, 0, 0, 0xff]) },
+        Case { name: "bad JSON", input: frames([r#"{"type":"hello"}"#, "{", r#"{"type":"hello"}"#]) },
+    ]
+}
+
+priv fn frames(messages: Vec<str>) -> std.bytes.Bytes {
+    let out = std.bytes.Bytes.new()
+    for m in messages {
+        out.push_u32_le(m.len().to_u32())
+        out.push_str(m)
+    }
+    out
+}
+
+priv fn after_hello(bytes: [u8]) -> std.bytes.Bytes {
+    let out = frames([r#"{"type":"hello"}"#])
+    out.push_bytes(bytes)
+    out
+}
+
+priv fn same_output(rust: str, blood: str) -> bool needs { std.sys.Stdio, std.sys.Process } fails { std.sys.IoError } {
+    let all = cases()
+    let same = true
+    for c in all {
+        errdefer std.sys.Stdio.eprintln("${c.name}: an engine failed")
+        let want = run(rust, c.input)?
+        let got = run(blood, c.input)?
+        if want.output.view_of() != got.output.view_of() {
+            report(c.name, "Rust", want.output, "Blood", got.output)
+            same = false
+        }
+        if want.exit != got.exit {
+            std.sys.Stdio.eprintln("${c.name}: the Rust engine ends with ${exit_text(want.exit)}, the Blood engine with ${exit_text(got.exit)}")
+            same = false
+        }
+    }
+    if same { std.sys.Stdio.eprintln("Same output as the Rust engine in ${all.len()} cases") }
+    same
+}
+
+struct Run {
+    output: std.bytes.Bytes
+    exit: std.sys.Exit
+}
+
+/// Starts an engine like the app does.
+priv fn start(engine: str) -> std.sys.IoChild needs { std.sys.Process } fails { std.sys.IoError } {
+    let command = std.sys.command(engine)
+    command.args = ["serve", "--parent-pid", "${std.sys.Process.pid()}"]
+    std.sys.timeout(mut command, 60 * SECOND)
+    std.sys.spawn_io(command, std.sys.SpawnOptions.piped())?
+}
+
+priv fn run(engine: str, input: [u8]) -> Run needs { std.sys.Process } fails { std.sys.IoError } {
+    let child = start(engine)?
+    let output = try { output_for(mut child, input)? } catch {
+        e => { std.sys.IoChild.abort(move child); fail e },
+    }
+    Run { output, exit: std.sys.IoChild.close_exit(move child)? }
+}
+
+/// Everything the engine writes until it ends.
+priv fn output_for(mut child: std.sys.IoChild, input: [u8]) -> std.bytes.Bytes needs { std.sys.Process } fails { std.sys.IoError } {
+    // An engine that ends early does not read the rest.
+    try { child.write_all(input)? } catch {
+        std.sys.IoError { kind: .BrokenPipe, .. } => child.close_stdin(),
+        _ => ?,
+    }
+    child.close_stdin()
+    let output = std.bytes.Bytes.new()
+    while child.read_stdout_some(mut output)? > 0 {}
+    output
+}
+
+struct Question {
+    message: str
+    /// The `type` of each answer.
+    answers: Vec<str>
+}
+
+/// What only the Rust engine can answer so far, without a model and without a graphics card.
+/// `bench` is missing because it takes too long.
+priv fn questions() -> Vec<Question> {
+    [
+        Question { message: r#"{"type":"probe","id":"a"}"#, answers: ["probe_result"] },
+        Question { message: r#"{"type":"recommend","id":"a"}"#, answers: ["plan"] },
+        Question { message: r#"{"type":"memory","id":"a"}"#, answers: ["memory"] },
+        Question { message: r#"{"type":"image_status","id":"a"}"#, answers: ["image_status"] },
+        Question { message: r#"{"type":"task_stop","id":"a","task":"t"}"#, answers: ["task_stopped"] },
+        Question { message: r#"{"type":"task_output","task":"t"}"#, answers: ["task_output"] },
+        Question { message: r#"{"type":"load","id":"a"}"#, answers: ["error"] },
+        Question { message: r#"{"type":"load","id":"a","model":"none"}"#, answers: ["error", "model_state"] },
+        Question { message: r#"{"type":"unload"}"#, answers: ["model_state"] },
+        Question { message: r#"{"type":"image_load","id":"a"}"#, answers: ["model_state"] },
+        Question { message: r#"{"type":"image","id":"a"}"#, answers: ["error"] },
+        Question { message: r#"{"type":"image","id":"a","out":"none.png"}"#, answers: ["model_state", "model_state", "error"] },
+        Question { message: r#"{"type":"generate","id":"a","model":"none"}"#, answers: ["model_state", "error"] },
+        Question { message: r#"{"type":"pc_prime","id":"a"}"#, answers: ["pc_primed"] },
+        Question { message: r#"{"type":"transcribe","id":"a"}"#, answers: ["error"] },
+        Question { message: r#"{"type":"tts","id":"a"}"#, answers: ["tts_done"] },
+        Question { message: r#"{"type":"tts","id":"a","lines":["Hi"]}"#, answers: ["error"] },
+    ]
+}
+
+/// Reads each answer of the Rust engine as an `Outgoing` and writes it again, which must give the same bytes.
+priv fn known_answers(rust: str) -> bool needs { std.sys.Stdio, std.sys.Process } fails { std.sys.IoError } {
+    let child = start(rust)?
+    let same = try { fits_outgoing(mut child)? } catch {
+        e => { std.sys.IoChild.abort(move child); fail e },
+    }
+    let _ = std.sys.IoChild.close_exit(move child)?
+    same
+}
+
+priv fn fits_outgoing(mut child: std.sys.IoChild) -> bool needs { std.sys.Stdio } fails { std.sys.IoError } {
+    let unread = std.bytes.Bytes.new()
+    let _ = next_answer(mut child, mut unread)?
+    let all = questions()
+    let same = true
+    for q in all {
+        errdefer std.sys.Stdio.eprintln("${q.message}: the Rust engine failed")
+        // Some answers come from a thread, so wait for them before the next question.
+        child.write_all(frames([q.message.clone()]))?
+        for kind in q.answers {
+            let answer = next_answer(mut child, mut unread)?
+            let again = try { std.json.encode(std.json.decode<engine.Outgoing>(answer)?) } catch { bad => bad.format() }
+            if again != answer || !answer.starts_with("{\"type\":\"$kind\",") {
+                report("$kind for ${q.message}", "Rust", std.bytes.of_str(answer), "Outgoing", std.bytes.of_str(again))
+                same = false
+            }
+        }
+    }
+    if same { std.sys.Stdio.eprintln("Outgoing fits the answers of the Rust engine to ${all.len()} more messages") }
+    same
+}
+
+/// The text of the next frame. `unread` keeps what comes after it.
+priv fn next_answer(mut child: std.sys.IoChild, mut unread: std.bytes.Bytes) -> str fails { std.sys.IoError } {
+    while unread.len() < 4 || unread.len() < 4 + std.bytes.load_u32_le(unread, 0).to_u64() {
+        if child.read_stdout_some(mut unread)? == 0 { fail std.sys.io(.UnexpectedEof, "Rust engine") }
+    }
+    let end = 4 + std.bytes.load_u32_le(unread, 0).to_u64()
+    let text = std.text.from_utf8_lossy(unread.view_range(4, end))
+    unread.consume(end)
+    text
+}
+
+/// Shows both sides from shortly before the first difference.
+priv fn report(name: str, left_name: str, left: [u8], right_name: str, right: [u8]) needs { std.sys.Stdio } {
+    let at = 0u64
+    while at < left.len() && at < right.len() && left[at] == right[at] { at += 1 }
+    std.sys.Stdio.eprintln("$name: different from byte $at on")
+    std.sys.Stdio.eprintln("  $left_name: ${excerpt(left, at)}")
+    std.sys.Stdio.eprintln("  $right_name: ${excerpt(right, at)}")
+}
+
+priv fn excerpt(bytes: [u8], at: u64) -> str {
+    let from = if at > 60 { at - 60 } else { 0 }
+    let to = std.num.min(from + 200, bytes.len())
+    let shown = std.bytes.Bytes.new()
+    // The lengths of the frames are not text.
+    for b in bytes[from..to] { shown.push_byte(if b < ' ' { '.' } else { b }) }
+    "${std.text.from_utf8_lossy(shown)} (${bytes.len()} bytes)"
+}
+
+priv fn exit_text(exit: std.sys.Exit) -> str {
+    match exit {
+        .Code { code } => "exit code $code",
+        .Signal { number } => "signal $number",
+        .Unknown => "an unknown state",
+    }
+}

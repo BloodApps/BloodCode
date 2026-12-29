@@ -1,0 +1,41 @@
+namespace engine
+
+/// The app and the engine send each other frames: the length as 4 bytes, little endian, and then
+/// that many bytes of JSON.
+pub const MAX_FRAME: u64 = 16 * 1024 * 1024
+
+/// A frame that cannot be read or sent.
+@derive(Eq, Show)
+pub struct BadFrame {
+    pub reason: str
+}
+
+/// The text of the next frame, or `.None` when the input ends before one.
+pub fn read_frame() -> Option<str> needs { std.sys.Stdio } fails { BadFrame, std.sys.IoError } {
+    let head = std.bytes.Bytes.new()
+    if !fill(mut head, 4)? { return .None }
+    let len = std.bytes.load_u32_le(head, 0).to_u64()
+    if len > MAX_FRAME { fail BadFrame { reason: "frame too large" } }
+    let body = std.bytes.Bytes.new()
+    if !fill(mut body, len)? { fail BadFrame { reason: "failed to fill whole buffer" } }
+    try { .Some(std.bytes.Bytes.into_str(move body)?) } catch {
+        std.Malformed { .. } => fail BadFrame { reason: "frame is not utf-8" },
+    }
+}
+
+/// Reads until `into` has `len` bytes and never more, so the next frame stays in the pipe.
+/// `false` if the input ends first.
+priv fn fill(mut into: std.bytes.Bytes, len: u64) -> bool needs { std.sys.Stdio } fails { std.sys.IoError } {
+    while into.len() < len {
+        if std.sys.Stdio.read_in_max(mut into, len - into.len())? == 0 { return false }
+    }
+    true
+}
+
+pub fn write_frame(text: str) needs { std.sys.Stdio } fails { BadFrame, std.sys.IoError } {
+    if text.len() > MAX_FRAME { fail BadFrame { reason: "frame too large" } }
+    let frame = std.bytes.Bytes.with_capacity(4 + text.len())
+    frame.push_u32_le(text.len().to_u32())
+    frame.push_str(text)
+    std.sys.Stdio.write_out(frame)?
+}

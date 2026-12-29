@@ -1,5 +1,130 @@
 namespace engine
 
+/// A hello with `more` after the keys that are always there.
+fn greeting(more: str) -> str {
+    "{\"type\":\"hello\",\"engine\":\"blood-engine\",\"version\":\"$VERSION\",\"protocol\":1,\"phase\":1,\"inference\":true$more}"
+}
+
+struct Session {
+    answers: Vec<str>
+    log: str
+}
+
+/// Serves `input` to its end.
+fn session(input: [u8]) -> Session fails { std.sys.IoError, std.Malformed, BadFrame } {
+    let sent: Vec<u8> = []
+    let log = ""
+    provide { std.sys.Stdio.Capture } {
+        std.sys.Stdio.Capture.feed(input)
+        serve()?
+        sent = std.sys.Stdio.Capture.stdout_bytes()
+        log = std.sys.Stdio.Capture.stderr_text()?
+    }
+    let answers: Vec<str> = []
+    provide { std.sys.Stdio.Capture } {
+        std.sys.Stdio.Capture.feed(sent)
+        while true {
+            let .Some(text) = read_frame()? else { break }
+            answers.push(text)
+        }
+    }
+    Session { answers, log }
+}
+
+/// The answers to `messages`, without the hello at the start.
+fn answers(messages: Vec<str>) -> Vec<str> fails { std.sys.IoError, std.Malformed, BadFrame } {
+    let input = std.bytes.Bytes.new()
+    for m in messages { input.push_bytes(frame(m)) }
+    let s = session(input)?
+    assert s.answers[0] == greeting("")
+    assert s.log == "[info] blood-engine $VERSION serving\n"
+    s.answers.slice(1, s.answers.len())
+}
+
+fn state(idle_unload_secs: str, reason: str) -> str {
+    "{\"type\":\"model_state\",\"loaded\":false,\"model\":null,\"loaded_secs\":null,\"context\":null,\"variant\":null,\"turbo\":null,\"gpu_off\":null,\"idle_unload_secs\":$idle_unload_secs,\"image\":false,\"image_busy\":false,\"reason\":\"$reason\"}"
+}
+
+test "without input there is only the hello at the start" {
+    assert answers([])?.is_empty()
+}
+
+test "hello is answered with hello and the state" {
+    assert answers([r#"{"type":"hello","id":"a"}"#, r#"{"type":"hello"}"#])? == [
+        greeting(r#","id":"a","downloaded":[]"#),
+        state("0", "status"),
+        greeting(r#","id":null,"downloaded":[]"#),
+        state("0", "status"),
+    ]
+}
+
+test "config sets the idle time and is answered with the state" {
+    let got = answers([
+        r#"{"type":"config","idle_unload_secs":600.9}"#,
+        r#"{"type":"config"}"#,
+        r#"{"type":"config","idle_unload_secs":-1}"#,
+    ])?
+    assert got == [state("600", "config"), state("600", "config"), state("0", "config")]
+}
+
+test "the engine goes on after an error" {
+    let got = answers([
+        r#"{"type":"nope","id":"a"}"#,
+        r#"{"type":"load","id":"b"}"#,
+        r#"{"type":"probe","id":"c"}"#,
+        r#"{"type":"generate"}"#,
+        r#"{"type":"config","idle_unload_secs":5}"#,
+    ])?
+    assert got == [
+        r#"{"type":"error","id":"a","message":"unknown message type 'nope'"}"#,
+        r#"{"type":"error","id":"b","message":"bad 'load' message: field `model`: expected str, found Token.Missing at byte 0"}"#,
+        r#"{"type":"error","id":"c","message":"The Blood engine cannot do 'probe' yet."}"#,
+        r#"{"type":"error","id":null,"message":"The Blood engine cannot do 'generate' yet."}"#,
+        state("5", "config"),
+    ]
+}
+
+test "messages for work that is not running get no answer" {
+    let got = answers([
+        "{\"type\":\"$kind\",\"id\":\"a\"}" for kind in ["cancel", "tool_decision", "tool_output", "tool_answer", "image_stop", "prime"]
+    ])?
+    assert got.is_empty()
+}
+
+test "nothing is read after shutdown" {
+    assert answers([r#"{"type":"shutdown"}"#, r#"{"type":"hello"}"#])?.is_empty()
+}
+
+test "a bad frame ends the engine and is logged" {
+    let cases: Vec<(Vec<u8>, str)> = [
+        ([9, 0, 0, 0, '{'], "failed to fill whole buffer"),
+        ([1, 0, 0, 1], "frame too large"),
+        ([1, 0, 0, 0, 0xff], "frame is not utf-8"),
+        ([1, 0, 0, 0, '{'], "bad json: "),
+    ]
+    for c in cases {
+        let s = session(c.0)?
+        assert s.answers == [greeting("")]
+        assert s.log.contains("\n[error] bad frame from app: ${c.1}")
+    }
+}
+
+test "an answer over the limit is not sent" {
+    provide { std.sys.Stdio.Capture } {
+        send(.Error { id: .None, message: std.text.repeat("x", MAX_FRAME) })?
+        assert std.sys.Stdio.Capture.stdout_bytes().is_empty()
+        assert std.sys.Stdio.Capture.stderr_text()? == "[error] cannot send a message: frame too large\n"
+    }
+}
+
+test "commands" {
+    assert command_error([]) == .None
+    assert command_error(["serve"]) == .None
+    assert command_error(["serve", "--parent-pid", "12"]) == .None
+    assert command_error(["--parent-pid", "12"]) == .None
+    assert command_error(["bench"]) == .Some("unknown command 'bench'. Use: serve")
+}
+
 test "C adds up the bytes" {
     provide { Native } {
         assert byte_sum([]) == 0

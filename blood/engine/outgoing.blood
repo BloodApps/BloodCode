@@ -1,0 +1,208 @@
+namespace engine
+
+/// A message to the app, with the same keys as from the Rust engine. A key without `omit_empty` is
+/// always there. A `FieldPatch` is for a key that can be missing or `null`: `.Unchanged` is no key,
+/// `.Clear` is `null` and `.Set` is a value.
+///
+/// `type` always comes first. The Rust engine has it later in some messages, but the order has no
+/// meaning in JSON.
+@derive(std.Json)
+@std.Json(tag: "type", rename_all: "snake_case")
+pub enum Outgoing {
+    /// `id` and `downloaded` are only in the answer to a hello, not in the one at the start.
+    Hello {
+        engine: str,
+        version: str,
+        protocol: u64,
+        phase: u64,
+        inference: bool,
+        @std.Json(omit_empty) id: std.FieldPatch<str>,
+        @std.Json(omit_empty) downloaded: Option<Vec<str>>,
+    },
+    ModelState {
+        loaded: bool,
+        model: Option<str>,
+        loaded_secs: Option<u64>,
+        context: Option<u64>,
+        variant: Option<str>,
+        turbo: Option<bool>,
+        /// Why the GPU is not used.
+        gpu_off: Option<str>,
+        idle_unload_secs: u64,
+        image: bool,
+        image_busy: bool,
+        reason: str,
+        /// Only in the answer to load, unload and image_load.
+        @std.Json(omit_empty) id: std.FieldPatch<str>,
+    },
+    ProbeResult { id: Option<str>, hw: Hardware, plan: Plan },
+    BenchProgress { id: Option<str>, stage: str, progress: Num },
+    BenchResult { id: Option<str>, bench: Benchmark, plan: Plan },
+    Plan { id: Option<str>, plan: Plan },
+    Error { id: Option<str>, message: str },
+    Transcript { id: Option<str>, text: str, lang: str, ms: Num },
+    TtsProgress { id: Option<str>, done: u64, total: u64 },
+    TtsDone { id: Option<str>, lines: Vec<SpokenLine> },
+    PrimeStopped,
+    PcPrimed { id: Option<str>, ok: bool, ms: u64 },
+    Memory { ram_mb: Num, working_set_mb: Num, vram_mb: Option<Num>, loaded: bool, model: Option<str>, id: Option<str> },
+    ImageProgress { id: str, stage: str, progress: Num },
+    /// Has either `cancelled` or all the others.
+    ImageDone {
+        id: str,
+        @std.Json(omit_empty) path: Option<str>,
+        @std.Json(omit_empty) width: Option<u64>,
+        @std.Json(omit_empty) height: Option<u64>,
+        @std.Json(omit_empty) seed: Option<u64>,
+        @std.Json(omit_empty) ms: Option<Num>,
+        @std.Json(omit_empty) cancelled: Option<bool>,
+    },
+    ImageStatus { id: Option<str>, ready: bool, busy: bool, dir: str },
+    TaskStopped { id: Option<str>, ok: bool },
+    /// Without a text the task is unknown.
+    TaskOutput { id: Option<str>, task: str, text: Option<str> },
+    GenStart { id: str, prompt_tokens: u64, prefilled_tokens: u64 },
+    GenProgress { id: str, read: u64, total: u64 },
+    Tokens {
+        id: str,
+        text: str,
+        count: u64,
+        think: bool,
+        @std.Json(omit_empty) think_done: Option<bool>,
+        /// `text` replaces the answer so far.
+        @std.Json(omit_empty) redo: Option<bool>,
+    },
+    Title { id: str, text: str },
+    Done { id: str, cancelled: bool, stats: Stats },
+    ToolCall { @std.Json(flatten) step: ToolStep },
+    ToolAsk { @std.Json(flatten) step: ToolStep, preview: str },
+    ToolQuestion { @std.Json(flatten) step: ToolStep, question: str },
+    ToolExec { @std.Json(flatten) step: ToolStep, workspace: str, resolved: Option<str>, focus: str, room: u64 },
+    ToolStart { id: str, call: str },
+    /// A call that ran has all keys but `denied`. One that did not run has no `path`, `added` and
+    /// `removed`, and one the user declined has `denied` and also no `ms`.
+    ToolResult {
+        id: str,
+        call: str,
+        ok: bool,
+        @std.Json(omit_empty) denied: Option<bool>,
+        title: str,
+        detail: str,
+        model: str,
+        @std.Json(omit_empty) path: std.FieldPatch<str>,
+        @std.Json(omit_empty) added: Option<u64>,
+        @std.Json(omit_empty) removed: Option<u64>,
+        @std.Json(omit_empty) ms: Option<u64>,
+    },
+    /// Replaces the `model` text of an earlier tool_result.
+    ToolModel { id: str, call: str, model: str },
+    /// `state` is "start", "progress" or "end". Only progress has the optional keys.
+    ToolPrep {
+        id: str,
+        state: str,
+        /// In bytes.
+        @std.Json(omit_empty) chars: Option<u64>,
+        /// Missing if `redo` is set.
+        @std.Json(omit_empty) name: std.FieldPatch<str>,
+        @std.Json(omit_empty) delta: Option<str>,
+        /// `delta` replaces everything so far.
+        @std.Json(omit_empty) redo: Option<bool>,
+        count: u64,
+    },
+    Skill { id: str, name: str, label: str },
+    TurnEnd { id: str, step: u64, calls: u64, retry: bool, note: Option<str> },
+    WarmProgress { done: u64, total: u64, finished: bool },
+    Task { task: str, command: str, state: str, @std.Json(omit_empty) exit_code: Option<i64> },
+}
+
+@derive(std.Json)
+pub struct SpokenLine {
+    pub file: str
+    /// In seconds.
+    pub dur: Num
+    pub words: Vec<SpokenWord>
+}
+
+/// Written as `["word", start, end]`, in seconds.
+pub struct SpokenWord {
+    pub text: str
+    pub start: Num
+    pub end: Num
+}
+
+impl std.Json for SpokenWord {
+    fn to_json(x: SpokenWord, mut out: [u8], mut at: u64) {
+        std.json.put(mut out, mut at, "[")
+        std.Json.to_json(x.text, mut out, mut at)
+        std.json.put(mut out, mut at, ",")
+        std.Json.to_json(x.start, mut out, mut at)
+        std.json.put(mut out, mut at, ",")
+        std.Json.to_json(x.end, mut out, mut at)
+        std.json.put(mut out, mut at, "]")
+    }
+    fn from_json(bytes: [u8], mut at: u64) -> SpokenWord fails { std.json.Bad } {
+        std.Json.from_json_at<SpokenWord>(bytes, mut at, 0)?
+    }
+    fn from_json_at(bytes: [u8], mut at: u64, depth: u64) -> SpokenWord fails { std.json.Bad } {
+        expect(bytes, mut at, .OpenList)?
+        let text = std.Json.from_json_at<str>(bytes, mut at, depth + 1)?
+        expect(bytes, mut at, .Comma)?
+        let start = std.Json.from_json_at<Num>(bytes, mut at, depth + 1)?
+        expect(bytes, mut at, .Comma)?
+        let end = std.Json.from_json_at<Num>(bytes, mut at, depth + 1)?
+        expect(bytes, mut at, .CloseList)?
+        SpokenWord { text, start, end }
+    }
+    fn absent() -> SpokenWord fails { std.json.Bad } {
+        fail std.json.Bad { at: 0, expected: "SpokenWord", found: .Missing }
+    }
+}
+
+priv fn expect(bytes: [u8], mut at: u64, want: std.json.Token) fails { std.json.Bad } {
+    let start = at
+    let found = std.json.lex(bytes, mut at)
+    if found != want { fail std.json.Bad { at: start, expected: "$want", found } }
+}
+
+@derive(std.Json)
+pub struct Stats {
+    pub tokens: u64
+    pub context_full: bool
+    pub context_used: u64
+    /// Time to the first token.
+    pub ttft_ms: Num
+    pub tok_s: Num
+    pub prompt_tokens: u64
+    pub prefilled_tokens: u64
+    pub parts: PromptParts
+    // Only an agent has these four.
+    @std.Json(omit_empty)
+    pub actions: Option<u64>
+    @std.Json(omit_empty)
+    pub files_changed: Option<u64>
+    @std.Json(omit_empty)
+    pub lines_added: Option<u64>
+    @std.Json(omit_empty)
+    pub lines_removed: Option<u64>
+}
+
+/// The tokens of the prompt by origin.
+@derive(std.Json, Copy)
+pub struct PromptParts {
+    pub system: u64
+    pub tools: u64
+    pub calls: u64
+    pub chat: u64
+}
+
+/// The keys that all messages about one tool call share.
+@derive(std.Json)
+pub struct ToolStep {
+    pub id: str
+    pub call: str
+    pub name: str
+    pub kind: str
+    pub label: str
+    /// An object that only has strings.
+    pub args: std.json.Value
+}
