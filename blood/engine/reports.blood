@@ -1,0 +1,216 @@
+namespace engine
+
+// What the engine finds out about the PC, and what it recommends for it.
+
+@derive(std.Json)
+pub struct Hardware {
+    pub cpu: Cpu
+    pub ram: Ram
+    pub gpus: Vec<Gpu>
+    /// Index into `gpus`.
+    pub primary_gpu: Option<u64>
+    pub gpu_error: Option<str>
+}
+
+@derive(std.Json)
+pub struct Cpu {
+    pub vendor: str
+    pub brand: str
+    pub physical_cores: u64
+    pub logical_processors: u64
+    pub perf_cores: u64
+    pub efficiency_cores: u64
+    pub smt: bool
+    pub l2_mb: Num
+    pub l3_mb: Num
+    pub isa: Isa
+    pub kernel_path: str
+    pub compute_threads: u64
+}
+
+@derive(std.Json, Copy)
+pub struct Isa {
+    pub avx2: bool
+    pub fma: bool
+    pub f16c: bool
+    pub avx512f: bool
+    pub avx512bw: bool
+    pub avx512_vnni: bool
+    pub avx_vnni: bool
+}
+
+@derive(std.Json)
+pub struct Ram {
+    pub total_gb: Num
+    pub installed_gb: Num
+    pub available_gb: Num
+    @std.Json(rename: "type")
+    pub kind: str
+    /// 0 if unknown.
+    pub speed_mts: u64
+    pub sticks: u64
+    pub mismatched_sticks: bool
+    pub modules: Vec<RamModule>
+}
+
+@derive(std.Json)
+pub struct RamModule {
+    pub size_gb: Num
+    @std.Json(rename: "type")
+    pub kind: str
+    pub rated_mts: u64
+    pub configured_mts: u64
+}
+
+@derive(std.Json)
+pub struct Gpu {
+    pub index: u64
+    pub name: str
+    pub vendor: str
+    pub vendor_id: u64
+    pub device_id: u64
+    pub discrete: bool
+    pub integrated: bool
+    pub vulkan: str
+    pub driver: str
+    pub vram_gb: Num
+    pub vram_budget_gb: Option<Num>
+    pub vram_used_gb: Option<Num>
+    pub usable_vram_gb: Num
+    pub resizable_bar: bool
+    pub max_alloc_gb: Num
+    pub subgroup_size: u64
+    pub int8_dot_accel: bool
+    pub int8_packed_mixed_accel: bool
+    pub coop_matrix_ext: bool
+    pub coop_matrix_usable: bool
+    pub memory_budget_ext: bool
+    pub external_host_memory_ext: bool
+    pub compute_queue: bool
+    pub transfer_queue: bool
+    pub kernel_path: str
+    pub backend: str
+}
+
+@derive(std.Json)
+pub struct Benchmark {
+    pub ram: RamSpeed
+    pub gpu: Option<GpuSpeed>
+    pub gpu_error: Option<str>
+}
+
+@derive(std.Json, Copy)
+pub struct RamSpeed {
+    pub read_gbs: Num
+    /// With one thread.
+    pub read_gbs_1t: Num
+    pub threads: u64
+}
+
+@derive(std.Json)
+pub struct GpuSpeed {
+    pub vram_bw_gbs: Num
+    pub vram_copy_gbs: Num
+    pub h2d_gbs: Num
+    pub d2h_gbs: Num
+    pub h2d_queue: str
+    pub buffer_mb: u64
+}
+
+@derive(std.Json)
+pub struct Plan {
+    pub tier: Tier
+    pub budget: Budget
+    pub warnings: Vec<Warning>
+    pub models: Vec<ModelInfo>
+    pub estimate_note: str
+}
+
+@derive(std.Json)
+pub struct Tier {
+    pub gpu_class: str
+    pub headline: str
+    pub primary_target: bool
+}
+
+@derive(std.Json, Copy)
+pub struct Budget {
+    pub cpu_only: bool
+    pub usable_vram_gb: Num
+    pub ram_total_gb: Num
+    pub ram_budget_gb: Num
+    pub gpu_bw_gbs: Num
+    pub ram_bw_gbs: Num
+    pub pcie_gbs: Num
+    pub measured: bool
+}
+
+@derive(std.Json)
+pub struct Warning {
+    /// "info", "tip" or "warn".
+    pub level: str
+    pub title: str
+    pub text: str
+}
+
+@derive(std.Json)
+pub struct ModelInfo {
+    pub id: str
+    pub name: str
+    pub short: str
+    pub maker: str
+    pub released: str
+    pub context: str
+    pub blurb: str
+    pub aa_index: Option<Num>
+    pub available_in: str
+    pub mtp: bool
+    pub turbo: bool
+    pub arch: str
+    pub runs: bool
+    pub tools: bool
+    pub fits: bool
+    pub best: bool
+    pub fastest: bool
+    /// Only there for a file of the user.
+    @std.Json(omit_empty)
+    pub local: Option<bool>
+    /// Why a file of the user cannot be used.
+    @std.Json(omit_empty)
+    pub problem: Option<str>
+    pub context_max_model: u64
+    pub context_max: u64
+    pub kv_kb_per_token: Num
+    pub variants: Vec<Variant>
+    /// Missing if the model does not fit.
+    @std.Json(omit_empty)
+    pub plan: Option<ModelPlan>
+}
+
+@derive(std.Json)
+pub struct Variant {
+    pub id: str
+    pub label: str
+    pub download_gb: Num
+    pub fits: bool
+    pub tok_s: Option<Num>
+}
+
+@derive(std.Json)
+pub struct ModelPlan {
+    pub pack: str
+    pub pack_label: str
+    pub pack_note: str
+    pub mode: str
+    pub tok_s_low: Num
+    pub tok_s_high: Num
+    pub tok_s_ceiling: Num
+    pub hit_rate: Num
+    pub experts_resident: u64
+    pub residency: Num
+    pub vram_cache_gb: Num
+    pub vram_needed_gb: Num
+    pub ram_needed_gb: Num
+    pub download_gb: Num
+    pub prefill_8k_s: Num
+}

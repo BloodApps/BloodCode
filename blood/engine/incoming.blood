@@ -1,0 +1,143 @@
+namespace engine
+
+/// A message from the app, without its `id`. The app may leave out every `Option` field; a comment
+/// says what that means where it is not obvious.
+@derive(std.Json)
+@std.Json(tag: "type", rename_all: "snake_case")
+pub enum Incoming {
+    Hello,
+    Probe,
+    Bench,
+    Recommend,
+    /// Without a value the setting stays. 0 never unloads.
+    Config { idle_unload_secs: Option<Num> },
+    /// Without a variant the engine picks the best one.
+    Load { model: str, context: Num = Num { value: 32768.0 }, variant: Option<str>, turbo: bool = true },
+    /// `pcm` is base64 of 16-bit samples at 16 kHz. Without `lang`, or with "auto", the engine finds the language.
+    Transcribe { variant: str = "", pcm: str = "", lang: Option<str> },
+    Tts { voice: str = "us-male", speed: Num = Num { value: 1.0 }, dir: str = "", lines: Vec<str> = [], files: Vec<str> = [] },
+    Prime { effort: Effort = .Off, video: bool = false },
+    PcPrime { session: str = "", effort: Effort = .Off, messages: Vec<Message> = [], prompt: Option<str> },
+    Unload,
+    ImageLoad,
+    Memory,
+    /// Without `seed` it is random. `init` is the image to edit, from step 4 on if `init_step` is missing.
+    Image {
+        prompt: str = "",
+        width: Num = Num { value: 1024.0 },
+        height: Num = Num { value: 1024.0 },
+        seed: Option<Num>,
+        variant: Option<str>,
+        out: str = "",
+        init: Option<str>,
+        init_step: Option<Num>,
+        latent_out: Option<str>,
+    },
+    ImageStop,
+    ImageStatus,
+    /// Without a model the loaded one answers. Without `max_tokens` or `think_limit`, or with a
+    /// `think_limit` of 0, there is no limit. `prompt` only counts if there are no messages.
+    Generate {
+        model: Option<str>,
+        variant: Option<str>,
+        context: Num = Num { value: 32768.0 },
+        turbo: bool = true,
+        messages: Vec<Message> = [],
+        prompt: Option<str>,
+        effort: Effort = .Off,
+        max_tokens: Option<Num>,
+        think_limit: Option<Num>,
+        summary: Option<bool>,
+        fold: Option<bool>,
+        plain: Option<bool>,
+        name: Option<bool>,
+        agent: Option<Agent>,
+    },
+    ToolDecision { call: str = "", allow: bool = false, always: bool = false },
+    ToolOutput {
+        call: str = "",
+        ok: bool = false,
+        text: str = "",
+        title: Option<str>,
+        model: Option<str>,
+        path: Option<str>,
+        added: Num = Num { value: 0.0 },
+        removed: Num = Num { value: 0.0 },
+    },
+    ToolAnswer { call: str = "", text: str = "" },
+    TaskStop { task: str = "" },
+    TaskOutput { task: str = "" },
+    Cancel,
+    Shutdown,
+}
+
+/// How much the model thinks before it answers.
+@derive(std.Json, Copy)
+@std.Json(rename_all: "lowercase")
+pub enum Effort { Off, Low, High, XHigh }
+
+@derive(std.Json, Copy)
+@std.Json(rename_all: "lowercase")
+pub enum Role { User, Assistant, System, Tool }
+
+@derive(std.Json)
+pub struct Message {
+    pub role: Role
+    pub content: str = ""
+    pub reasoning: Option<str>
+    pub tool_calls: Option<Vec<ToolCall>>
+}
+
+@derive(std.Json)
+pub struct ToolCall {
+    pub name: str
+    /// An object. The order of its keys matters for the prompt.
+    pub args: Option<std.json.Value>
+}
+
+@derive(std.Json)
+pub struct Agent {
+    pub workspace: Option<str>
+    pub allow: Option<Vec<str>>
+    pub bypass: Option<bool>
+    pub video: Option<bool>
+    pub pc: Option<bool>
+    pub used: Option<bool>
+    pub session: Option<str>
+    pub skills: Option<Vec<str>>
+    pub research: Option<Research>
+}
+
+@derive(std.Json, Copy)
+pub struct Research {
+    pub lookups: Num = Num { value: 8.0 }
+    pub secs: Num = Num { value: 240.0 }
+}
+
+/// One frame from the app.
+pub struct Request {
+    /// The app's name for this message, to repeat in the answer. `.None` if it is missing or not a string.
+    pub id: Option<str>
+    /// The `type` as it was written, or "".
+    pub kind: str
+    /// The message, or why the engine cannot use it.
+    pub message: Result<Incoming, str>
+}
+
+/// Fails only if `text` is not JSON.
+pub fn Request.parse(text: str) -> Request fails { std.json.Bad } {
+    let _ = std.json.Value.parse(text)?
+    // A Cursor finds the first of two equal keys.
+    let top = std.json.Cursor.new(text)
+    let id = top.opt_str("id") ?? .None
+    let kind = (top.opt_str("type") ?? .None) ?? ""
+    let message: Result<Incoming, str> = try { .Ok(std.json.decode<Incoming>(text)?) } catch {
+        // The decoder expects an `Incoming` where the name of the message is.
+        bad => if kind == "" || bad.expected == "Incoming" {
+            .Err("unknown message type '$kind'")
+        } else {
+            .Err("bad '$kind' message: ${bad.format()}")
+        },
+    }
+    Request { id, kind, message }
+}

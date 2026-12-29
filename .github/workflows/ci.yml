@@ -72,12 +72,24 @@ jobs:
       - name: Build
         working-directory: engine
         run: cargo build --locked
+      - name: Keep the engine for the blood job
+        uses: actions/upload-artifact@v7
+        with:
+          name: blood-engine-${{ runner.os }}
+          path: |
+            engine/target/debug/blood-engine
+            engine/target/debug/blood-engine.exe
+          if-no-files-found: error
+          retention-days: 1
       - name: Test
         working-directory: engine
         run: cargo test --locked
 
   blood:
     name: blood (${{ matrix.os }})
+    needs: engine
+    # One failed engine build must not hide the results of the other systems.
+    if: ${{ !cancelled() }}
     strategy:
       fail-fast: false
       matrix:
@@ -85,6 +97,16 @@ jobs:
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v7
-      - name: Check, lint, test, build and run
+      - name: Get the Rust engine
+        uses: actions/download-artifact@v8
+        with:
+          name: blood-engine-${{ runner.os }}
+          path: ${{ runner.temp }}/rust-engine
+      - name: Check, lint, test, build, run and compare with the Rust engine
         shell: bash
-        run: blood/check.sh
+        env:
+          BLOOD_RUST_ENGINE: ${{ runner.temp }}/rust-engine/blood-engine${{ runner.os == 'Windows' && '.exe' || '' }}
+        run: |
+          # Artifacts lose the executable bit.
+          chmod +x "$BLOOD_RUST_ENGINE"
+          blood/check.sh
