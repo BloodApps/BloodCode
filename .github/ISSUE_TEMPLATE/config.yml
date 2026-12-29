@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Question or idea to discuss
+    url: https://github.com/jonathansigg/BloodRunner/discussions
+    about: Ask questions, share results from your hardware, or talk about an early idea.
+  - name: Security problem
+    url: https://github.com/jonathansigg/BloodRunner/security/advisories/new
+    about: Report it privately. Please do not open a public issue.

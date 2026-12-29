@@ -1,0 +1,53 @@
+name: Feature request
+description: Suggest something new or better
+labels: ["enhancement", "status: needs triage"]
+body:
+  - type: checkboxes
+    id: checks
+    attributes:
+      label: Before you start
+      options:
+        - label: I searched the open and closed issues and did not find this idea.
+          required: true
+        - label: This is one idea, not several.
+          required: true
+  - type: textarea
+    id: problem
+    attributes:
+      label: What problem do you have?
+      description: Describe the problem first, not the solution.
+      placeholder: When I ... I cannot ...
+    validations:
+      required: true
+  - type: textarea
+    id: solution
+    attributes:
+      label: What would you like to have?
+      description: An example of how you would use it helps.
+    validations:
+      required: true
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: What else have you thought of or tried?
+  - type: dropdown
+    id: part
+    attributes:
+      label: Which part is it about?
+      options:
+        - App
+        - Engine
+        - lmx
+        - Local API or opencode
+        - Install, update or uninstall
+        - Website or documentation
+        - Not sure
+    validations:
+      required: true
+  - type: checkboxes
+    id: help
+    attributes:
+      label: Would you like to help?
+      options:
+        - label: I would like to work on this myself.
+        - label: I can test it on my hardware.

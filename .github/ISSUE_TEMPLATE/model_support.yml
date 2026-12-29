@@ -1,0 +1,71 @@
+name: Model support
+description: Ask for a new model or a new version of a model
+labels: ["enhancement", "area: engine", "status: needs triage"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        The engine runs Mixture-of-Experts models and is written for specific architectures. A new version of a supported model is little work. A new architecture is a lot of work.
+
+        You can already [import Qwen 4 GGUF files](https://github.com/jonathansigg/BloodRunner/blob/main/docs/models.md#your-own-gguf-files) yourself. If such a file does not load, please use the bug report.
+  - type: checkboxes
+    id: checks
+    attributes:
+      label: Before you start
+      options:
+        - label: I searched the open and closed issues and did not find this model.
+          required: true
+        - label: The model is a Mixture-of-Experts model.
+          required: true
+  - type: dropdown
+    id: kind
+    attributes:
+      label: What do you ask for?
+      options:
+        - A new version (quantization or build) of a supported model
+        - A new model with a supported architecture
+        - A new architecture
+        - Not sure
+    validations:
+      required: true
+  - type: input
+    id: name
+    attributes:
+      label: Model
+      placeholder: Name and size
+    validations:
+      required: true
+  - type: input
+    id: link
+    attributes:
+      label: Link to the files
+      description: The Hugging Face page, if possible with GGUF files.
+      placeholder: https://huggingface.co/...
+    validations:
+      required: true
+  - type: input
+    id: license
+    attributes:
+      label: License of the model
+      placeholder: Apache-2.0
+    validations:
+      required: true
+  - type: textarea
+    id: details
+    attributes:
+      label: Technical details
+      description: What you know about it, such as architecture name in the GGUF file, parameters, experts per layer, file size and format.
+  - type: textarea
+    id: why
+    attributes:
+      label: Why is it useful?
+      description: What does it do better than the models BloodRunner has now, and on which hardware should it run?
+    validations:
+      required: true
+  - type: checkboxes
+    id: help
+    attributes:
+      label: Would you like to help?
+      options:
+        - label: I would like to work on this myself.
+        - label: I can test it on my hardware.

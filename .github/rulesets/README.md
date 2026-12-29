@@ -4,17 +4,17 @@
 
 ## Import
 
-Merge the CI workflow (`.github/workflows/ci.yml`) first, or the required checks never report.
+The CI workflow (`.github/workflows/ci.yml`) has to be on `main` first, or the required checks never report. On a free GitHub plan, rulesets only work in public repositories.
 
-Then open **Settings → Rules → Rulesets → New ruleset → Import a ruleset** and pick `main.json`.
+Open **Settings > Rules > Rulesets > New ruleset > Import a ruleset** and choose `main.json`.
 
 ## What it enforces
 
-- Changes reach `main` only through a pull request, merged by squash. The pull request title becomes the commit message.
+- Changes reach `main` only through a pull request, merged by squash. The pull request title should become the commit message. For that, choose **Default to pull request title** for squash merges under **Settings > General > Pull Requests**.
 - The CI checks `app` and `engine` (Linux, macOS, Windows) must pass.
 - Review conversations must be resolved. No approval is required, so a sole maintainer can merge.
 - `main` cannot be force pushed or deleted.
 
-Nobody can bypass these rules, administrators included. A direct push, for example to sync a fork with its upstream, needs **Repository admin** added to the bypass list first.
+Nobody can bypass these rules, administrators included. If a direct push is ever needed, add **Repository admin** to the bypass list first and remove it afterwards.
 
 If a job in `ci.yml` is renamed, update the check names here and in the imported ruleset.

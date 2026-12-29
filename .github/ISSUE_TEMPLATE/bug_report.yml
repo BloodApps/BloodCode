@@ -1,0 +1,113 @@
+name: Bug report
+description: Something does not work as it should
+labels: ["bug", "status: needs triage"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thank you for the report. Security problems do not belong here, please [report them privately](https://github.com/jonathansigg/BloodRunner/security/advisories/new).
+  - type: checkboxes
+    id: checks
+    attributes:
+      label: Before you start
+      options:
+        - label: I searched the open and closed issues and did not find this problem.
+          required: true
+        - label: I use BloodRunner, not LocalMaxxer.
+          required: true
+  - type: input
+    id: version
+    attributes:
+      label: Version
+      description: The output of `lmx --version` or Settings > Version & Updates. If you built from source, add the commit.
+      placeholder: 0.3.0, commit 1a2b3c4
+    validations:
+      required: true
+  - type: dropdown
+    id: part
+    attributes:
+      label: Which part is it about?
+      options:
+        - App
+        - Engine (answers, speed, crashes while loading a model)
+        - lmx
+        - Local API or opencode
+        - Install, update or uninstall
+        - Website or documentation
+        - Not sure
+    validations:
+      required: true
+  - type: dropdown
+    id: os
+    attributes:
+      label: Operating system
+      options:
+        - Windows 11
+        - Windows 10
+        - macOS
+        - Linux
+    validations:
+      required: true
+  - type: input
+    id: os-version
+    attributes:
+      label: Version of the system
+      placeholder: Ubuntu 24.04, macOS 15.2, Windows 11 24H2
+  - type: input
+    id: gpu
+    attributes:
+      label: Graphics card and its memory
+      placeholder: NVIDIA RTX 3060, 8 GB
+    validations:
+      required: true
+  - type: input
+    id: ram
+    attributes:
+      label: RAM
+      placeholder: 32 GB
+    validations:
+      required: true
+  - type: input
+    id: model
+    attributes:
+      label: Model and version
+      description: As `lmx models` shows it. Write "none" if no model is involved.
+      placeholder: qwen4-35b-a3b q4_k_m
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      value: |
+        1.
+        2.
+        3.
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: What did you expect?
+    validations:
+      required: true
+  - type: textarea
+    id: actual
+    attributes:
+      label: What happened instead?
+      description: Include the exact error message. Screenshots are welcome.
+    validations:
+      required: true
+  - type: textarea
+    id: doctor
+    attributes:
+      label: Output of lmx doctor
+      description: Run `lmx doctor` in a terminal. **Remove private paths and your user name before you paste it.** If it does not run, write what it says.
+      render: text
+    validations:
+      required: true
+  - type: textarea
+    id: more
+    attributes:
+      label: Anything else?
+      description: For example, did it work before, or does it also happen with another model? Remove private data from logs.
