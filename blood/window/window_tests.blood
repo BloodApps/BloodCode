@@ -12,7 +12,7 @@ test "the title is the name of the app" {
 }
 
 test "typed text is sent with Enter and the field is empty again" {
-    let chat = Chat.sample(8)
+    let chat = Chat.sample(8, false)
     let w = opened(chat)
     w.input_with(mut chat, .Focus { id: field_id() }, draw, on)
     w.input_with(mut chat, .Commit { text: "你好" }, draw, on)
@@ -23,7 +23,7 @@ test "typed text is sent with Enter and the field is empty again" {
 }
 
 test "an empty message is not sent" {
-    let chat = Chat.sample(8)
+    let chat = Chat.sample(8, false)
     let w = opened(chat)
     w.input_with(mut chat, .Focus { id: field_id() }, draw, on)
     w.input_with(mut chat, .Commit { text: "   " }, draw, on)
@@ -32,7 +32,7 @@ test "an empty message is not sent" {
 }
 
 test "scrolling up stops following and scrolling to the end follows again" {
-    let chat = Chat.sample(100)
+    let chat = Chat.sample(100, false)
     let w = opened(chat)
     let _ = chat.list.scroll_by(1.0e9)
     let end = chat.list.anchor
@@ -43,7 +43,7 @@ test "scrolling up stops following and scrolling to the end follows again" {
 }
 
 test "Copy hands the text of its message to the window" {
-    let chat = Chat.sample(8)
+    let chat = Chat.sample(8, false)
     let w = opened(chat)
     let id = ui.key("root").child("chat").child("rows").index(3).child("b").child("copy")
     w.input_with(mut chat, .Activate { id }, draw, on)

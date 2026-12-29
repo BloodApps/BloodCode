@@ -146,7 +146,7 @@ Run all checks, the same ones as in CI:
 blood/check.sh
 ```
 
-It also opens the [window](window.md), types and sends a text, and closes it. On Linux with `xvfb` and `weston` installed, this happens on two hidden desktops, X11 and Wayland. Otherwise the window shows up on your desktop for a moment.
+It also opens the [window](window.md), types and sends a text, and closes it. On Linux with `xvfb`, `weston`, `xdotool` and `xclip` installed, this happens on two hidden desktops, X11 and Wayland, and the script also types, copies and pastes in the window. Otherwise the window shows up on your desktop for a moment.
 
 The first run downloads the compiler to `blood/build/` and checks its SHA-256. It also downloads Blood's window library `ui` at a fixed commit and applies our [patch](window.md#the-patch), and on Linux the library `wgpu-native`, with a checksum. Blood also keeps a cache outside the repository, in `~/.cache/blood` or on Windows in `%LOCALAPPDATA%\blood\cache`.
 

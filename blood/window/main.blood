@@ -1,7 +1,6 @@
 namespace window
 
 /// What the command line asked for.
-@derive(Copy)
 pub struct Options {
     /// Fill the chat with this many messages.
     messages: u64 = 8
@@ -11,6 +10,8 @@ pub struct Options {
     check: bool = false
     /// Fail when a frame was too slow.
     measure: bool = false
+    /// End as soon as somebody has sent this text with the keyboard. check.sh does that on X11.
+    expect: Option<str> = .None
 }
 
 pub fn main() -> u8 needs { std.sys.Env, std.sys.Stdio } {
@@ -18,13 +19,12 @@ pub fn main() -> u8 needs { std.sys.Env, std.sys.Stdio } {
     let i: u64 = 0
     while std.sys.Env.arg(i) is .Some(a) { args.push(a); i += 1 }
     let .Some(o) = options(args) else {
-        std.sys.Stdio.eprintln("Usage: window [--messages N] [--check | --measure]")
+        std.sys.Stdio.eprintln("Usage: window [--messages N] [--check | --measure | --expect TEXT]")
         return 2
     }
     provide { ui.WindowHost } {
-        // ui has no colour emoji on Windows yet.
-        if o.check && !std.os.windows() && !emoji_are_coloured() { std.sys.Stdio.eprintln("FAIL: the picture has no coloured emoji"); return 1 }
-        run(Chat.sample(o.messages), o)
+        if o.check && text_fault() is .Some(fault) { std.sys.Stdio.eprintln("FAIL: ${fault}"); return 1 }
+        run(Chat.sample(o.messages, o.measure), o)
     }
 }
 
@@ -42,6 +42,11 @@ pub fn options(args: Vec<str>) -> Option<Options> {
                 let n: Option<u64> = try { std.num.parse_u64(args[i])? }
                 let .Some(n) = n else { return .None }
                 o.messages = n
+            }
+            "--expect" => {
+                i += 1
+                if i >= args.len() { return .None }
+                o.expect = .Some(args[i].clone())
             }
             _ => return .None
         }
@@ -64,6 +69,7 @@ pub fn run(move chat: Chat, o: Options) -> u8 needs { ui.WindowHost, std.sys.Std
     let work: Vec<u64> = []
     let gaps: Vec<u64> = []
     let last: u64 = 0
+    let shown: u64 = 0
     let open = true
     while open {
         let began = std.perf.now_ns()
@@ -71,7 +77,7 @@ pub fn run(move chat: Chat, o: Options) -> u8 needs { ui.WindowHost, std.sys.Std
         let kind = w.step_host_with(chat, mut sh, draw)
         // The list guesses the height of a message until it was on screen once.
         if settle(mut w, mut chat) { w.invalidate(); let _ = w.step_host_with(chat, mut sh, draw) }
-        if !(kind is ui.engine.FrameKind.Idle) || sh.has_pending_submit() { let _ = sh.present(mut w, kind, w.wants_frame()) }
+        if !(kind is ui.engine.FrameKind.Idle) || sh.has_pending_submit() { if sh.present(mut w, kind, w.wants_frame()) != 0 { shown += 1 } }
         if chat.copied is .Some(text) { let _ = sh.clipboard_write(text); chat.copied = .None }
         if o.frames > 0 {
             let now = std.perf.now_ns()
@@ -82,6 +88,7 @@ pub fn run(move chat: Chat, o: Options) -> u8 needs { ui.WindowHost, std.sys.Std
             if o.check && work.len() == 25 { w.input_with(mut chat, .Key { key: .Enter }, draw, on) }
             if work.len() >= o.frames {
                 if o.check && chat.messages[chat.messages.len() - 1] != PROBE { std.sys.Stdio.eprintln("FAIL: the typed text was not sent"); return 1 }
+                if shown < o.frames / 2 { std.sys.Stdio.eprintln("FAIL: only ${shown} of ${o.frames} frames reached the window"); return 1 }
                 return report(work, gaps, o)
             }
             if o.measure {
@@ -89,42 +96,69 @@ pub fn run(move chat: Chat, o: Options) -> u8 needs { ui.WindowHost, std.sys.Std
                 let _ = chat.list.scroll_by(if work.len() % 400 < 200 { -45.0 } else { 45.0 })
             }
         }
+        if o.expect is .Some(text) && chat.messages[chat.messages.len() - 1] == text { return 0 }
         open = {
             let into: [ui.engine.HostEvent] = std.buf.slice_mut<ui.engine.HostEvent>(mut ev, 0u64, 32u64)
             sh.poll_inputs_with(if o.frames > 0 { 0u64 } else { 16u64 }, mut into, mut w, mut chat, ui.OutlineText {}, draw, on)
         }
     }
-    if o.frames > 0 { 1 } else { 0 }
+    if o.frames > 0 || o.expect is .Some(_) { 1 } else { 0 }
 }
 
 const PROBE: str = "typed by --check: 你好 مرحبا 😀"
 
-/// Draws one picture without a window, the same way on every system.
-/// The theme is grey, so a strongly coloured pixel can only come from a colour emoji.
-fn emoji_are_coloured() -> bool needs { ui.WindowHost } {
-    let chat = Chat.sample(8)
-    let sh = ui.Window.open(900.0, 640.0, title(), .Dark, .Headless {})
-    if !sh.is_open() { return false }
-    defer sh.close()
-    let w = ui.Scene.open<Msg>(256, 900.0, 640.0)
-    let _ = w.step_host_with(chat, mut sh, draw)
-    let _ = settle(mut w, mut chat)
+fn line(text: str, mut v: ui.View<Msg>) {
+    v.col("root", ui.Box { h: .Fill, style: v.style(ui.Style { bg: .Some(ui.Theme.dark().bg), pad: ui.Insets.all(8.0) }) }) { mut v =>
+        v.text("text", text, v.style(ui.Style { font: ui.Font { size_pt: 24.0 } }))
+    }
+}
+
+/// The pixels of one line of text, 4 bytes each. Drawn without a window, because Linux cannot read a visible one.
+fn picture(mut sh: ui.Window, mut w: ui.Scene<Msg>, text: str) -> buf<u8> needs { ui.WindowHost } {
     w.invalidate()
-    let kind = w.step_host_with(chat, mut sh, draw)
+    let kind = w.step_host_with(text, mut sh, line)
     let _ = sh.present_offscreen(mut w, kind, false)
     let total = sh.pixel_size().byte_len()
-    if total == 0 { return false }
     let px = std.buf.filled<u8>(total, 0u8)
+    let dst: [u8] = std.buf.slice_u8_mut(mut px, 0u64, total)
+    if sh.read_pixels(mut dst) == 0 { std.buf.new<u8>() } else { px }
+}
+
+fn differing(a: buf<u8>, b: buf<u8>) -> u64 {
     let n: u64 = 0
-    {
-        let dst: [u8] = std.buf.slice_u8_mut(mut px, 0u64, total)
-        if sh.read_pixels(mut dst) == 0 { return false }
-        for i in 0..dst.len / 4 {
-            let (a, b) = (dst[i * 4].to_i64(), dst[i * 4 + 2].to_i64())
-            if a - b > 100 || b - a > 100 { n += 1 }
-        }
+    if a.len() != b.len() { return std.u64.MAX }
+    for i in 0..a.len() { if a.get(i) != b.get(i) { n += 1 } }
+    n
+}
+
+/// What is wrong with the text the system draws, or `None`.
+fn text_fault() -> Option<str> needs { ui.WindowHost } {
+    let sh = ui.Window.open(500.0, 60.0, title(), .Dark, .Headless {})
+    if !sh.is_open() { return .Some("no picture without a window") }
+    defer sh.close()
+    let w = ui.Scene.open<Msg>(64, 500.0, 60.0)
+    let empty = picture(mut sh, mut w, " ")
+    if empty.len() == 0 { return .Some("the picture cannot be read") }
+    for text in ["Grüße", "مرحبا", "你好"] {
+        if differing(empty, picture(mut sh, mut w, text)) < 200 { return .Some("${text} is not in the picture") }
     }
-    n > 50
+    // Missing characters are all drawn as the same box.
+    if differing(picture(mut sh, mut w, "你"), picture(mut sh, mut w, "好")) == 0 { return .Some("Chinese is drawn as boxes") }
+    // ui on Windows has no right-to-left order and no colour emoji yet.
+    if std.os.windows() { return .None }
+    let letters: f32 = 0.0
+    for c in ["س", "ل", "ا", "م"] { letters += sh.measure_text(c, 24.0, ui.FACE_REGULAR, "") }
+    if sh.measure_text("سلام", 24.0, ui.FACE_REGULAR, "") > letters * 0.9 { return .Some("Arabic letters are not joined") }
+    // The same picture, once in reading order and once with the letters put in place by hand.
+    if differing(picture(mut sh, mut w, "a אבג b"), picture(mut sh, mut w, "a \u{202D}גבא\u{202C} b")) > 0 { return .Some("right-to-left text is in the wrong order") }
+    // The theme is grey, so a strongly coloured pixel can only come from a colour emoji.
+    let px = picture(mut sh, mut w, "🎉")
+    let n: u64 = 0
+    for i in 0..px.len() / 4 {
+        let (a, b) = (px.get(i * 4).to_i64(), px.get(i * 4 + 2).to_i64())
+        if a - b > 100 || b - a > 100 { n += 1 }
+    }
+    if n < 50 { .Some("emoji have no colour") } else { .None }
 }
 
 fn report(work: Vec<u64>, gaps: Vec<u64>, o: Options) -> u8 needs { std.sys.Stdio } {

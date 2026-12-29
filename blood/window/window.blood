@@ -31,13 +31,18 @@ const SAMPLES: [str; 8] = [
     "A short one.",
 ]
 
-/// A chat of `count` messages that repeats the samples.
-pub fn Chat.sample(count: u64) -> Chat {
+/// A chat of `count` messages that repeats the samples. With `long`, every second one is as long
+/// as an answer of a model: twelve times its sample.
+pub fn Chat.sample(count: u64, long: bool) -> Chat {
     let messages: Vec<str> = []
     let heights: Vec<i64> = []
     let heads: Vec<bool> = []
     for i in 0..count {
-        messages.push(SAMPLES[i % SAMPLES.len()].clone())
+        let text = ""
+        let times: u64 = if long && i % 2 == 1 { 12 } else { 1 }
+        // The long ones take each sample in turn, too.
+        for _ in 0..times { text.push(SAMPLES[(if long { i / 2 } else { i }) % SAMPLES.len()]); if times > 1 { text.push(" ") } }
+        messages.push(move text)
         heights.push(ui.engine.units(64.0))
         heads.push(false)
     }

@@ -54,7 +54,7 @@ if missing; then
   # GitHub sets CI. Nobody else gets packages installed without asking.
   if [ "${CI:-}" = true ]; then
     sudo apt-get update -qq >&2
-    sudo apt-get install -qq -y $packages clang-19 lld-19 unzip pkg-config xvfb weston mesa-vulkan-drivers fonts-inter fonts-noto-core fonts-noto-cjk fonts-noto-color-emoji >&2
+    sudo apt-get install -qq -y $packages clang-19 lld-19 unzip pkg-config xvfb weston xdotool xclip mesa-vulkan-drivers fonts-inter fonts-noto-core fonts-noto-cjk fonts-noto-color-emoji >&2
   else
     echo "The window needs development packages:
   Ubuntu, Debian: sudo apt install $packages clang-19 lld-19 unzip pkg-config
@@ -77,11 +77,11 @@ if [ ! -f "build/wgpu-$wgpu/.installed" ]; then
 fi
 
 # `ui` needs #embed, so Clang 19 or newer.
-for cc in ${BLOOD_WINDOW_CC:-} clang clang-19 clang-20 clang-21 clang-22; do
+for cc in ${BLOOD_WINDOW_CC:-clang clang-19 clang-20 clang-21 clang-22}; do
   if printf '#if __clang_major__ < 19\n#error\n#endif\n' | "$cc" -E - >/dev/null 2>&1; then break; fi
   cc=
 done
-[ -n "$cc" ] || { echo "The window needs Clang 19 or newer. Ubuntu 24.04: sudo apt install clang-19 lld-19" >&2; exit 1; }
+[ -n "$cc" ] || { echo "${BLOOD_WINDOW_CC:-clang} is missing or too old. The window needs Clang 19 or newer. Ubuntu 24.04: sudo apt install clang-19 lld-19" >&2; exit 1; }
 mkdir -p build/cc
 printf '#!/bin/sh\nexec %s -DUI_LINUX_HAS_WGPU=1 -I"%s/include" -L"%s/lib" "$@"\n' "$cc" "$PWD/build/wgpu-$wgpu" "$PWD/build/wgpu-$wgpu" > build/cc/clang.new
 chmod +x build/cc/clang.new

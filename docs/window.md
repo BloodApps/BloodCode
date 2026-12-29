@@ -29,11 +29,22 @@ Known faults on Linux:
 - Wrapped Arabic text has the right order but starts at the left edge.
 - Tall marks of some fonts are slightly cut off.
 - Emoji fonts in the COLRv1 format stay without colour. Noto Color Emoji with bitmaps works.
-- An input method that stops while you type can take the last key with it. The window goes on, and connects again when the input method is back.
+- An input method that stops while you type can take the last few keys with it. The window goes on, and connects again when the input method is back.
 
 Not tested on Linux: GNOME, KDE, a real pinyin engine.
 
-On macOS 15 and Windows Server 2025 the program is built and started in CI, on GitHub's machines. There it opens the window, types and sends a text, draws 60 frames and ends. On macOS the check also finds coloured emoji in the picture. Nobody has looked at the window on these two systems yet, so mistakes in the text would go unnoticed.
+On macOS 15 and Windows Server 2025 the program is built and started in CI, on GitHub's machines. Nobody has looked at the window on these two systems yet.
+
+What `blood/check.sh` proves on each system, and what nobody checks automatically:
+
+| Check | Linux | macOS | Windows |
+|---|---|---|---|
+| The window opens, 60 frames reach it, a text is sent | X11 and Wayland | yes | yes |
+| Latin, Arabic and Chinese are in the picture, Chinese is not boxes | yes | yes | yes |
+| Arabic letters are joined, right-to-left order, coloured emoji | yes | yes | no, `ui` cannot do it yet |
+| Typing on the keyboard, copy and paste | X11 | no | no |
+| Input methods | no, tried by hand | no | no |
+| Scrolling | only in tests without a window | same | same |
 
 ## The patch
 
@@ -140,14 +151,14 @@ All drawing goes through the functions `ui_gpu_*` in `ui_linux.h`, so another re
 
 ## Speed
 
-Measured with 5,000 messages, 1,200 frames of scrolling, a window of 900 × 640 and 4 CPU cores. The CPU did the drawing, so a graphics card should be faster.
+Measured with 5,000 messages, half of them as long as an answer of a model, 1,200 frames of scrolling, a window of 900 × 640 and 4 CPU cores. The CPU did the drawing, so a graphics card should be faster.
 
 | Desktop | Middle | Slowest 1% start at |
 |---|---|---|
-| X11 (Xvfb) | 5.0 ms | 7.6 ms |
-| Wayland (sway) | 17.4 ms | 23.2 ms |
+| X11 (Xvfb) | 8 to 11 ms | 13 to 16 ms |
+| Wayland (sway) | 19 ms | 25 ms |
 
-60 pictures per second allow 16.7 ms for each. In sway the CPU also drew the desktop, and the measurement failed there. The program used 181 MB of memory, and almost no CPU time when idle.
+60 pictures per second allow 16.7 ms for each. In sway the CPU also drew the desktop, and the measurement failed there. The program used about 180 MB of memory. `ui` keeps the shapes of texts up to 512 bytes. Our patch raises this to 2,048 bytes, because shaping long texts again for each frame took several milliseconds. A single text above that is still slow, so a long answer has to be split into paragraphs.
 
 It has not been measured on a real graphics card yet.
 
@@ -162,6 +173,7 @@ It scrolls for 1,200 frames, prints the times and closes. `frame us` is the time
 
 ## Open points
 
+- On Wayland, the first key of a new keyboard got lost in one test with `wtype`. We do not know yet if the cause is `wtype`, `ui` or our patch.
 - 60 pictures per second on a real graphics card is not proven yet.
 - Memory of the graphics card is not measured.
 - Input methods need a try on a normal GNOME and KDE desktop, with a real pinyin engine.

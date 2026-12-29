@@ -210,7 +210,6 @@ static uint32_t br_shape(BrText *b, FT_Face pft, hb_font_t *phb, uint32_t px_q4,
         }
         emoji = emoji && !text_vs;
         uint16_t f = has && !emoji ? 0u : br_font_for(b, b->cps[i], emoji);
-        // A space takes the font before it, so Arabic, Thai or Chinese phrases stay in one piece.
         for (uint32_t j = i; j < e; j++) b->font[j] = f;
         i = e;
     }
