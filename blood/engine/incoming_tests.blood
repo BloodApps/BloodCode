@@ -1,0 +1,110 @@
+namespace engine
+
+/// Reads a message and writes it again, so a test sees every field with its default.
+fn seen(text: str) -> str fails { std.json.Bad } {
+    match Request.parse(text)?.message {
+        .Ok(m) => std.json.encode(m),
+        .Err(why) => "error: $why",
+    }
+}
+
+test "messages without fields" {
+    for kind in ["hello", "probe", "bench", "recommend", "unload", "image_load", "memory", "image_stop", "image_status", "cancel", "shutdown"] {
+        assert seen("{\"type\":\"$kind\"}")? == "{\"type\":\"$kind\"}"
+        assert seen("{\"type\":\"$kind\",\"id\":\"q1\",\"extra\":[1]}")? == "{\"type\":\"$kind\"}"
+    }
+}
+
+test "config" {
+    assert seen(r#"{"type":"config","idle_unload_secs":600}"#)? == r#"{"type":"config","idle_unload_secs":600}"#
+    assert seen(r#"{"type":"config"}"#)? == r#"{"type":"config","idle_unload_secs":null}"#
+}
+
+test "load" {
+    assert seen(r#"{"type":"load","model":"m","context":4096.0,"variant":"q4","turbo":false}"#)?
+        == r#"{"type":"load","model":"m","context":4096,"variant":"q4","turbo":false}"#
+    assert seen(r#"{"type":"load","id":"pcv-load","model":"m","variant":null}"#)?
+        == r#"{"type":"load","model":"m","context":32768,"variant":null,"turbo":true}"#
+}
+
+test "transcribe and tts" {
+    assert seen(r#"{"type":"transcribe","variant":"base","pcm":"AAA=","lang":"auto","id":"v1"}"#)?
+        == r#"{"type":"transcribe","variant":"base","pcm":"AAA=","lang":"auto"}"#
+    assert seen(r#"{"type":"transcribe"}"#)? == r#"{"type":"transcribe","variant":"","pcm":"","lang":null}"#
+    assert seen(r#"{"type":"tts","id":"t","voice":"uk-male","lines":["a","b"],"files":["/1.wav","/2.wav"]}"#)?
+        == r#"{"type":"tts","voice":"uk-male","speed":1,"dir":"","lines":["a","b"],"files":["/1.wav","/2.wav"]}"#
+    assert seen(r#"{"type":"tts"}"#)? == r#"{"type":"tts","voice":"us-male","speed":1,"dir":"","lines":[],"files":[]}"#
+}
+
+test "prime and pc_prime" {
+    assert seen(r#"{"type":"prime","effort":"xhigh","video":true}"#)? == r#"{"type":"prime","effort":"xhigh","video":true}"#
+    assert seen(r#"{"type":"prime"}"#)? == r#"{"type":"prime","effort":"off","video":false}"#
+    assert seen(r#"{"type":"pc_prime","id":"p","session":"s","effort":"off","messages":[{"role":"system","content":"x"}]}"#)?
+        == r#"{"type":"pc_prime","session":"s","effort":"off","messages":[{"role":"system","content":"x","reasoning":null,"tool_calls":null}],"prompt":null}"#
+    assert seen(r#"{"type":"pc_prime"}"#)? == r#"{"type":"pc_prime","session":"","effort":"off","messages":[],"prompt":null}"#
+}
+
+test "image" {
+    assert seen(r#"{"type":"image","id":"i","prompt":"cat","width":512,"height":768,"seed":7,"variant":"v","out":"/o.png","init_step":5,"latent_out":"/l","init":"/i"}"#)?
+        == r#"{"type":"image","prompt":"cat","width":512,"height":768,"seed":7,"variant":"v","out":"/o.png","init":"/i","init_step":5,"latent_out":"/l"}"#
+    assert seen(r#"{"type":"image"}"#)?
+        == r#"{"type":"image","prompt":"","width":1024,"height":1024,"seed":null,"variant":null,"out":"","init":null,"init_step":null,"latent_out":null}"#
+}
+
+test "generate from the chat" {
+    assert seen(r#"{"type":"generate","id":"g","chat":"c","messages":[{"role":"user","content":"hi","images":["x"]},{"role":"assistant","content":"","tool_calls":[{"name":"read","args":{"path":"a","n":5,"all":true}}]},{"role":"tool","content":"ok"}],"effort":"high","model":"m","context":8192,"variant":"q4","turbo":true,"think_limit":0,"plain":false,"agent":{"workspace":"/w","allow":["read"],"bypass":false,"research":{"lookups":8,"secs":240},"video":false,"skills":["/s"],"used":true},"fold":true,"name":true}"#)?
+        == r#"{"type":"generate","model":"m","variant":"q4","context":8192,"turbo":true,"messages":[{"role":"user","content":"hi","reasoning":null,"tool_calls":null},{"role":"assistant","content":"","reasoning":null,"tool_calls":[{"name":"read","args":{"path":"a","n":5,"all":true}}]},{"role":"tool","content":"ok","reasoning":null,"tool_calls":null}],"prompt":null,"effort":"high","max_tokens":null,"think_limit":0,"summary":null,"fold":true,"plain":false,"name":true,"agent":{"workspace":"/w","allow":["read"],"bypass":false,"video":false,"pc":null,"used":true,"session":null,"skills":["/s"],"research":{"lookups":8,"secs":240}}}"#
+}
+
+test "generate with defaults and with an agent for the PC" {
+    let rest = r#""context":32768,"turbo":true,"messages":[],"prompt":null,"effort":"off","max_tokens":null,"think_limit":null,"summary":null,"fold":null,"plain":null,"name":null,"#
+    assert seen(r#"{"type":"generate"}"#)? == "{\"type\":\"generate\",\"model\":null,\"variant\":null,${rest}\"agent\":null}"
+    assert seen(r#"{"type":"generate","agent":{"pc":true,"bypass":true,"session":"s","research":{}}}"#)?
+        == "{\"type\":\"generate\",\"model\":null,\"variant\":null,${rest}\"agent\":{\"workspace\":null,\"allow\":null,\"bypass\":true,\"video\":null,\"pc\":true,\"used\":null,\"session\":\"s\",\"skills\":null,\"research\":{\"lookups\":8,\"secs\":240}}}"
+}
+
+test "null in every optional field of generate" {
+    let nulls = r#"{"type":"generate","model":null,"variant":null,"prompt":null,"max_tokens":null,"think_limit":null,"summary":null,"fold":null,"plain":null,"name":null,"agent":{"workspace":null,"allow":null,"video":null,"pc":null,"used":null,"session":null,"skills":null,"research":null}}"#
+    assert seen(nulls)?.starts_with(r#"{"type":"generate""#)
+}
+
+test "messages for a running agent and its tasks" {
+    assert seen(r#"{"type":"tool_decision","id":"g","call":"g.0.0","allow":true,"always":true}"#)?
+        == r#"{"type":"tool_decision","call":"g.0.0","allow":true,"always":true}"#
+    assert seen(r#"{"type":"tool_decision"}"#)? == r#"{"type":"tool_decision","call":"","allow":false,"always":false}"#
+    assert seen(r#"{"type":"tool_output","id":"g","call":"c","ok":true,"text":"t","title":"T","model":"m","path":"p","added":2,"removed":1.0}"#)?
+        == r#"{"type":"tool_output","call":"c","ok":true,"text":"t","title":"T","model":"m","path":"p","added":2,"removed":1}"#
+    assert seen(r#"{"type":"tool_output"}"#)?
+        == r#"{"type":"tool_output","call":"","ok":false,"text":"","title":null,"model":null,"path":null,"added":0,"removed":0}"#
+    assert seen(r#"{"type":"tool_answer","id":"g","call":"c","text":"yes"}"#)? == r#"{"type":"tool_answer","call":"c","text":"yes"}"#
+    assert seen(r#"{"type":"tool_answer"}"#)? == r#"{"type":"tool_answer","call":"","text":""}"#
+    for kind in ["task_stop", "task_output"] {
+        assert seen("{\"type\":\"$kind\",\"id\":\"q\",\"task\":\"t1\"}")? == "{\"type\":\"$kind\",\"task\":\"t1\"}"
+        assert seen("{\"type\":\"$kind\"}")? == "{\"type\":\"$kind\",\"task\":\"\"}"
+    }
+}
+
+test "id and type are read leniently" {
+    assert Request.parse(r#"{"id":"a","type":"hello","id":"b"}"#)?.id == .Some("a")
+    assert Request.parse(r#"{"type":"hello","id":5}"#)?.id == .None
+    assert Request.parse(r#"{"type":"hello"}"#)?.id == .None
+    assert Request.parse(r#"{"type":"nope","id":"a"}"#)?.id == .Some("a")
+    assert Request.parse(r#"{"type":"memory"}"#)?.kind == "memory"
+    for text in ["[]", "1", "null", "{}", r#"{"type":7}"#, r#"{"type":null,"id":"a"}"#] {
+        assert seen(text)? == "error: unknown message type ''"
+    }
+    assert seen(r#"{"type":"nope"}"#)? == "error: unknown message type 'nope'"
+    assert seen(r#"{"type":"Hello"}"#)? == "error: unknown message type 'Hello'"
+}
+
+test "a wrong field is an error of this message only" {
+    assert seen(r#"{"type":"load"}"#)? == "error: bad 'load' message: field `model`: expected str, found Token.Missing at byte 0"
+    assert seen(r#"{"type":"config","idle_unload_secs":"5"}"#)?.starts_with("error: bad 'config' message: field `idle_unload_secs`")
+    assert seen(r#"{"type":"generate","messages":[{"role":"robot"}]}"#)?.starts_with("error: bad 'generate' message: field `role`")
+}
+
+test "bad JSON" {
+    for text in ["", "{", "{} x", "{\"a\":01}", "nul"] {
+        assert (try Request.parse(text)).is_err()
+    }
+}

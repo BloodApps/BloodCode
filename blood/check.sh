@@ -26,7 +26,17 @@ case "$(uname -s)" in MINGW* | MSYS*) exe=.exe ;; *) exe= ;; esac
 mkdir -p build/bin
 for program in $programs; do
   blood build "$program.main" -o "build/bin/$program$exe"
-  "build/bin/$program$exe"
+  "build/bin/$program$exe" </dev/null
 done
 ./compare-files.sh
+
+rust="${BLOOD_RUST_ENGINE:-$PWD/../engine/target/debug/blood-engine$exe}"
+if [ -n "${BLOOD_RUST_ENGINE:-}" ] || [ -f "$rust" ]; then
+  # A folder that does not exist, so that models on this PC change nothing.
+  BLOOD_MODELS=no-models "build/bin/engine.compare$exe" "$rust" "$PWD/build/bin/engine$exe"
+elif [ -n "${CI:-}" ]; then
+  echo "BLOOD_RUST_ENGINE is not set" >&2; exit 1
+else
+  echo "Skipped the comparison with the Rust engine: build it with cargo build in engine/, or set BLOOD_RUST_ENGINE"
+fi
 echo "All Blood checks passed"

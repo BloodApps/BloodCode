@@ -31,10 +31,11 @@ BloodRunner has two programs and one command:
 | `app/test/` | Tests for `bloodrunner`, the control socket, the opencode config and parts of the window |
 | `engine/src/` | The engine |
 | `engine/shaders/` | Vulkan compute shaders, compiled by `engine/build.rs` |
-| `scripts/` | Packaging for each system |
+| `scripts/` | Packaging for each system, the 3D models of the website (`site-3d/`) and the progress of the rewrite that the website shows |
 | `install.*`, `uninstall*` | Installers and uninstallers |
 | `assets/` | Pictures for the README and the docs |
-| `site/` | The website |
+| `site/` | The website, https://bloodrunner.bloodapps.org/. Cloudflare puts it online with `wrangler.jsonc` |
+| `site-old/` | The page that forwards from the old address of the website on GitHub Pages |
 | `.github/` | CI, release builds, labels, issue forms, branch rules |
 
 ### Important files in the app
