@@ -1,6 +1,0 @@
-mod broken;
-
-fn main() -> i32 {
-    println_int(broken.answer());
-    0
-}

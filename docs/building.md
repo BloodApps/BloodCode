@@ -117,54 +117,6 @@ In a checkout, `bloodrunner` uses the engine in `engine/target/release/` and the
 
 Electron is not an npm dependency. The packaging scripts download a pinned version and check its checksum. To see a change in the real app, build a package and install it.
 
-### Blood programs
-
-`blood/` is the start of a rewrite of BloodRunner in the [Blood language](https://github.com/jkindrix/blood). The app and the engine do not use it yet, so you only need this part to work on the rewrite. It needs x64 Linux.
-
-On Ubuntu 24.04, install LLVM 18 and clang 18. `zlib1g-dev` is only for the `zlib` test:
-
-```sh
-sudo apt install curl llvm-18 clang-18 zlib1g-dev
-```
-
-Ubuntu 22.04 does not have LLVM 18 in its own archive. Add the source `llvm-toolchain-jammy-18` from [apt.llvm.org](https://apt.llvm.org) first, then run the same command. CI does this too, see the job `blood` in [ci.yml](../.github/workflows/ci.yml).
-
-Build a program and run it. Arguments after the file go to the linker, so `-lz` links zlib:
-
-```sh
-blood/build.sh blood/tests/zlib/main.blood -lz
-blood/build/bin/main
-```
-
-The program is named after its source file. To choose the path yourself, put `-o` first:
-
-```sh
-blood/build.sh -o blood/build/checksum blood/tests/zlib/main.blood -lz
-```
-
-Every warning fails the build. The compiler reports type errors in imported modules only as warnings, so a broken program would get through otherwise.
-
-Run all tests, or only the ones you name:
-
-```sh
-blood/test.sh
-blood/test.sh zlib threads
-```
-
-Each folder in `blood/tests/` is one test. The program runs inside its folder.
-
-| File | What it holds |
-|---|---|
-| `main.blood` | The program |
-| `expected.txt` | The exact text that the program must print to stdout |
-| `exit` | The expected exit code. Leave the file out for 0 |
-| `link` | Extra linker arguments, such as `-lz`. Optional |
-| `build-error.txt` | Instead of `expected.txt`: the build must fail and print this text |
-
-A test can use a module from another folder through a relative symlink in the test folder, for example `ln -s ../zlib/checksum.blood blood/tests/my-test/checksum.blood`. If a linked file has its own `mod x;`, the compiler looks for `x` next to the link, so link that module too. Or link a whole folder that has a `mod.blood`.
-
-The first build downloads the compiler, about 17 MB, to `blood/build/`. It is pinned to one commit of the Blood repository, and every build checks its two files against their SHA-256 checksums. To change the version, edit `COMMIT`, `SEED_SHA256` and `RUNTIME_SHA256` at the top of `blood/build.sh`. The checksums belong to `bootstrap/seed` and `bootstrap/libblood_runtime_blood.a` in that commit.
-
 ## Script options
 
 These environment variables change what the scripts do:

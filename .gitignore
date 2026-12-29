@@ -9,4 +9,3 @@ app/ui/js/
 engine/vendor/
 engine/.cargo/
 models/
-blood/build/
