@@ -14,5 +14,6 @@ For contributors:
 
 - [Building from source](building.md)
 - [Architecture](architecture.md)
+- [The window in Blood](window.md): what works, what is missing
 - [Releasing](releasing.md)
 - [Contributing](../CONTRIBUTING.md)

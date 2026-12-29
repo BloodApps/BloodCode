@@ -1,5 +1,113 @@
+/// The chat window: its state, what it draws and how it answers input. Runs without a screen in tests.
 namespace window
 
-pub fn title() -> str {
-    "BloodRunner"
+pub fn title() -> str { "BloodRunner" }
+
+pub enum Msg {
+    Typed(ui.FieldChange)
+    Send
+    Wheel { dy: f32 }
+    Copy { row: u64 }
+}
+
+pub struct Chat {
+    messages: Vec<str>
+    list: ui.VList
+    draft: ui.TextField = ui.TextField {}
+    /// Text the loop still has to put on the clipboard: only it holds the window.
+    copied: Option<str> = .None
+    /// Keep the newest message in view until the person scrolls up.
+    follow: bool = true
+}
+
+const SAMPLES: [str; 8] = [
+    "Hello! This is Latin text: Grüße, Łódź, Ænima. The quick brown fox jumps over the lazy dog, twice, so that the line wraps.",
+    "مرحبا بالعالم، كيف حالك اليوم؟ هذا نص عربي طويل بما يكفي ليلتف على سطرين في نافذة ضيقة.",
+    "The word سلام means peace, and 123 is a number between مرحبا and the end.",
+    "你好，世界。今天天气很好，我们去公园散步吧。",
+    "Emoji: 😀 🎉 ❤️ 👍🏽",
+    "Families and flags: 👨‍👩‍👧‍👦 👩🏽‍💻 🏳️‍🌈 🇩🇪 🇯🇵 1️⃣",
+    "こんにちは 안녕하세요 שלום สวัสดี नमस्ते",
+    "A short one.",
+]
+
+/// A chat of `count` messages that repeats the samples. With `long`, every second one is as long
+/// as an answer of a model: twelve times its sample.
+pub fn Chat.sample(count: u64, long: bool) -> Chat {
+    let messages: Vec<str> = []
+    let heights: Vec<i64> = []
+    let heads: Vec<bool> = []
+    for i in 0..count {
+        let text = ""
+        let times: u64 = if long && i % 2 == 1 { 12 } else { 1 }
+        // The long ones take each sample in turn, too.
+        for _ in 0..times { text.push(SAMPLES[(if long { i / 2 } else { i }) % SAMPLES.len()]); if times > 1 { text.push(" ") } }
+        messages.push(move text)
+        heights.push(ui.engine.units(64.0))
+        heads.push(false)
+    }
+    Chat { messages: move messages, list: ui.VList.from(count + 4096, 0, heights, heads, 400.0, 200.0) }
+}
+
+const HEAD: f32 = 44.0
+const FOOT: f32 = 62.0
+
+pub fn draw(s: Chat, mut v: ui.View<Msg>) {
+    let t = ui.Theme.dark()
+    v.col("root", ui.Box { h: .Fill, style: v.style(ui.Style { bg: .Some(t.bg) }) }) { mut v =>
+        v.row("head", ui.Box { h: .Fixed(HEAD), align: .Center, style: v.style(ui.Style { pad: ui.Insets.xy(16.0, 0.0), bg: .Some(t.surface) }) }) { mut v =>
+            v.text("title", title(), v.style(ui.Style { font: ui.Font { size_pt: 15.0, face: ui.FACE_SEMIBOLD } }))
+        }
+        v.col("chat", ui.Box { h: .Fill, style: v.style(ui.Style { clip_children: true }) }) { mut v =>
+            let at = s.list.shown()
+            v.list("rows", ui.Box { h: .Fill }, at) { mut v =>
+                for i in at.first..at.end { message(mut v, i, s.messages[i], t) }
+            }
+            // Input handlers belong to the node drawn last, so this comes after the list.
+            v.on_input_masked(ui.InputMask.of(.Wheel)) { move e =>
+                match e.kind { .Wheel { dy, .. } => .Send(.Wheel { dy }), _ => .Pass }
+            }
+        }
+        v.row("foot", ui.Box { h: .Fixed(FOOT), gap: 8.0, align: .Center, style: v.style(ui.Style { pad: ui.Insets.xy(16.0, 0.0), bg: .Some(t.surface) }) }) { mut v =>
+            v.text_field("draft", "Type a message", s.draft, ui.FieldSpec { h: .Fixed(38.0), font: .Some(ui.Font { size_pt: 15.0 }) }, |move c| .Typed(move c))
+            v.on_key(.Enter, ui.Mods {}, .Send)
+            v.button("send", "Send", .Send)
+        }
+    }
+}
+
+fn message(mut v: ui.View<Msg>, i: u64, text: str, t: ui.Theme) {
+    v.col_ix(i, ui.Box { style: v.style(ui.Style { pad: ui.Insets.xy(16.0, 6.0) }) }) { mut v =>
+        let bubble = v.style(ui.Style { bg: .Some(t.surface), radius: 10.0, pad: ui.Insets.xy(12.0, 8.0) })
+        v.row("b", ui.Box { style: bubble, gap: 12.0 }) { mut v =>
+            v.text("text", text, v.style(ui.Style { font: ui.Font { size_pt: 15.0 } }))
+            v.button("copy", "Copy", .Copy { row: i })
+        }
+    }
+}
+
+pub fn on(mut s: Chat, move msg: Msg, move cmds: ui.Cmds<Msg>) -> ui.Cmds<Msg> {
+    match move msg {
+        .Typed(change) => { let _ = s.draft.apply_change(change) }
+        .Send => {
+            let text = s.draft.value.trim().clone()
+            if !text.is_empty() {
+                s.messages.push(move text)
+                let _ = s.list.push(64.0, false)
+                s.draft.set("")
+                s.follow = true
+            }
+        }
+        .Wheel { dy } => {
+            let _ = s.list.scroll_by(dy)
+            s.follow = dy > 0.0 && at_end(s.list)
+        }
+        .Copy { row } => s.copied = .Some(s.messages[row].clone())
+    }
+    move cmds
+}
+
+fn at_end(l: ui.VList) -> bool {
+    let probe = l.clone()
+    !probe.scroll_by(1.0)
 }

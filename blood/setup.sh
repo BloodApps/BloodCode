@@ -41,4 +41,5 @@ if [ ! -f "$dir/.installed" ]; then
   esac
   touch "$dir/.installed"
 fi
+./ui.sh >&2
 echo "$bin"
