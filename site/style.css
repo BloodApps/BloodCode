@@ -96,13 +96,10 @@ main > .how { padding-top: 0; background: linear-gradient(var(--blood), var(--de
 .gpu .tier-text { width: 58%; }
 .ram .tier-text { width: 78%; }
 .has-3d .how-intro { min-height: 78svh; }
-/* Cells pass behind the text. The shadow in the background color keeps it easy to read. */
-.has-3d .tier-text { text-shadow: 0 0 0.4rem var(--vein), 0 0 0.9rem var(--vein); }
-.has-3d .figure figcaption { text-shadow: 0 0 0.4rem var(--blood), 0 0 0.9rem var(--blood); }
-.has-3d .how-intro { text-shadow: 0 0 0.5rem var(--deep), 0 0 1rem var(--deep); }
+.how-intro > * { width: fit-content; }
 .has-3d .tiers { gap: 0; }
 .has-3d .tier { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 2.1fr); align-items: center; gap: 2rem 4rem; min-height: min(82svh, 46rem); }
-.has-3d .tier .tier-text { width: auto; padding: 0; background: none; }
+.has-3d .tier .tier-text { width: fit-content; padding: 0; background: none; }
 .has-3d .tier h3 { font-size: clamp(1.7rem, 3vw, 2.4rem); margin-bottom: 0.75rem; }
 .has-3d .tier-stage { height: min(74svh, 40rem); }
 
@@ -151,9 +148,14 @@ footer p:first-child a { display: inline; margin: 0; }
   .hero, .split, .facts, .ways li { grid-template-columns: minmax(0, 1fr); }
   .facts { gap: 0.5rem; }
   .drop svg { max-height: 22rem; }
-  .hero { min-height: 0; }
+  /* The drop comes right after the headline, so that it is on the first screen. */
+  .hero { min-height: 0; gap: 0; }
+  .hero-text { display: contents; }
+  .hero-text > * { order: 2; }
+  .hero-text > h1 { order: 0; }
+  .figure { order: 1; margin-bottom: 2rem; }
   .figure figcaption { margin-inline: 0; }
-  .has-3d .drop { height: min(54svh, 24rem); }
+  .has-3d .drop { height: clamp(14rem, 42svh, 24rem); }
   .gpu .tier-text { width: 82%; }
   .ram .tier-text { width: 91%; }
   .has-3d .how-intro { min-height: 60svh; }

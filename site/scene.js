@@ -18,6 +18,7 @@ const dropBox = document.querySelector('.drop');
 const tierBoxes = [...document.querySelectorAll('.tier-stage')];
 const streamBox = document.querySelector('.vessel');
 const pauseButton = document.querySelector('.pause');
+const texts = [...document.querySelectorAll('.hero-text > *, .figure .only-3d, .how-intro h2, .how-intro .lead, .tier-text')];
 const lessMotion = matchMedia('(prefers-reduced-motion: reduce)');
 
 const clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x));
@@ -74,7 +75,7 @@ function dropOutline() {
 // Fills the drop with cells that keep a distance from each other.
 function fillDrop() {
   const outline = dropOutline();
-  let gap = 0.0278;
+  let gap = 0.02246; // Just small enough for all cells
   for (;;) {
     const grid = new Map();
     const points = [];
@@ -276,7 +277,8 @@ void placeCell(out vec3 position, out float size, out vec3 facing, out float mov
   float dropSize = length(uDrop[0].xyz);
   surface = surface / dropSize;
   // Every token pushes a small pulse through the drop.
-  float beat = exp(-pow((uToken / ${TOKEN_TIME.toFixed(2)} - aLayer) * 7.0, 2.0)) * (1.0 - uStill);
+  float late = (uToken / ${TOKEN_TIME.toFixed(2)} - aLayer) * 7.0;
+  float beat = exp(-late * late) * (1.0 - uStill);
   vec3 local = aDrop.xyz + aFace * beat * 0.012;
   local.x += sin(uTime * 1.1 + aDrop.y * 5.0) * 0.006 * (1.0 - uStill);
   vec3 from = (uDrop * vec4(local, 1.0)).xyz;
@@ -332,6 +334,17 @@ void main() {
 }`;
 
 const LIGHT = `
+uniform vec4 uText[${texts.length}]; // Text on the page: left, bottom, right, top
+uniform float uSoft;
+// Cells fade out behind text, so that it stays easy to read.
+float clearText() {
+  float show = 1.0;
+  for (int i = 0; i < ${texts.length}; i++) {
+    vec2 away = max(max(uText[i].xy - gl_FragCoord.xy, gl_FragCoord.xy - uText[i].zw), 0.0);
+    show = min(show, smoothstep(0.0, 1.0, length(away) / uSoft));
+  }
+  return mix(0.08, 1.0, show);
+}
 uniform vec3 uEye;
 vec3 shade(vec3 base, vec3 normal, vec3 at, float gloss) {
   vec3 eye = normalize(uEye - at);
@@ -368,7 +381,7 @@ void main() {
   vec3 lit = shade(base, normal, vAt, 0.55);
   lit *= mix(mix(0.72 + whole * 1.0, 0.2, vDeep), 1.0, vMoved * (1.0 - 0.35 * uStream));
   vec3 plasma = vec3(1.0, 0.87, 0.62) * (0.8 + 0.3 * max(0.0, dot(normal, normalize(uEye - vAt))));
-  color = vec4(mix(lit, plasma, clamp(vHeat * 1.15, 0.0, 1.0)), 1.0);
+  color = vec4(mix(lit, plasma, clamp(vHeat * 1.15, 0.0, 1.0)), 1.0) * clearText();
 }`;
 
 // A soft light around each active cell. It also shines through the cells in front of it.
@@ -390,10 +403,11 @@ const GLOW_FRAGMENT = `#version 300 es
 precision highp float;
 in float vGlow;
 out vec4 color;
+${LIGHT}
 void main() {
   float r = length(gl_PointCoord - 0.5) * 2.0;
   float a = pow(max(0.0, 1.0 - r), 2.4) * vGlow;
-  color = vec4(vec3(1.0, 0.66, 0.42) * a, a * 0.45);
+  color = vec4(vec3(1.0, 0.66, 0.42) * a, a * 0.45) * clearText();
 }`;
 
 const BOARD_VERTEX = `${COMMON}
@@ -423,7 +437,7 @@ out vec4 color;
 ${LIGHT}
 void main() {
   vec3 base = vKind > 1.5 ? vec3(0.1, 0.02, 0.035) : vKind > 0.5 ? vec3(0.72, 0.52, 0.33) : vec3(0.3, 0.05, 0.09);
-  color = vec4(shade(base, normalize(vNormal), vAt, 0.2), 1.0);
+  color = vec4(shade(base, normalize(vNormal), vAt, 0.2), 1.0) * clearText();
 }`;
 
 function program(gl, vertex, fragment) {
@@ -519,6 +533,8 @@ function start() {
   let tokenAt = -10;
   let frame = 0;
   let paused = false;
+  let wantsMotion = false; // Somebody pressed Play, so do not pause by itself
+  let lost = false;
   let slow = 0;
   let detail = 2; // Highest pixel ratio
   let wasDrawn = false;
@@ -560,7 +576,7 @@ function start() {
     const stream = seen(streamRect);
     const journey = dropRect.top < h * 1.1 && tierRects.at(-1).bottom > -h * 0.1;
     const visible = stream || journey;
-    pauseButton.classList.toggle('away', !visible || still());
+    pauseButton.classList.toggle('away', (!visible || still()) && document.activeElement !== pauseButton);
     if (!visible) {
       if (wasDrawn) {
         gl.clearColor(0, 0, 0, 0);
@@ -609,40 +625,52 @@ function start() {
     });
 
     const [, sy] = middle(streamRect);
-    const set = ({ p, uniforms: u }) => {
+    const textRects = texts.flatMap((text) => {
+      const r = text.getBoundingClientRect();
+      return [r.left, h - r.bottom, r.right, h - r.top].map((v) => v * ratio);
+    });
+    const set = ({ p, uniforms: u }, inVessel) => {
       gl.useProgram(p);
       gl.uniformMatrix4fv(u.uView, false, view);
-      if (u.uDrop) gl.uniformMatrix4fv(u.uDrop, false, dropPose);
-      if (u.uTier) gl.uniformMatrix4fv(u.uTier, false, poses);
-      if (u.uArrived) gl.uniform3fv(u.uArrived, arrived);
-      gl.uniform1f(u.uTime, time);
-      gl.uniform4f(u.uPointer, pointer.x - w / 2, h / 2 - pointer.y, still() ? 0 : pointer.strength, 0);
-      gl.uniform1f(u.uStream, Number(stream && !journey));
-      gl.uniform4f(u.uVessel, sy, w, streamRect.height, 0);
-      gl.uniform1f(u.uGap, cells.gap);
-      gl.uniform1f(u.uToken, time - tokenAt);
-      gl.uniform1f(u.uStill, Number(still()));
-      gl.uniform3f(u.uEye, 0, 0, eye);
-      gl.uniform1f(u.uPixels, ratio);
+      gl.uniformMatrix4fv(u.uDrop ?? null, false, dropPose);
+      gl.uniformMatrix4fv(u.uTier ?? null, false, poses);
+      gl.uniform3fv(u.uArrived ?? null, arrived);
+      gl.uniform1f(u.uTime ?? null, time);
+      gl.uniform4f(u.uPointer ?? null, pointer.x - w / 2, h / 2 - pointer.y, still() ? 0 : pointer.strength, 0);
+      gl.uniform1f(u.uStream ?? null, Number(inVessel));
+      gl.uniform4f(u.uVessel ?? null, sy, w, streamRect.height, 0);
+      gl.uniform1f(u.uGap ?? null, cells.gap);
+      gl.uniform1f(u.uToken ?? null, time - tokenAt);
+      gl.uniform1f(u.uStill ?? null, Number(still()));
+      gl.uniform3f(u.uEye ?? null, 0, 0, eye);
+      gl.uniform1f(u.uPixels ?? null, ratio);
+      gl.uniform4fv(u.uText, textRects);
+      gl.uniform1f(u.uSoft, 26 * ratio);
     };
-    const count = stream && !journey ? STREAM_CELLS : CELLS;
 
     if (journey) {
-      set(boardProgram);
+      set(boardProgram, false);
       gl.bindVertexArray(boardArray);
       gl.disable(gl.CULL_FACE);
       gl.drawArraysInstanced(gl.TRIANGLES, 0, 36, boardList.length / 8);
+      gl.enable(gl.CULL_FACE);
     }
-    gl.enable(gl.CULL_FACE);
-    set(cellProgram);
+    // On a tall screen, the hardware and the vessel can be in view together.
+    const groups = [];
+    if (journey) groups.push([false, CELLS]);
+    if (stream) groups.push([true, STREAM_CELLS]);
     gl.bindVertexArray(cellArray);
-    gl.drawElementsInstanced(gl.TRIANGLES, mesh.index.length, gl.UNSIGNED_SHORT, 0, count);
-
-    set(glowProgram);
+    for (const [inVessel, count] of groups) {
+      set(cellProgram, inVessel);
+      gl.drawElementsInstanced(gl.TRIANGLES, mesh.index.length, gl.UNSIGNED_SHORT, 0, count);
+    }
     gl.bindVertexArray(glowArray);
     gl.disable(gl.DEPTH_TEST);
     gl.enable(gl.BLEND);
-    gl.drawArrays(gl.POINTS, 0, count);
+    for (const [inVessel, count] of groups) {
+      set(glowProgram, inVessel);
+      gl.drawArrays(gl.POINTS, 0, count);
+    }
     gl.disable(gl.BLEND);
     return true;
   }
@@ -656,7 +684,7 @@ function start() {
     if (slow > 25) {
       slow = 0;
       if (detail > 1) detail = 1;
-      else setPaused(true);
+      else if (!wantsMotion) setPaused(true);
     }
     last = now;
     if (moving()) time += step;
@@ -668,7 +696,7 @@ function start() {
 
   const moving = () => !paused && !still();
   const ask = () => {
-    frame ||= requestAnimationFrame(tick);
+    if (!lost) frame ||= requestAnimationFrame(tick);
   };
 
   function setPaused(value) {
@@ -678,7 +706,11 @@ function start() {
     ask();
   }
 
-  pauseButton.addEventListener('click', () => setPaused(!paused));
+  pauseButton.addEventListener('click', () => {
+    wantsMotion = paused;
+    setPaused(!paused);
+  });
+  pauseButton.addEventListener('blur', ask);
   addEventListener('scroll', ask, { passive: true });
   addEventListener('resize', ask);
   document.addEventListener('visibilitychange', ask);
@@ -697,7 +729,9 @@ function start() {
   root.addEventListener('pointerleave', () => { pointer.wanted = 0; });
   new ResizeObserver(ask).observe(document.body);
   canvas.addEventListener('webglcontextlost', () => {
+    lost = true;
     cancelAnimationFrame(frame);
+    pauseButton.hidden = true;
     canvas.remove();
     root.classList.remove('has-3d');
   });
