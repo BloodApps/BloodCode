@@ -1,0 +1,145 @@
+namespace compare_files
+
+/// A splitting rule and its name.
+priv struct Rule {
+    name: str
+    pre: tokenizer.Pre
+}
+
+priv fn rules() -> Vec<Rule> {
+    [
+        Rule { name: "qwen", pre: .Qwen },
+        Rule { name: "llama3", pre: .Llama3 },
+        Rule { name: "o200k", pre: .O200k },
+        Rule { name: "deepseek", pre: .DeepSeek },
+    ]
+}
+
+/// Every character stands here in place of `#`, so that its category decides where to split.
+priv const PLACES: str = "a#A A#a a#1#  #\n# .#' #'s #Aa 1#Aa"
+
+/// For each character its category and the lengths of the chunks, but only where they change.
+priv fn characters(mut out: std.bytes.Bytes, rule: str) {
+    let places = PLACES.split("#")
+    let all = rules()
+    let .Some(found) = all.find_index { r => r.name == rule } else { return }
+    let last = ""
+    for code in 0u32..0x110000 {
+        let .Some(c) = std.text.Char.check(code) else { continue }
+        let text = std.text.join(places, std.text.from_scalar(c))
+        let line = "${tokenizer.unicode_category(c)}"
+        let start: u64 = 0
+        for end in tokenizer.split(text, all[found].pre) {
+            let chunk: view str = text[start..end]
+            line.push(" ${chunk.char_count()}")
+            start = end
+        }
+        if line != last {
+            out.push_hex(code.to_u64(), 1, .Lower)
+            out.push_str(" $line\n")
+            last = line
+        }
+    }
+}
+
+/// The texts and tokens to try are in the file itself, or in `texts.gguf`.
+priv fn tokens(mut out: std.bytes.Bytes, path: str) needs { std.sys.Fs, std.sys.Random } {
+    try {
+        let f = gguf.File.open(path)?
+        defer f.close()
+        let t = tokenizer.Tokenizer.from_gguf(f)?
+        out.push_str("size ${t.vocab_size()} eos ${t.eos}\n")
+        for i in 0..t.vocab_size() {
+            let id = i.to_u32()
+            out.push_str("piece $id ")
+            put_text(mut out, t.piece(id))
+            if t.special(std.text.from_utf8_lossy(t.piece(id))) is .Some(special) { out.push_str(" special $special") }
+            out.push_str("\n")
+        }
+        let more = gguf.File.open("texts.gguf")?
+        defer more.close()
+        let texts = if f.get("texts").is_some() { strings(f, "texts") } else { strings(more, "texts") }
+        if (f.str("tokenizer.ggml.model") ?? "") == "gemma4" {
+            for text in texts { put_tokens_of(mut out, t, text) }
+        } else {
+            let all = rules()
+            for r in all {
+                if r.pre == t.pre { out.push_str("own rule ${r.name}\n") }
+            }
+            for r in all {
+                out.push_str("rule ${r.name}\n")
+                t.pre = r.pre
+                for text in texts {
+                    put_tokens_of(mut out, t, text)
+                    out.push_str("chunks")
+                    let start: u64 = 0
+                    for end in tokenizer.split(text, r.pre) {
+                        out.push_str(" ${end - start}")
+                        start = end
+                    }
+                    out.push_str("\n")
+                }
+            }
+        }
+        if f.get("ids").is_some() { put_lists(mut out, t, f) } else { put_lists(mut out, t, more) }
+    } catch {
+        gguf.Error { kind, message } => put_error(mut out, path, gguf.Error { kind, message }),
+        tokenizer.Error { message } => out.push_str("error: $message\n"),
+        std.sys.IoError { kind, .. } => out.push_str("error: ${kind.message()}\n"),
+    }
+}
+
+/// The texts of `key`, or an empty list.
+priv fn strings(f: gguf.File, key: str) -> Vec<str> {
+    let out: Vec<str> = []
+    let .Some(a) = f.array(key) else { return out }
+    let items = f.items(a)
+    while items.next() is .Some(v) {
+        if v.as_str() is .Some(text) { out.push(text.to_owned()) }
+    }
+    out
+}
+
+/// Decodes each of the lists in `ids`.
+priv fn put_lists(mut out: std.bytes.Bytes, t: tokenizer.Tokenizer, f: gguf.File) {
+    let .Some(a) = f.array("ids") else { return }
+    let lists = f.items(a)
+    while lists.next() is .Some(list) {
+        let ids: Vec<u32> = []
+        if list.as_array() is .Some(inner) {
+            let items = f.items(inner)
+            while items.next() is .Some(v) {
+                if v.as_u64() is .Some(id) { ids.push(id.to_u32()) }
+            }
+        }
+        put_ids(mut out, t, ids)
+    }
+}
+
+priv fn put_tokens_of(mut out: std.bytes.Bytes, t: tokenizer.Tokenizer, text: str) {
+    out.push_str("text ")
+    put_text(mut out, text)
+    out.push_str("\n")
+    let ids = t.encode(text)
+    put_ids(mut out, t, ids)
+    let marked: Vec<u32> = []
+    tokenizer.encode_marked(t, text, mut marked)
+    if marked != ids {
+        out.push_str("marked ")
+        put_ids(mut out, t, marked)
+    }
+}
+
+priv fn put_ids(mut out: std.bytes.Bytes, t: tokenizer.Tokenizer, ids: [u32]) {
+    out.push_str("ids")
+    for id in ids { out.push_str(" $id") }
+    out.push_str("\ndecoded ")
+    put_text(mut out, t.decode(ids))
+    out.push_str("\nstream")
+    let stream = tokenizer.StreamDecoder.new()
+    for id in ids {
+        out.push_str(" ")
+        put_text(mut out, stream.push(t, id))
+    }
+    out.push_str("\n")
+}
