@@ -8,7 +8,7 @@ How to build and check it: [Building from source](building.md#blood-code).
 
 This page uses two words on purpose:
 
-- **Tested**: we ran it. On Linux that was Ubuntu 24.04 with Xvfb, sway and Weston. The CPU did the drawing (Mesa llvmpipe).
+- **Tested**: we ran it. On Linux that was Ubuntu 24.04 with Xvfb, sway and Weston. The CPU did the drawing (Mesa llvmpipe). We also ran the window on one PC with a real graphics card, CachyOS and KDE, see [Speed](#speed).
 - **Read**: we only found it in the source code of `ui`. It can be wrong. We read the Windows part less closely.
 
 ## What works
@@ -31,7 +31,7 @@ Known faults on Linux:
 - Emoji fonts in the COLRv1 format stay without colour. Noto Color Emoji with bitmaps works.
 - An input method that stops while you type can take the last few keys with it. The window goes on, and connects again when the input method is back.
 
-Not tested on Linux: GNOME, KDE, a real pinyin engine.
+On KDE with Wayland, the window has a normal title bar and all sample texts look right. Not tested on Linux: GNOME, input methods on KDE, a real pinyin engine.
 
 On macOS 15 and Windows Server 2025 the program is built and started in CI, on GitHub's machines. Nobody has looked at the window on these two systems yet.
 
@@ -144,14 +144,14 @@ Reasons:
 We decide again if one of these happens:
 
 - It is too slow on a real graphics card.
-- It takes too much memory. The documentation of `ui` says that it reserves blocks of 128 MB and 64 MB. A build of our own with one changed setting would need less. We have not measured this.
+- It takes too much memory, see [Speed](#speed). The documentation of `ui` says that it reserves blocks of 128 MB and 64 MB. A build of our own with one changed setting should need less. We have not tried it.
 - `ui` replaces it.
 
 All drawing goes through the functions `ui_gpu_*` in `ui_linux.h`, so another renderer can take its place later.
 
 ## Speed
 
-Measured with 5,000 messages, half of them as long as an answer of a model, 1,200 frames of scrolling, a window of 900 × 640 and 4 CPU cores. The CPU did the drawing, so a graphics card should be faster.
+Measured with 5,000 messages, half of them as long as an answer of a model, 1,200 frames of scrolling, a window of 900 × 640 and 4 CPU cores. Here the CPU did the drawing:
 
 | Desktop | Middle | Slowest 1% start at |
 |---|---|---|
@@ -160,7 +160,20 @@ Measured with 5,000 messages, half of them as long as an answer of a model, 1,20
 
 60 pictures per second allow 16.7 ms for each. In sway the CPU also drew the desktop, and the measurement failed there. The program used about 180 MB of memory. `ui` keeps the shapes of texts up to 512 bytes. Our patch raises this to 2,048 bytes, because shaping long texts again for each frame took several milliseconds. A single text above that is still slow, so a long answer has to be split into paragraphs.
 
-It has not been measured on a real graphics card yet.
+On real graphics (CachyOS, KDE on Wayland, screen with 240 Hz), the same measurement gave:
+
+| Graphics | Desktop | Runs | Middle | Slowest 1% start at | Runs that passed |
+|---|---|---|---|---|---|
+| AMD Radeon 610M, in the processor. The window picks it by itself | Wayland | 8 | 4 to 12 ms | 9 to 25 ms | 6 |
+| | XWayland | 3 | 11 ms | 12 to 20 ms | 2 |
+| NVIDIA GeForce RTX 5080, driver 620.85.02 | Wayland | 8 | 4 or 21 ms | 14 or 22 ms | 4 |
+| | XWayland | 3 | 4 to 10 ms | 7 to 11 ms | 3 |
+
+So with the graphics that the window picks, the middle was always faster than 60 pictures per second, but in some runs single frames were late.
+
+The RTX 5080 on Wayland had two states. In the first runs it only reached 48 pictures per second, and shortly after, 240. In the slow state the card ran at a low clock, and the program waited for the desktop and for the next picture buffer, not for our code. On this PC the desktop itself draws on the AMD graphics, so each picture has to be copied. That may be the cause, but we have not proven it.
+
+The program used 71 to 139 MB of graphics memory on the AMD graphics and 213 MB on the RTX 5080. Drawing on the graphics in the processor leaves the memory of the large card to the models.
 
 To measure on your PC:
 
@@ -174,9 +187,8 @@ It scrolls for 1,200 frames, prints the times and closes. `frame us` is the time
 ## Open points
 
 - On Wayland, the first key of a new keyboard got lost in one test with `wtype`. We do not know yet if the cause is `wtype`, `ui` or our patch.
-- 60 pictures per second on a real graphics card is not proven yet.
-- Memory of the graphics card is not measured.
-- Input methods need a try on a normal GNOME and KDE desktop, with a real pinyin engine.
+- Single late frames, and the slow state of the RTX 5080 on Wayland.
+- Input methods need a try on a normal GNOME or KDE desktop, with a real pinyin engine.
 - In a field with mixed directions, the selection is one rectangle and can mark the wrong letters (read).
 - Before we ship this program we need the licence notices of `ui`, `wgpu-native` and the Rust libraries in it, FriBidi, xcb-imdkit and the Wayland protocol.
 - Blood is young. Each release can change what this page says.
