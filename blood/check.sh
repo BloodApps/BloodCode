@@ -16,7 +16,73 @@ done
 blood check
 blood lint
 kernels/avx512/build.sh
-blood test
+
+# The device tests of blood/sound need a sound server. With `pulseaudio` installed they get
+# private, throwaway ones that no real speaker or microphone is part of.
+sound=skipped
+sound_dir=
+sound_pids=
+cleanup_sound() {
+  local status=$?
+  # A failed test leaves its null devices behind, which matters only on a server of your own.
+  if [ "$sound" = yours ]; then
+    { pactl list modules short | awk '/_name=br_/ { print $1 }' | sort -rn | while read -r module; do
+      pactl unload-module "$module" || true
+    done; } || true
+  fi
+  # SIGKILL, because a test may have left a server frozen.
+  for pid in $sound_pids; do kill -9 "$pid" 2>/dev/null || true; done
+  if [ -n "$sound_dir" ]; then rm -rf "$sound_dir"; fi
+  exit "$status"
+}
+trap cleanup_sound EXIT
+# start_sound_server NAME: a server on the socket $sound_dir/NAME/socket, its process in $!.
+start_sound_server() {
+  local dir="$sound_dir/$1"
+  mkdir -p "$dir"
+  HOME="$dir" XDG_RUNTIME_DIR="$dir" XDG_CONFIG_HOME="$dir" pulseaudio -n --daemonize=no \
+    --exit-idle-time=-1 --disable-shm=yes --use-pid-file=no \
+    -L "module-native-protocol-unix auth-anonymous=1 socket=$dir/socket" \
+    -L module-rescue-streams -L "module-null-sink sink_name=br_$1" >"$dir/log" 2>&1 &
+  sound_pids="$sound_pids $!"
+  disown "$!" # no "Killed" message at the end
+  for _ in $(seq 50); do
+    PULSE_SERVER="unix:$dir/socket" pactl info >/dev/null 2>&1 && return
+    sleep 0.1
+  done
+  cat "$dir/log" >&2
+  echo "pulseaudio did not start" >&2
+  exit 1
+}
+if [ "$(uname -s)" = Linux ] && command -v pactl >/dev/null; then
+  if command -v pulseaudio >/dev/null; then
+    sound=private
+    sound_dir=$(mktemp -d)
+    start_sound_server main
+  elif pactl info >/dev/null 2>&1; then
+    sound=yours
+  fi
+fi
+
+case "$sound" in
+  private) PULSE_SERVER="unix:$sound_dir/main/socket" BR_SOUND_REQUIRE=1 BR_SOUND_PRIVATE=1 blood test ;;
+  yours) BR_SOUND_REQUIRE=1 blood test ;;
+  skipped) blood test ;;
+esac
+if [ "$sound" = private ]; then
+  # One more server, for the tests that need it to themselves, the last of which kills it.
+  start_sound_server kill
+  PULSE_SERVER="unix:$sound_dir/kill/socket" BR_SOUND_ALONE=1 blood test sound -k "too many streams"
+  PULSE_SERVER="unix:$sound_dir/kill/socket" BR_SOUND_KILL_PID="$!" blood test sound -k "frozen or killed"
+fi
+if [ "$(uname -s)" = Linux ]; then
+  PULSE_SERVER=unix:/nonexistent blood test sound -k "no sound server"
+fi
+case "$sound" in
+  private) echo "Sound: device tests ran against private PulseAudio servers" ;;
+  yours) echo "Sound: device tests ran against your sound server; SKIPPED the default device and dead server tests (they need pulseaudio)" ;;
+  skipped) echo "Sound: device tests SKIPPED (they need Linux, pactl and a sound server or pulseaudio)" ;;
+esac
 
 # Only a build compiles the C code and links, so build and run every `main`.
 # `blood map` prints "// file - namespace" above each one.
