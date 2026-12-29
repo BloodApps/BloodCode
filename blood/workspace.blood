@@ -1,5 +1,5 @@
 Workspace {
-    members: ["engine", "cli", "window", "sound", "gguf", "tokenizer", "compare_files", "vulkan", "compare",
+    members: ["engine", "cli", "window", "sound", "quant", "kernels", "kernels/core", "kernels/avx512", "kernels/bench", "gguf", "tokenizer", "compare_files", "vulkan", "compare",
         // The window library with our patch. ui.sh puts it there.
         "build/deps/abi", "build/deps/color", "build/deps/gpu", "build/deps/motion", "build/deps/ui", "build/deps/ui/authority", "build/deps/ui/doc", "build/deps/ui/handoff", "build/deps/ui/render_plan", "build/deps/ui/tokens"]
     // Blood refuses to run in any other version. setup.sh reads this line, too.

@@ -86,10 +86,11 @@ const DROPS = 48;
 const below = document.querySelector('.cells');
 const high = new Float32Array(POINTS + 1);
 const fast = new Float32Array(POINTS + 1);
-const level = new Float32Array(POINTS + 1);
+const level = new Float32Array(POINTS + 1); // The far edge of the surface, which is seen slightly from above
+const near = new Float32Array(POINTS + 1); // Its front edge
 const splash = new Float32Array(DROPS * 6);
 let drops = [];
-let wide = 0, deep = 0;
+let wide = 0, deep = 0, band = 0;
 
 function throwDrop(x, power) {
   if (drops.length >= DROPS) drops.shift();
@@ -109,6 +110,7 @@ show(shore, 'pool', {
   measure(canvas) {
     wide = below.clientWidth;
     deep = clamp(wide * 0.26, 220, 420);
+    band = clamp(wide * 0.035, 26, 58);
     Object.assign(canvas.style, { top: `${-ABOVE}px`, height: `${deep + ABOVE}px` });
   },
   move(passed) {
@@ -132,13 +134,14 @@ show(shore, 'pool', {
   picture() {
     for (let i = 0; i <= POINTS; i++) {
       const x = (i / POINTS) * wide;
-      level[i] = ABOVE - 21 + high[i] + 6 * Math.sin(x * 0.008 + flowed * 1.1) + 3 * Math.sin(x * 0.019 - flowed * 1.7);
+      level[i] = ABOVE - 15 + high[i] * 0.45 + 1.6 * Math.sin(x * 0.012 + flowed * 0.9);
+      near[i] = ABOVE - 15 + band + high[i] + 4 * Math.sin(x * 0.007 + flowed * 1.1) + 2 * Math.sin(x * 0.017 - flowed * 1.6);
     }
     drops.forEach((d, i) => ball(splash, i, d.x, d.y, d.r, d.vx, d.vy));
     // Down to the red of the page (--blood)
     return {
-      width: wide, height: deep + ABOVE, line: level, balls: splash, count: drops.length,
-      unit: clamp(wide / 7, 90, 190), soft: 20, top: ABOVE - 21, plain: [0.8157, 0.0667, 0.1686], calm: [deep * 0.3, deep * 0.97, 0],
+      width: wide, height: deep + ABOVE, line: level, front: near, balls: splash, count: drops.length,
+      unit: clamp(wide / 7, 90, 190), soft: 20, top: ABOVE - 15, plain: [0.8157, 0.0667, 0.1686], calm: [deep * 0.3, deep * 0.97, 0],
     };
   },
 }, below);

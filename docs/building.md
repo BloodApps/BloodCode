@@ -217,6 +217,9 @@ BLOOD_ENGINE="$PWD/blood/build/bin/engine" BLOOD_PROFILE=/tmp/bloodrunner-dev bl
 | `blood/engine` | The engine. Speaks the messages of the app, but cannot run a model yet. Has an example that calls C | `[.Env, .Process, .Stdio]` |
 | `blood/cli` | The command | `[.Stdio]` |
 | `blood/window` | The window, a [test](window.md) so far | `[.Env, .Stdio]` |
+| `blood/quant` | The number formats of the models | `[]` |
+| `blood/kernels` | The math on the CPU | `[]` |
+| `blood/kernels/bench` | Tests and speed measurements for it | `[.Stdio, .Scheduler, .Env, .Fs]` |
 | `blood/vulkan` | Graphics cards: memory, shaders and commands. The only package that may use raw memory (`std.Unsafe`); `blood/check.sh` refuses it elsewhere | `[]` |
 | `blood/compare` | Runs shaders in Blood and compares the output with the Rust engine | `[.Env, .Fs, .Stdio]` |
 | `blood/gguf` | Reads GGUF model files | `[.Fs]` |
@@ -230,6 +233,18 @@ The window takes `ui` from `blood/build/deps/`, where `blood/ui.sh` puts it. `al
 Add each new package to `members` in `blood/workspace.blood`. Otherwise `blood check` and `blood test` skip it without a message. `blood/check.sh` fails in that case, and also for a Blood file outside any package.
 
 To call C, declare the functions in an `extern service`, and list the C files and the allowed function names under `ffi` in `package.blood`. `blood/engine` shows how, and `blood guide ffi` has the details.
+
+### CPU math
+
+On Linux, `blood/kernels` is compiled twice: as part of the program for CPUs with AVX2, and as a library for CPUs with AVX-512 and VNNI. The program picks one when it runs. `blood/kernels/avx512/build.sh` makes the library. Run it before you build or test something that uses the kernels, and again after a change in `blood/kernels/core`. On Windows and Mac there is no second library.
+
+`blood/golden` is a small Rust program that writes the tables and the expected test results from the code in `engine/`. Run it after you change it:
+
+```sh
+cargo run --release --locked --manifest-path blood/golden/Cargo.toml
+```
+
+`blood/kernels/bench/run.sh` compares the speed with the Rust engine. This takes some minutes.
 
 ### Compare the shaders with the Rust engine
 

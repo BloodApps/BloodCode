@@ -25,6 +25,7 @@ blood check
 ours=$(sed '/^ *\/\//d' workspace.blood | tr -d '\r\n' | sed 's/.*members: *\[\([^]]*\)\].*/\1/' | tr ',' '\n' | tr -d ' "' | grep -v '^build/deps/' | tr '\n' ' ')
 [ -n "$ours" ] || { echo "Cannot read our packages from workspace.blood" >&2; exit 1; }
 blood lint $ours
+kernels/avx512/build.sh
 
 # The device tests of blood/sound need a sound server. With `pulseaudio` installed they get
 # private, throwaway ones that no real speaker or microphone is part of.
@@ -143,6 +144,11 @@ for program in $programs; do
   elif [ "$(uname -s)" = Linux ] && [ -n "${CI:-}" -o -z "${DISPLAY:-}${WAYLAND_DISPLAY:-}" ]; then echo "Cannot test the window: install xvfb, weston, xdotool and xclip, or run this on a desktop" >&2; exit 1
   else limited "$out" --check; fi
 done
+# The same program must start on a CPU without AVX-512. `qemu-user` can pretend to be one.
+if [ "$(uname -s)" = Linux ]; then
+  if command -v qemu-x86_64 >/dev/null; then qemu-x86_64 -cpu Haswell build/bin/kernels.bench
+  else echo "Skipped the run without AVX-512, because qemu-x86_64 is not installed"; fi
+fi
 ./compare-files.sh
 
 rust="${BLOOD_RUST_ENGINE:-$PWD/../engine/target/debug/blood-engine$exe}"

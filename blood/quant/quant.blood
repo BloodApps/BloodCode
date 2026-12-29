@@ -1,0 +1,418 @@
+/// Decoding of the GGUF number formats, bit for bit like the Rust engine.
+/// The order of every multiplication and addition matters for the last bit of a value.
+namespace quant
+
+/// Software instead of the CPU's conversion, which changes the bits of a signalling NaN.
+pub fn f16_to_f32(h: u16) -> f32 {
+    let sign = (h >> 15).to_u32() << 31
+    let exp = (h >> 10).to_u32() & 0x1F
+    let man = h.to_u32() & 0x3FF
+    if exp == 0 {
+        // man * 2^-24 is exact, and brings zero and subnormal numbers into the normal range.
+        return std.f32.from_bits((man.to_f32() * 5.9604644775390625e-8).to_bits() | sign)
+    }
+    let wide = if exp == 31 { 0xFF } else { exp + 127 - 15 }
+    std.f32.from_bits(sign | wide << 23 | man << 13)
+}
+
+pub fn bf16_to_f32(b: u16) -> f32 {
+    std.f32.from_bits(b.to_u32() << 16)
+}
+
+@inline
+priv fn rd16(b: [u8], at: u64) -> u16 {
+    std.bytes.load_u16_le(b, at)
+}
+
+@inline
+priv fn rd32(b: [u8], at: u64) -> u32 {
+    std.bytes.load_u32_le(b, at)
+}
+
+@inline
+priv fn half(b: [u8], at: u64) -> f32 {
+    f16_to_f32(rd16(b, at))
+}
+
+/// The eight signs of a grid entry. Seven are stored: an even number of them is negative.
+pub const KSIGNS: [u8; 128] = ksigns()
+
+priv fn ksigns() -> [u8; 128] {
+    let t = [0u8; 128]
+    for i in 0..128u32 {
+        t[i.to_u64()] = (i | (std.u32.popcount(i) & 1) << 7).to_u8()
+    }
+    t
+}
+
+pub const KVALUES_IQ4NL: [i8; 16] = [-127, -104, -83, -65, -49, -35, -22, -10, 1, 13, 25, 38, 53, 69, 89, 113]
+pub const KVALUES_MXFP4: [i8; 16] = [0, 1, 2, 3, 4, 6, 8, 12, 0, -1, -2, -3, -4, -6, -8, -12]
+
+/// Half of the scale 2^(e - 127), because the values in `KVALUES_MXFP4` are doubled.
+pub fn e8m0_half(e: u8) -> f32 {
+    std.f32.from_bits(if e < 2 { 0x0020_0000u32 << e.to_u32() } else { (e.to_u32() - 1) << 23 })
+}
+
+/// The scale of an IQ1_M block hides in the high four bits of four of its bytes.
+pub fn iq1m_scale(b: [u8]) -> f32 {
+    let bits = 0u16
+    for i in 0..4u64 { bits = bits | (b[49 + 2 * i] >> 4).to_u16() << (4 * i).to_u16() }
+    f16_to_f32(bits)
+}
+
+/// Scale and minimum of part `j` of a Q4_K or Q5_K block.
+priv fn scale_min_k4(j: u64, q: [u8]) -> (u8, u8) {
+    if j < 4 {
+        (q[j] & 63, q[j + 4] & 63)
+    } else {
+        (q[j + 4] & 0xF | q[j - 4] >> 6 << 4, q[j + 4] >> 4 | q[j] >> 6 << 4)
+    }
+}
+
+priv fn q4_0(b: [u8], mut y: [f32]) {
+    let d = half(b, 0)
+    let q = b[2..18]
+    for j in 0..16u64 {
+        y[j] = d * ((q[j] & 0xF).to_i32() - 8).to_f32()
+        y[j + 16] = d * ((q[j] >> 4).to_i32() - 8).to_f32()
+    }
+}
+
+priv fn q4_1(b: [u8], mut y: [f32]) {
+    let (d, m) = (half(b, 0), half(b, 2))
+    let q = b[4..20]
+    for j in 0..16u64 {
+        y[j] = d * (q[j] & 0xF).to_f32() + m
+        y[j + 16] = d * (q[j] >> 4).to_f32() + m
+    }
+}
+
+priv fn q5_0(b: [u8], mut y: [f32]) {
+    let d = half(b, 0)
+    let qh = rd32(b, 2)
+    for j in 0..16u64 {
+        let h0 = (qh >> j.to_u32() << 4) & 0x10
+        let h1 = (qh >> (j + 12).to_u32()) & 0x10
+        y[j] = d * (((b[6 + j] & 0xF).to_u32() | h0).to_i32() - 16).to_f32()
+        y[j + 16] = d * (((b[6 + j] >> 4).to_u32() | h1).to_i32() - 16).to_f32()
+    }
+}
+
+priv fn q5_1(b: [u8], mut y: [f32]) {
+    let (d, m) = (half(b, 0), half(b, 2))
+    let qh = rd32(b, 4)
+    for j in 0..16u64 {
+        let h0 = (qh >> j.to_u32() << 4) & 0x10
+        let h1 = (qh >> (j + 12).to_u32()) & 0x10
+        y[j] = d * ((b[8 + j] & 0xF).to_u32() | h0).to_f32() + m
+        y[j + 16] = d * ((b[8 + j] >> 4).to_u32() | h1).to_f32() + m
+    }
+}
+
+priv fn q8_0(b: [u8], mut y: [f32]) {
+    let d = half(b, 0)
+    for j in 0..32u64 { y[j] = d * b[2 + j].to_i8().to_f32() }
+}
+
+priv fn mxfp4(b: [u8], mut y: [f32]) {
+    let d = e8m0_half(b[0])
+    for j in 0..16u64 {
+        y[j] = d * KVALUES_MXFP4[(b[1 + j] & 0xF).to_u64()].to_f32()
+        y[j + 16] = d * KVALUES_MXFP4[(b[1 + j] >> 4).to_u64()].to_f32()
+    }
+}
+
+priv fn q2_k(b: [u8], mut y: [f32]) {
+    let (sc, qs) = (b[0..16], b[16..80])
+    let (d, dmin) = (half(b, 80), half(b, 82))
+    // Part `is` has 16 values: two bits each, from one half of 32 bytes.
+    for is in 0..16u64 {
+        let s = sc[is]
+        let (dl, ml) = (d * (s & 0xF).to_f32(), dmin * (s >> 4).to_f32())
+        let q = qs[is / 8 * 32 + is % 2 * 16..][..16]
+        let shift = (is / 2 % 4 * 2).to_u8()
+        for l in 0..16u64 { y[16 * is + l] = dl * (q[l] >> shift & 3).to_f32() - ml }
+    }
+}
+
+priv fn q3_k(b: [u8], mut y: [f32]) {
+    let (hm, qs) = (b[0..32], b[32..96])
+    let (s0, s1, tmp) = (rd32(b, 96), rd32(b, 100), rd32(b, 104))
+    let d = half(b, 108)
+    let (k1, k2) = (0x0303_0303u32, 0x0F0F_0F0Fu32)
+    let scales = [
+        s0 & k2 | (tmp & k1) << 4,
+        s1 & k2 | (tmp >> 2 & k1) << 4,
+        s0 >> 4 & k2 | (tmp >> 4 & k1) << 4,
+        s1 >> 4 & k2 | (tmp >> 6 & k1) << 4,
+    ]
+    for is in 0..16u64 {
+        let scale = (scales[is / 4] >> (is % 4 * 8).to_u32()).to_u8()
+        let dl = d * (scale.to_i32() - 32).to_f32()
+        let (q, h) = (qs[is / 8 * 32 + is % 2 * 16..][..16], hm[is % 2 * 16..][..16])
+        let (shift, bit) = ((is / 2 % 4 * 2).to_u8(), (is / 2).to_u8())
+        for l in 0..16u64 {
+            // The high bit is stored inverted: 1 means "do not subtract 4".
+            let v = (q[l] >> shift & 3 | (h[l] >> bit & 1) << 2).to_i32() - 4
+            y[16 * is + l] = dl * v.to_f32()
+        }
+    }
+}
+
+priv fn q4_k(b: [u8], mut y: [f32]) {
+    let (d, dmin) = (half(b, 0), half(b, 2))
+    let sc = b[4..16]
+    for j in 0..4u64 {
+        let ((s1, m1), (s2, m2)) = (scale_min_k4(2 * j, sc), scale_min_k4(2 * j + 1, sc))
+        let (d1, mm1) = (d * s1.to_f32(), dmin * m1.to_f32())
+        let (d2, mm2) = (d * s2.to_f32(), dmin * m2.to_f32())
+        let q = b[16 + 32 * j..][..32]
+        for l in 0..32u64 {
+            y[64 * j + l] = d1 * (q[l] & 0xF).to_f32() - mm1
+            y[64 * j + 32 + l] = d2 * (q[l] >> 4).to_f32() - mm2
+        }
+    }
+}
+
+priv fn q5_k(b: [u8], mut y: [f32]) {
+    let (d, dmin) = (half(b, 0), half(b, 2))
+    let (sc, qh) = (b[4..16], b[16..48])
+    for j in 0..4u64 {
+        let ((s1, m1), (s2, m2)) = (scale_min_k4(2 * j, sc), scale_min_k4(2 * j + 1, sc))
+        let (d1, mm1) = (d * s1.to_f32(), dmin * m1.to_f32())
+        let (d2, mm2) = (d * s2.to_f32(), dmin * m2.to_f32())
+        let q = b[48 + 32 * j..][..32]
+        let bit = (2 * j).to_u8()
+        for l in 0..32u64 {
+            let lo = q[l] & 0xF | (qh[l] >> bit & 1) << 4
+            let hi = q[l] >> 4 | (qh[l] >> (bit + 1) & 1) << 4
+            y[64 * j + l] = d1 * lo.to_f32() - mm1
+            y[64 * j + 32 + l] = d2 * hi.to_f32() - mm2
+        }
+    }
+}
+
+priv fn q6_k(b: [u8], mut y: [f32]) {
+    let d = half(b, 208)
+    for n in 0..2u64 {
+        let (ql, qh, sc) = (b[64 * n..][..64], b[128 + 32 * n..][..32], b[192 + 8 * n..][..8])
+        for l in 0..32u64 {
+            let is = l / 16
+            let q1 = (ql[l] & 0xF | (qh[l] & 3) << 4).to_i32() - 32
+            let q2 = (ql[l + 32] & 0xF | (qh[l] >> 2 & 3) << 4).to_i32() - 32
+            let q3 = (ql[l] >> 4 | (qh[l] >> 4 & 3) << 4).to_i32() - 32
+            let q4 = (ql[l + 32] >> 4 | (qh[l] >> 6 & 3) << 4).to_i32() - 32
+            let o = 128 * n
+            y[o + l] = d * sc[is].to_i8().to_f32() * q1.to_f32()
+            y[o + l + 32] = d * sc[is + 2].to_i8().to_f32() * q2.to_f32()
+            y[o + l + 64] = d * sc[is + 4].to_i8().to_f32() * q3.to_f32()
+            y[o + l + 96] = d * sc[is + 6].to_i8().to_f32() * q4.to_f32()
+        }
+    }
+}
+
+priv fn iq4_nl(b: [u8], mut y: [f32]) {
+    let d = half(b, 0)
+    for j in 0..16u64 {
+        y[j] = d * KVALUES_IQ4NL[(b[2 + j] & 0xF).to_u64()].to_f32()
+        y[j + 16] = d * KVALUES_IQ4NL[(b[2 + j] >> 4).to_u64()].to_f32()
+    }
+}
+
+priv fn iq4_xs(b: [u8], mut y: [f32]) {
+    let d = half(b, 0)
+    let sh = rd16(b, 2)
+    let sl = b[4..8]
+    for ib in 0..8u64 {
+        let ls = (sl[ib / 2] >> (ib % 2 * 4).to_u8() & 0xF).to_i32() | (sh >> (2 * ib).to_u16() & 3).to_i32() << 4
+        let dl = d * (ls - 32).to_f32()
+        let q = b[8 + 16 * ib..][..16]
+        for j in 0..16u64 {
+            y[32 * ib + j] = dl * KVALUES_IQ4NL[(q[j] & 0xF).to_u64()].to_f32()
+            y[32 * ib + j + 16] = dl * KVALUES_IQ4NL[(q[j] >> 4).to_u64()].to_f32()
+        }
+    }
+}
+
+/// Eight IQ1 values: two bits each in `g`, then one shift for all of them.
+@inline(always)
+priv fn iq1_entry(g: u16, dl: f32, delta: f32, mut y: [f32]) {
+    for j in 0..8u64 { y[j] = dl * ((g >> (2 * j).to_u16() & 3).to_f32() - 1.0 + delta) }
+}
+
+priv fn iq1_s(b: [u8], mut y: [f32]) {
+    let d = half(b, 0)
+    for ib in 0..8u64 {
+        let qh = rd16(b, 34 + 2 * ib).to_u64()
+        let delta = if qh & 0x8000 != 0 { -0.125 } else { 0.125 }
+        let dl = d * (2 * (qh >> 12 & 7) + 1).to_f32()
+        for l in 0..4u64 {
+            let g = IQ1_PACKED[b[2 + 4 * ib + l].to_u64() | (qh >> (3 * l) & 7) << 8]
+            iq1_entry(g, dl, delta, mut y[32 * ib + 8 * l..][..8])
+        }
+    }
+}
+
+priv fn iq1_m(b: [u8], mut y: [f32]) {
+    let d = iq1m_scale(b)
+    for ib in 0..8u64 {
+        let sc = rd16(b, 48 + ib / 2 * 2).to_u64() >> (ib % 2 * 6)
+        for l in 0..4u64 {
+            let hi = (b[32 + 2 * ib + l / 2] >> (l % 2 * 4).to_u8()).to_u64()
+            let g = IQ1_PACKED[b[4 * ib + l].to_u64() | (hi & 7) << 8]
+            let delta = if hi & 8 != 0 { -0.125 } else { 0.125 }
+            let dl = d * (2 * (sc >> (l / 2 * 3) & 7) + 1).to_f32()
+            iq1_entry(g, dl, delta, mut y[32 * ib + 8 * l..][..8])
+        }
+    }
+}
+
+/// Eight grid values, one byte each in `g`, with their signs in the bits of `s`.
+@inline(always)
+priv fn grid_entry(g: u64, s: u8, db: f32, mut y: [f32]) {
+    for j in 0..8u64 {
+        let sign = if s >> j.to_u8() & 1 != 0 { -1.0 } else { 1.0 }
+        y[j] = db * (g >> (8 * j)).to_u8().to_f32() * sign
+    }
+}
+
+priv fn iq2_xxs(b: [u8], mut y: [f32]) {
+    let d = half(b, 0)
+    for ib in 0..8u64 {
+        let (idx, ss) = (rd32(b, 2 + 8 * ib), rd32(b, 6 + 8 * ib))
+        let db = d * (0.5 + (ss >> 28).to_f32()) * 0.25
+        for l in 0..4u64 {
+            let g = IQ2XXS_GRID[(idx >> (8 * l).to_u32() & 255).to_u64()]
+            let s = KSIGNS[(ss >> (7 * l).to_u32() & 127).to_u64()]
+            grid_entry(g, s, db, mut y[32 * ib + 8 * l..][..8])
+        }
+    }
+}
+
+/// The two scales of 32 values in an IQ2_XS or IQ2_S block.
+priv fn iq2_scales(d: f32, sc: u8) -> [f32; 2] {
+    [d * (0.5 + (sc & 15).to_f32()) * 0.25, d * (0.5 + (sc >> 4).to_f32()) * 0.25]
+}
+
+priv fn iq2_xs(b: [u8], mut y: [f32]) {
+    let d = half(b, 0)
+    for ib in 0..8u64 {
+        let db = iq2_scales(d, b[66 + ib])
+        for l in 0..4u64 {
+            let q = rd16(b, 2 + 2 * (4 * ib + l)).to_u64()
+            grid_entry(IQ2XS_GRID[q & 511], KSIGNS[q >> 9], db[l / 2], mut y[32 * ib + 8 * l..][..8])
+        }
+    }
+}
+
+priv fn iq2_s(b: [u8], mut y: [f32]) {
+    let d = half(b, 0)
+    let (qs, sg, qh, sc) = (b[2..34], b[34..66], b[66..74], b[74..82])
+    for ib in 0..8u64 {
+        let db = iq2_scales(d, sc[ib])
+        for l in 0..4u64 {
+            let g = IQ2S_GRID[qs[4 * ib + l].to_u64() | qh[ib].to_u64() << (8 - 2 * l) & 0x300]
+            grid_entry(g, sg[4 * ib + l], db[l / 2], mut y[32 * ib + 8 * l..][..8])
+        }
+    }
+}
+
+priv fn iq3_xxs(b: [u8], mut y: [f32]) {
+    let d = half(b, 0)
+    let qs = b[2..66]
+    for ib in 0..8u64 {
+        let aux = rd32(b, 66 + 4 * ib)
+        let db = d * (0.5 + (aux >> 28).to_f32()) * 0.5
+        for l in 0..4u64 {
+            let s = KSIGNS[(aux >> (7 * l).to_u32() & 127).to_u64()]
+            let g1 = IQ3XXS_GRID[qs[8 * ib + 2 * l].to_u64()]
+            let g2 = IQ3XXS_GRID[qs[8 * ib + 2 * l + 1].to_u64()]
+            grid_entry(g1.to_u64() | g2.to_u64() << 32, s, db, mut y[32 * ib + 8 * l..][..8])
+        }
+    }
+}
+
+priv fn iq3_s(b: [u8], mut y: [f32]) {
+    let d = half(b, 0)
+    let (qs, qh, sg, sc) = (b[2..66], b[66..74], b[74..106], b[106..110])
+    for ib in 0..8u64 {
+        let nib = sc[ib / 2] >> (ib % 2 * 4).to_u8() & 15
+        let db = d * (1 + 2 * nib.to_i32()).to_f32()
+        for l in 0..4u64 {
+            let h0 = qh[ib].to_u64()
+            let g1 = IQ3S_GRID[qs[8 * ib + 2 * l].to_u64() | h0 << (8 - 2 * l) & 256]
+            let g2 = IQ3S_GRID[qs[8 * ib + 2 * l + 1].to_u64() | h0 << (7 - 2 * l) & 256]
+            grid_entry(g1.to_u64() | g2.to_u64() << 32, sg[4 * ib + l], db, mut y[32 * ib + 8 * l..][..8])
+        }
+    }
+}
+
+/// Why `dequantize` refused, in words for the user.
+pub struct DequantizeError { pub text: str }
+
+/// Decodes the first `n` values of `src` into the start of `out`.
+pub fn dequantize(id: u32, src: [u8], n: u64, mut out: [f32]) fails { DequantizeError } {
+    let .Some(info) = type_info(id) else { fail DequantizeError { text: "unknown type $id" } }
+    let name = info.name
+    if !supported(id) { fail DequantizeError { text: "$name is not supported yet" } }
+    let (len, bytes) = (info.block_len, info.block_bytes)
+    // `out` first: then `n` is small enough for the multiplication.
+    if n % len != 0 || out.len() < n || src.len() < n / len * bytes {
+        fail DequantizeError { text: "$name: bad sizes (n=$n, src=${src.len()}, out=${out.len()})" }
+    }
+    match id {
+        0 => for i in 0..n { out[i] = std.f32.from_bits(rd32(src, 4 * i)) },
+        1 => for i in 0..n { out[i] = half(src, 2 * i) },
+        30 => for i in 0..n { out[i] = bf16_to_f32(rd16(src, 2 * i)) },
+        _ => for i in 0..n / len { block(id, src[i * bytes..][..bytes], mut out[i * len..][..len]) },
+    }
+}
+
+priv fn block(id: u32, b: [u8], mut y: [f32]) {
+    match id {
+        2 => q4_0(b, mut y),
+        3 => q4_1(b, mut y),
+        6 => q5_0(b, mut y),
+        7 => q5_1(b, mut y),
+        8 => q8_0(b, mut y),
+        10 => q2_k(b, mut y),
+        11 => q3_k(b, mut y),
+        12 => q4_k(b, mut y),
+        13 => q5_k(b, mut y),
+        14 => q6_k(b, mut y),
+        16 => iq2_xxs(b, mut y),
+        17 => iq2_xs(b, mut y),
+        18 => iq3_xxs(b, mut y),
+        19 => iq1_s(b, mut y),
+        20 => iq4_nl(b, mut y),
+        21 => iq3_s(b, mut y),
+        22 => iq2_s(b, mut y),
+        23 => iq4_xs(b, mut y),
+        29 => iq1_m(b, mut y),
+        // Only 39 is left: `dequantize` asked `supported`.
+        _ => mxfp4(b, mut y),
+    }
+}
+
+/// What a tensor holds. NaN and infinity count in `non_finite` and nowhere else.
+@derive(Copy)
+pub struct Stats { pub n: u64, pub min: f32, pub max: f32, pub mean: f64, pub std: f64, pub non_finite: u64 }
+
+pub fn stats(v: [f32]) -> Stats {
+    let (min, max) = (std.f32.INFINITY, std.f32.NEG_INFINITY)
+    let (sum, sq) = (0.0f64, 0.0f64)
+    let non_finite = 0u64
+    for x in v {
+        if !std.f32.is_finite(x) {
+            non_finite += 1
+            continue
+        }
+        min = std.f32.min(min, x)
+        max = std.f32.max(max, x)
+        sum += x.to_f64()
+        sq += x.to_f64() * x.to_f64()
+    }
+    let m = std.num.max(v.len() - non_finite, 1).to_f64()
+    let mean = sum / m
+    Stats { n: v.len(), min, max, mean, std: std.f64.sqrt(std.f64.max(sq / m - mean * mean, 0.0)), non_finite }
+}

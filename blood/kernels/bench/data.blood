@@ -1,0 +1,66 @@
+/// The inputs of blood/golden: `rows`, `values` and `random` have the same names there.
+namespace kernels.bench
+
+/// `n` rows with weights for `cols` values. With `tiny`, every fourth block has the smallest scales there are:
+/// numbers of 16 bits without an exponent, or the bytes 0 and 1 of MXFP4. They are too slow for the measurements.
+fn matrix(id: u32, seed: u64, cols: u64, n: u64, tiny: bool) -> Vec<u8> {
+    match quant.type_info(id) {
+        .Some(info) => rows(id, seed, n * cols / info.block_len, info.block_bytes, tiny),
+        .None => [],
+    }
+}
+
+/// Random blocks with scales that are neither huge nor NaN.
+fn rows(id: u32, seed: u64, blocks: u64, bytes: u64, tiny: bool) -> Vec<u8> {
+    let b = random(seed, blocks * bytes)
+    // Where the numbers of 16 bits are that must be small: clears the high bits of the exponent.
+    let small: [u64; 2] = match id {
+        0 => [2, 2],
+        3 | 7 | 12 | 13 => [0, 2],
+        10 => [80, 82],
+        11 => [108, 108],
+        14 => [208, 208],
+        _ => [0, 0],
+    }
+    for i in 0..blocks {
+        let (c, least) = (i * bytes, tiny && i % 4 == 3)
+        match id {
+            29 => {
+                b[c + 55] = b[c + 55] & if least { 0x8F } else { 0xBF }
+                if least { b[c + 53] = b[c + 53] & 0x3F }
+            },
+            39 => b[c] = if least { (i / 4 % 2).to_u8() } else { 100 + (b[c] & 15) },
+            _ => for at in small { b[c + at + 1] = b[c + at + 1] & 0x83 | if least { 0 } else { 0x30 } },
+        }
+    }
+    b
+}
+
+/// Numbers with a sign and a fraction.
+fn values(seed: u64, n: u64) -> Vec<f32> {
+    let b = random(seed, 2 * n)
+    [std.bytes.load_u16_le(b, 2 * i).to_i16().to_f32() * 0.001 for i in 0..n]
+}
+
+fn random(seed: u64, n: u64) -> Vec<u8> {
+    let x = seed
+    let out: Vec<u8> = Vec.with_capacity<u8>(n)
+    for i in 0..n + 16 {
+        x = x ^ x << 13
+        x = x ^ x >> 7
+        x = x ^ x << 17
+        // The first numbers of a small seed are mostly zeros.
+        if i >= 16 { out.push((x >> 32).to_u8()) }
+    }
+    out
+}
+
+const FNV: u64 = 0xcbf2_9ce4_8422_2325
+
+fn fnv(h: u64, bits: u32) -> u64 { (h ^ bits.to_u64()).wrapping_mul(0x100_0000_01b3) }
+
+fn hash(values: [f32]) -> u64 {
+    let h = FNV
+    for v in values { h = fnv(h, v.to_bits()) }
+    h
+}

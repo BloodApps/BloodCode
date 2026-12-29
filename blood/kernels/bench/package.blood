@@ -1,0 +1,7 @@
+Package {
+    name: "kernels.bench"
+    deps: [Dep { name: "kernels", allow_ffi: true }, Dep { name: "kernels.core" }, Dep { name: "quant" }]
+    // For `std.test.TrapChild` in the tests.
+    ffi: .Some { value: Ffi { symbols: [] } }
+    caps: [.Stdio, .Scheduler, .Env, .Fs]
+}

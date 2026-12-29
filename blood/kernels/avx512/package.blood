@@ -1,0 +1,6 @@
+Package {
+    name: "kernels.avx512"
+    deps: [Dep { name: "kernels.core" }]
+    caps: []
+    ffi: Ffi { symbols: ["br_*"] }
+}

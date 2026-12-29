@@ -1,0 +1,9 @@
+Package {
+    name: "kernels"
+    deps: [Dep { name: "kernels.core" }, Dep { name: "quant" }]
+    caps: []
+    ffi: Ffi {
+        symbols: ["br_*"]
+        linux: Link { lib_dirs: ["lib"], libs: ["br_kernels_avx512"] }
+    }
+}

@@ -1,0 +1,138 @@
+namespace quant
+
+test "the type table is the one of the Rust engine" {
+    for want in GOLDEN_TYPES {
+        assert type_info(want.info.id) == .Some(want.info.clone())
+    }
+    let known = [id for id in 0..=255u32 if type_info(id) is .Some(_)]
+    assert known == [t.info.id for t in GOLDEN_TYPES]
+    assert [id for id in 0..=255u32 if supported(id)] == [t.info.id for t in GOLDEN_TYPES if t.supported]
+}
+
+test "conversions of every input match Rust, NaN included" {
+    let (f16, bf16) = (FNV, FNV)
+    for h in 0..65536u32 {
+        f16 = fnv(f16, f16_to_f32(h.to_u16()).to_bits())
+        bf16 = fnv(bf16, bf16_to_f32(h.to_u16()).to_bits())
+    }
+    let (e8m0, signs) = (FNV, FNV)
+    for e in 0..256u32 { e8m0 = fnv(e8m0, e8m0_half(e.to_u8()).to_bits()) }
+    for s in KSIGNS { signs = fnv(signs, s.to_u32()) }
+    assert f16 == GOLDEN_F16
+    assert bf16 == GOLDEN_BF16
+    assert e8m0 == GOLDEN_E8M0_HALF
+    assert signs == GOLDEN_KSIGNS
+}
+
+/// 512 random blocks, one of zeros and one with every bit set, like `blocks` in blood/golden.
+test "every type decodes to the bits of Rust" {
+    for want in GOLDEN_DEQUANTIZE {
+        let info = type_info(want.id).get()?
+        let src = random(want.id.to_u64() + 1, 512 * info.block_bytes)
+        src.resize_u8(513 * info.block_bytes, 0)
+        src.resize_u8(514 * info.block_bytes, 0xFF)
+        let n = 514 * info.block_len
+        let out = Vec.filled<f32>(n, 0.0)
+        dequantize(want.id, src, n, mut out)?
+        let copied = match want.id { 0 | 1 | 30 => true, _ => false }
+        let bits = [if copied { v.to_bits() } else { calculated(v) } for v in out]
+        let hash = FNV
+        for b in bits { hash = fnv(hash, b) }
+        std.test.assert_eq("first values of ${info.name}", bits[..4], want.first)
+        std.test.assert_eq("hash of ${info.name}", hash, want.hash)
+    }
+}
+
+test "wrong types and sizes are refused with the words of Rust" {
+    for case in GOLDEN_REFUSED {
+        let src = Vec.filled<u8>(case.src, 0)
+        let out = Vec.filled<f32>(case.out, 0.0)
+        let text = try { dequantize(case.id, src, case.n, mut out)?; "accepted" } catch { DequantizeError { text } => text }
+        assert text == case.text
+    }
+}
+
+test "nothing decodes to nothing, and spare room stays as it is" {
+    let none: Vec<f32> = []
+    for t in GOLDEN_TYPES { if t.supported { dequantize(t.info.id, [], 0, mut none)? } }
+    let out: [f32; 3] = [7.0, 7.0, 7.0]
+    dequantize(30, [0x80, 0x3F, 0, 0x40, 0, 0x41], 2, mut out)?
+    assert out == [1.0, 2.0, 7.0]
+}
+
+test "stats match Rust and skip NaN and infinity" {
+    let bytes = random(1, 4096)
+    let any = [std.f32.from_bits(std.bytes.load_u32_le(bytes, 4 * i)) for i in 0..1024u64]
+    let small = [b.to_i8().to_f32() * 0.1 for b in random(2, 1000)]
+    assert stats_bits(any) == GOLDEN_STATS_ANY
+    assert stats_bits(small) == GOLDEN_STATS_SMALL
+    assert stats_bits(small[..1]) == GOLDEN_STATS_ONE
+    assert stats_bits([]) == GOLDEN_STATS_NONE
+    assert stats_bits([std.f32.NAN, std.f32.INFINITY, std.f32.NEG_INFINITY]) == GOLDEN_STATS_NON_FINITE
+}
+
+fn stats_bits(v: [f32]) -> StatsBits {
+    let s = stats(v)
+    StatsBits { n: s.n, min: s.min.to_bits(), max: s.max.to_bits(), mean: s.mean.to_bits(), std: s.std.to_bits(), non_finite: s.non_finite }
+}
+
+/// Xorshift. blood/golden has the same.
+fn random(seed: u64, n: u64) -> Vec<u8> {
+    let x = seed
+    let out: Vec<u8> = []
+    for i in 0..n + 16 {
+        x = x ^ x << 13
+        x = x ^ x >> 7
+        x = x ^ x << 17
+        // The first numbers of a small seed are mostly zeros.
+        if i >= 16 { out.push((x >> 32).to_u8()) }
+    }
+    out
+}
+
+/// The bits of a calculated value. Which NaN a calculation returns depends on the CPU, so all become one.
+fn calculated(v: f32) -> u32 {
+    if std.f32.is_nan(v) { 0x7FC0_0000 } else { v.to_bits() }
+}
+
+const FNV: u64 = 0xcbf2_9ce4_8422_2325
+
+fn fnv(h: u64, bits: u32) -> u64 {
+    (h ^ bits.to_u64()).wrapping_mul(0x100_0000_01b3)
+}
+
+// Two IQ1_M blocks and what ggml's dequantize_row_iq1_m makes of them, in eighths of the block scale.
+const SCALE: [f32; 2] = [1.0, -0.33325195]
+const BLOCKS: [u8; 112] = [
+    60, 94, 129, 180, 12, 94, 198, 142, 4, 163, 64, 108, 151, 214, 60, 251, 220, 83, 174, 136, 55, 26, 18, 81, 33, 181, 149, 97, 67, 192, 238, 45, 85,
+    251, 99, 140, 119, 254, 224, 182, 245, 249, 39, 95, 175, 41, 126, 44, 151, 15, 84, 4, 243, 203, 212, 54, 98, 11, 88, 33, 207, 104, 37, 156, 203,
+    238, 2, 7, 255, 205, 116, 100, 171, 247, 187, 125, 106, 37, 230, 191, 162, 148, 137, 13, 107, 144, 242, 86, 198, 70, 233, 240, 110, 110, 90, 5,
+    169, 191, 113, 127, 215, 72, 0, 89, 169, 84, 75, 87, 62, 85, 128, 189,
+]
+const WANT: [i32; 512] = [
+    135, 15, 135, -105, 135, 15, 135, 15, 135, 135, 15, 15, -105, 135, 135, 15, -5, -5, 35, -45, -5, -45, -5, -5, 35, -5, -5, -45, 35, -5, 35, 35,
+    117, -91, 117, 13, 117, 13, -91, 13, 13, 117, 13, -91, -91, -91, 13, 117, 105, -15, 105, -15, -135, -135, 105, -15, 105, 105, 105, -135, -135,
+    105, -135, -135, 81, 9, 81, 81, 81, 9, 9, 81, 9, -63, 9, 9, 9, 9, 81, 81, -5, -5, -45, 35, -5, 35, -45, 35, 35, 35, -5, -5, -5, -45, 35, 35, 3, 3,
+    3, 27, -21, 27, -21, -21, -3, -27, 21, -3, -3, -3, -3, 21, 5, 5, 5, 5, 5, 45, -35, 45, 35, -45, -45, -5, -5, -5, -5, -5, 7, -49, -49, 7, -49, 7,
+    -49, 63, -7, -63, -7, -7, -63, -63, 49, 49, 91, -117, -13, -13, 91, 91, -13, -117, -117, 91, 91, 91, 91, -117, 91, 91, 135, 135, 15, 135, 15, 135,
+    15, 135, 15, 135, 15, 15, 15, 15, 135, -105, -11, -11, 77, -11, -99, 77, -11, 77, 99, 11, 11, 99, 99, 11, 99, 11, -9, -81, 63, -81, -9, 63, -9,
+    63, -9, -81, -81, -81, -81, -9, -81, -9, -5, -45, -5, -5, -5, 35, -5, -45, -35, 45, -35, -35, 45, 45, 45, -35, -7, -7, 49, 49, -7, 49, -63, 49,
+    63, -49, 63, 7, 63, 7, 63, 63, -63, -63, 49, -7, 49, -63, 49, -7, 7, -49, -49, 7, 63, 7, 63, -49,
+    3, 27, -21, 3, -21, -21, 3, 27, -3, -27, 21, -3, -3, -3, -3, -3, -77, 99, 99, 99, 99, 99, -77, 99, 99, 11, 99, 99, 11, 11, 11, 11, -45, 35, 35,
+    35, -45, -45, 35, -45, -5, -5, -45, 35, -45, -45, -5, 35, 5, 5, 5, 5, 5, -35, -35, -35, 35, -45, -5, -45, -5, -5, 35, 35, 49, -7, -63, -7, -7, -7,
+    -7, 49, 7, 63, 7, -49, 63, 7, 7, 63, -27, 21, -3, 21, -3, -3, -27, 21, 3, 3, 27, -21, 27, 3, -21, 27, -11, -99, 77, -99, 77, -11, -99, -11, 11,
+    -77, 11, 11, 99, -77, -77, 99, 7, 7, 7, 7, 7, 63, 63, 7, 7, 7, 7, 7, 7, 7, -49, -49, 91, -13, -117, -13, 91, 91, -13, -117, 91, 91, 91, 91, -13,
+    -13, -117, -13, 105, -135, -15, -15, 105, -15, 105, 105, 105, -15, -15, -135, -15, -135, -15, -15, 9, 81, 9, 9, 81, 9, 9, -63, 81, -63, -63, 9, 9,
+    81, 9, 81, 35, 35, -5, -5, -5, 35, 35, 35, -35, -35, 45, 5, 45, 5, 45, 45, 1, 1, -7, 1, 1, 1, 9, 9, -9, -9, -9, -9, -9, -9, -9, 7, 7, 7, -9, -9,
+    -9, 7, -9, -9, 1, 1, 9, 1, 1, 1, 1, 1, 117, 117, 117, 13, 13, 13, -91, -91, 13, -91, 13, 13, -91, 117, -91, -91, -13, -13, 91, -13, 91, -117, 91,
+    -117, 117, 13, 117, 117, 117, 13, 117, 13,
+]
+
+test "IQ1_M decodes like ggml" {
+    let out = Vec.filled<f32>(512, 0.0)
+    dequantize(29, BLOCKS, 512, mut out)?
+    for i in 0..512u64 {
+        let want = WANT[i].to_f32() * 0.125 * SCALE[i / 256]
+        assert (out[i] - want).abs() < 0.00001
+    }
+}

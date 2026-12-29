@@ -1,53 +1,5 @@
 namespace gguf
 
-/// How a tensor type is stored: `block` elements take `bytes` bytes.
-pub struct TensorType {
-    pub id: u32
-    pub name: str
-    pub block: u64
-    pub bytes: u64
-}
-
-priv const TYPES: [TensorType; 30] = [
-    TensorType { id: 0, name: "F32", block: 1, bytes: 4 },
-    TensorType { id: 1, name: "F16", block: 1, bytes: 2 },
-    TensorType { id: 2, name: "Q4_0", block: 32, bytes: 18 },
-    TensorType { id: 3, name: "Q4_1", block: 32, bytes: 20 },
-    TensorType { id: 6, name: "Q5_0", block: 32, bytes: 22 },
-    TensorType { id: 7, name: "Q5_1", block: 32, bytes: 24 },
-    TensorType { id: 8, name: "Q8_0", block: 32, bytes: 34 },
-    TensorType { id: 9, name: "Q8_1", block: 32, bytes: 36 },
-    TensorType { id: 10, name: "Q2_K", block: 256, bytes: 84 },
-    TensorType { id: 11, name: "Q3_K", block: 256, bytes: 110 },
-    TensorType { id: 12, name: "Q4_K", block: 256, bytes: 144 },
-    TensorType { id: 13, name: "Q5_K", block: 256, bytes: 176 },
-    TensorType { id: 14, name: "Q6_K", block: 256, bytes: 210 },
-    TensorType { id: 15, name: "Q8_K", block: 256, bytes: 292 },
-    TensorType { id: 16, name: "IQ2_XXS", block: 256, bytes: 66 },
-    TensorType { id: 17, name: "IQ2_XS", block: 256, bytes: 74 },
-    TensorType { id: 18, name: "IQ3_XXS", block: 256, bytes: 98 },
-    TensorType { id: 19, name: "IQ1_S", block: 256, bytes: 50 },
-    TensorType { id: 20, name: "IQ4_NL", block: 32, bytes: 18 },
-    TensorType { id: 21, name: "IQ3_S", block: 256, bytes: 110 },
-    TensorType { id: 22, name: "IQ2_S", block: 256, bytes: 82 },
-    TensorType { id: 23, name: "IQ4_XS", block: 256, bytes: 136 },
-    TensorType { id: 24, name: "I8", block: 1, bytes: 1 },
-    TensorType { id: 25, name: "I16", block: 1, bytes: 2 },
-    TensorType { id: 26, name: "I32", block: 1, bytes: 4 },
-    TensorType { id: 27, name: "I64", block: 1, bytes: 8 },
-    TensorType { id: 28, name: "F64", block: 1, bytes: 8 },
-    TensorType { id: 29, name: "IQ1_M", block: 256, bytes: 56 },
-    TensorType { id: 30, name: "BF16", block: 1, bytes: 2 },
-    TensorType { id: 39, name: "MXFP4", block: 32, bytes: 17 },
-]
-
-pub fn type_info(id: u32) -> Option<TensorType> {
-    for t in TYPES {
-        if t.id == id { return .Some(t.clone()) }
-    }
-    .None
-}
-
 /// An entry of the tensor table. [[File.tensor_bytes]] lends its data.
 pub struct Tensor {
     pub name: str
@@ -60,7 +12,7 @@ pub struct Tensor {
 }
 
 pub fn Tensor.type_name(t: Tensor) -> str {
-    match type_info(t.ggml_type) {
+    match quant.type_info(t.ggml_type) {
         .Some(info) => info.name,
         .None => "?",
     }
