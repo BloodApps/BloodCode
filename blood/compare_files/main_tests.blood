@@ -1,4 +1,4 @@
-namespace compare
+namespace compare_files
 
 test "a text keeps every byte" {
     let out = std.bytes.Bytes.new()

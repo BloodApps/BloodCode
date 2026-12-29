@@ -93,6 +93,11 @@ fn quoted(bytes: &[u8]) -> String {
     out
 }
 
+pub fn unicode_version() -> String {
+    let (major, minor, patch) = char::UNICODE_VERSION;
+    format!("{major}.{minor}.{patch}")
+}
+
 /// Writes `blood/tokenizer/letter_cases.blood`.
 pub fn print_letter_cases() {
     let fits = |kind: u32, start: u32, c: u32, category: i8| match kind {
@@ -116,9 +121,8 @@ pub fn print_letter_cases() {
     }
     runs.push(start << 4 | kinds[0]);
 
-    let (major, minor, patch) = char::UNICODE_VERSION;
     println!("namespace tokenizer\n");
-    println!("// Written by `build/bin/reference cases` for Unicode {major}.{minor}.{patch}. Do not edit.\n");
+    println!("// Written by `build/bin/reference cases` for Unicode {}. Do not edit.\n", unicode_version());
     println!("/// Runs of letters, without what is between them. The last hexadecimal digit of an entry is the");
     println!("/// kind, the others are the first letter. Kinds: 0 no case, 1 upper case, 2 lower case, 3 upper and");
     println!("/// lower case in turns, where the first letter is upper case.");

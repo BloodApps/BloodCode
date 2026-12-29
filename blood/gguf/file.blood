@@ -1,6 +1,6 @@
 /// Reads GGUF model files, versions 2 and 3.
 ///
-/// The rules and the errors are those of `engine/src/gguf.rs`. `blood/compare.sh` checks that
+/// The rules and the errors are those of `engine/src/gguf.rs`. `blood/compare-files.sh` checks that
 /// both give the same results.
 namespace gguf
 
@@ -34,7 +34,8 @@ pub struct Entry {
     pub value: Value
 }
 
-/// An open model file. The file stays mapped, so close it with [[File.close]].
+/// An open model file. The file stays mapped, so close it with [[File.close]]. No program may
+/// shorten the file until then: on Linux and macOS, reading the lost part ends our process.
 pub linear struct File {
     pub path: str
     pub version: u32

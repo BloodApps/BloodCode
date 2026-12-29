@@ -28,5 +28,5 @@ for program in $programs; do
   blood build "$program.main" -o "build/bin/$program$exe"
   "build/bin/$program$exe"
 done
-./compare.sh
+./compare-files.sh
 echo "All Blood checks passed"

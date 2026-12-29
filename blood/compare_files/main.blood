@@ -1,10 +1,10 @@
-/// Prints what the Blood code reads from files, so that `blood/compare.sh` can compare it with
-/// `blood/reference/main.rs`. Both print the same text for the same file.
-namespace compare
+/// Prints what the Blood code reads from files, so that `blood/compare-files.sh` can compare it with
+/// `blood/compare_files/reference/main.rs`. Both print the same text for the same file.
+namespace compare_files
 
-priv const USAGE: str = "Usage: compare dump|describe|check|characters|tokens LIST, where LIST is a file with one path per line\n"
+priv const USAGE: str = "Usage: compare_files dump|describe|check|characters|tokens LIST, where LIST is a file with one path per line\n"
 
-pub fn main() -> u8 needs { std.sys.Fs, std.sys.Stdio, std.sys.Env } fails { std.sys.IoError, std.Malformed } {
+pub fn main() -> u8 needs { std.sys.Fs, std.sys.Stdio, std.sys.Env, std.sys.Random } fails { std.sys.IoError, std.Malformed } {
     let args = std.os.args()
     // blood/check.sh runs every program without arguments.
     if args.is_empty() {

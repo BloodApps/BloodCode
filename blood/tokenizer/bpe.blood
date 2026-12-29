@@ -78,7 +78,7 @@ priv fn update(mut j: Joiner, start: u64, t: Tokenizer, chunk: [u8]) {
 }
 
 /// The number of `key`, or [[NEVER]].
-priv fn rank_of(numbers: Map<Vec<u8>, u32>, key: [u8]) -> u32 {
+priv fn rank_of(numbers: std.SecureMap<Vec<u8>, u32>, key: [u8]) -> u32 {
     match numbers.index_of_slice_opt(key) {
         .Some(i) => numbers.values_view()[i],
         .None => NEVER,

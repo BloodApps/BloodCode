@@ -1,6 +1,6 @@
 /// Turns text into the tokens of a model and back.
 ///
-/// The rules and the errors are those of `engine/src/tokenizer.rs`. `blood/compare.sh` checks that
+/// The rules and the errors are those of `engine/src/tokenizer.rs`. `blood/compare-files.sh` checks that
 /// both give the same results.
 namespace tokenizer
 
@@ -24,10 +24,11 @@ pub struct Tokenizer {
     priv bytes: std.bytes.Bytes
     priv ends: Vec<u64>
     /// The tokens that a text can become. For gpt2 a lower number is also a higher priority.
-    priv ranks: Map<Vec<u8>, u32>
-    priv specials: Map<str, u32>
+    // A plain `Map` is slow for keys that are made to collide, and people download models.
+    priv ranks: std.SecureMap<Vec<u8>, u32>
+    priv specials: std.SecureMap<str, u32>
     /// Only for gemma4: the rank of two parts, by [[put_pair]].
-    priv merges: Option<Map<Vec<u8>, u32>>
+    priv merges: Option<std.SecureMap<Vec<u8>, u32>>
     /// Only for gemma4: the token of each single byte, for parts that are no token.
     priv byte_ids: Vec<Option<u32>>
 }
@@ -51,7 +52,7 @@ pub fn pre_of(f: gguf.File) -> Pre fails { Error } {
 }
 
 /// Reads the vocabulary. The file can be closed afterwards.
-pub fn Tokenizer.from_gguf(f: gguf.File) -> Tokenizer fails { Error } {
+pub fn Tokenizer.from_gguf(f: gguf.File) -> Tokenizer needs { std.sys.Random } fails { Error, std.sys.IoError } {
     let is_gemma = (f.str("tokenizer.ggml.model") ?? "") == "gemma4"
     let pre = if is_gemma { Pre.Qwen } else { pre_of(f)? }
     let .Some(tokens) = f.array("tokenizer.ggml.tokens") else { fail Error { message: "vocabulary missing" } }
@@ -60,8 +61,8 @@ pub fn Tokenizer.from_gguf(f: gguf.File) -> Tokenizer fails { Error } {
 
     let bytes = std.bytes.Bytes.new()
     let ends: Vec<u64> = []
-    let ranks: Map<Vec<u8>, u32> = Map.new()
-    let specials: Map<str, u32> = Map.new()
+    let ranks: std.SecureMap<Vec<u8>, u32> = std.SecureMap.new()?
+    let specials: std.SecureMap<str, u32> = std.SecureMap.new()?
     let byte_ids: Vec<Option<u32>> = Vec.filled(256, .None)
     let byte_of = bytes_of_chars()
     let id: u32 = 0
@@ -74,9 +75,9 @@ pub fn Tokenizer.from_gguf(f: gguf.File) -> Tokenizer fails { Error } {
         if !is_gemma && (kind == NORMAL || kind == BYTE) {
             let start = bytes.len()
             push_token(mut bytes, text, byte_of)
-            let _ = ranks.ensure(bytes.view_range(start, bytes.len()).to_vec(), id)
+            add_first(mut ranks, bytes.view_range(start, bytes.len()), id)
         } else if is_gemma && kind == NORMAL {
-            let _ = ranks.ensure(std.bytes.of_str(text), id)
+            add_first(mut ranks, text, id)
             // Blood 0.0.26 takes the result of `replace` on a view for a view, too.
             let own = text.to_owned()
             bytes.push_str(own.replace(SPACE, " "))
@@ -90,7 +91,7 @@ pub fn Tokenizer.from_gguf(f: gguf.File) -> Tokenizer fails { Error } {
         ends.push(bytes.len())
         id += 1
     }
-    let merges: Option<Map<Vec<u8>, u32>> = if is_gemma { .Some(read_merges(f)) } else { .None }
+    let merges: Option<std.SecureMap<Vec<u8>, u32>> = if is_gemma { .Some(read_merges(f)?) } else { .None }
     let .Some(eos) = f.u64("tokenizer.ggml.eos_token_id") else { fail Error { message: "eos token id missing" } }
     Tokenizer { eos: eos.to_u32(), pre, bytes, ends, ranks, specials, merges, byte_ids }
 }
@@ -132,8 +133,8 @@ priv fn byte_token(text: str) -> Option<u8> {
 }
 
 /// The two texts of each merge have a space between them.
-priv fn read_merges(f: gguf.File) -> Map<Vec<u8>, u32> {
-    let merges: Map<Vec<u8>, u32> = Map.new()
+priv fn read_merges(f: gguf.File) -> std.SecureMap<Vec<u8>, u32> needs { std.sys.Random } fails { std.sys.IoError } {
+    let merges: std.SecureMap<Vec<u8>, u32> = std.SecureMap.new()?
     let .Some(array) = f.array("tokenizer.ggml.merges") else { return merges }
     let items = f.items(array)
     let rank: u32 = 0
@@ -143,12 +144,17 @@ priv fn read_merges(f: gguf.File) -> Map<Vec<u8>, u32> {
             if (try text.find(" ")).ok() is .Some(space) {
                 let key: Vec<u8> = []
                 put_pair(mut key, bytes[0..space], bytes[space + 1..bytes.len()])
-                let _ = merges.ensure(key, rank)
+                add_first(mut merges, key, rank)
             }
         }
         rank += 1
     }
     merges
+}
+
+/// If a key is there twice, the first number counts.
+priv fn add_first(mut numbers: std.SecureMap<Vec<u8>, u32>, key: [u8], number: u32) {
+    if numbers.index_of_slice_opt(key).is_none() { numbers.insert(key.to_vec(), number) }
 }
 
 /// Writes the key of two parts. No text has the byte between them.

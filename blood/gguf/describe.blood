@@ -34,14 +34,15 @@ pub fn describe(m: Model) -> str {
     let meta = m.meta()
     for e in meta.kv { out.push("${padded(e.key, 52)} ${brief(meta, e.value)}\n") }
 
-    let groups: Map<str, Group> = Map.new()
+    // Not a `Map`: that is slow for names that are made to collide.
+    let groups: std.BTreeMap<str, Group> = std.BTreeMap.new()
     let types: Map<str, Size> = Map.new()
     for f in m.shards {
         for t in f.tensors {
             let kind = t.type_name()
             let size = Size { bytes: t.n_bytes, elements: t.n_elements }
             let pattern = layer_pattern(t.name)
-            let g = groups.take_or(pattern, Group { types: kind.clone(), dims: t.dims.clone() })
+            let g = groups.remove(pattern) ?? Group { types: kind.clone(), dims: t.dims.clone() }
             g.count += 1
             g.size = plus(g.size, size)
             if !g.types.contains(kind) { g.types.push("/$kind") }
@@ -52,10 +53,7 @@ pub fn describe(m: Model) -> str {
     }
 
     out.push("\n== tensors (${groups.len()} patterns) ==\n")
-    let patterns = groups.keys()
-    patterns.sort()
-    for pattern in patterns {
-        let Some(g) = groups.get_view(pattern) else { continue }
+    while groups.pop_first() is .Some((pattern, g)) {
         out.push("${padded(pattern, 44)} ${padded(g.types, 12)} ${padded("[${list(g.dims)}]", 26)} x${padded("${g.count}", 4)}")
         out.push(" ${billions(g.size.bytes, 9)} GB  ${fixed(g.size.bytes.to_f64() * 8.0 / g.size.elements.to_f64(), 2, 6)} bpw\n")
     }

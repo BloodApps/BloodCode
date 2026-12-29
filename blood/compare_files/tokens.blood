@@ -1,4 +1,4 @@
-namespace compare
+namespace compare_files
 
 /// A splitting rule and its name.
 priv struct Rule {
@@ -43,7 +43,7 @@ priv fn characters(mut out: std.bytes.Bytes, rule: str) {
 }
 
 /// The texts and tokens to try are in the file itself, or in `texts.gguf`.
-priv fn tokens(mut out: std.bytes.Bytes, path: str) needs { std.sys.Fs } {
+priv fn tokens(mut out: std.bytes.Bytes, path: str) needs { std.sys.Fs, std.sys.Random } {
     try {
         let f = gguf.File.open(path)?
         defer f.close()
@@ -85,6 +85,7 @@ priv fn tokens(mut out: std.bytes.Bytes, path: str) needs { std.sys.Fs } {
     } catch {
         gguf.Error { kind, message } => put_error(mut out, path, gguf.Error { kind, message }),
         tokenizer.Error { message } => out.push_str("error: $message\n"),
+        std.sys.IoError { kind, .. } => out.push_str("error: ${kind.message()}\n"),
     }
 }
 

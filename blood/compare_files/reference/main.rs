@@ -1,16 +1,16 @@
-//! The Rust side of `blood/compare.sh`: runs the original code of the engine and prints the same
-//! text as `blood/compare/main.blood`. `make` also writes the test files for both.
+//! The Rust side of `blood/compare-files.sh`: runs the original code of the engine and prints the same
+//! text as `blood/compare_files/main.blood`. `make` also writes the test files for both.
 #![allow(dead_code)]
 
-#[path = "../../engine/src/catalog.rs"]
+#[path = "../../../engine/src/catalog.rs"]
 mod catalog;
-#[path = "../../engine/src/gguf.rs"]
+#[path = "../../../engine/src/gguf.rs"]
 mod gguf;
-#[path = "../../engine/src/json.rs"]
+#[path = "../../../engine/src/json.rs"]
 mod json;
-#[path = "../../engine/src/local.rs"]
+#[path = "../../../engine/src/local.rs"]
 mod local;
-#[path = "../../engine/src/tokenizer.rs"]
+#[path = "../../../engine/src/tokenizer.rs"]
 mod tokenizer;
 
 mod files;
@@ -34,9 +34,9 @@ mod runtime {
 
 /// The tokenizer needs only the category of a character from the system. On Windows the engine asks
 /// ICU, which gives other answers than posix.rs. The Blood code gives those of posix.rs on every
-/// system, so compare.sh copies the function from there to this file, for Windows, too.
+/// system, so compare-files.sh copies the function from there to this file, for Windows, too.
 mod os {
-    include!("../build/category.rs");
+    include!("../../build/category.rs");
 }
 
 use gguf::{Gguf, Model, Value};
@@ -49,8 +49,9 @@ fn main() {
     let (command, list) = match args[..] {
         ["make", dir] => return files::make(dir),
         ["cases"] => return tokens::print_letter_cases(),
+        ["unicode"] => return println!("{}", tokens::unicode_version()),
         [command, list] => (command, std::fs::read_to_string(list).expect("the list cannot be read")),
-        _ => panic!("usage: reference dump|describe|check|characters|tokens LIST, reference make DIR, or reference cases"),
+        _ => panic!("usage: reference dump|describe|check|characters|tokens LIST, reference make DIR, reference cases, or reference unicode"),
     };
     let mut stdout = std::io::stdout().lock();
     for path in list.lines() {

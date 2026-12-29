@@ -1,5 +1,5 @@
 Workspace {
-    members: ["engine", "cli", "window", "gguf", "tokenizer", "compare"]
+    members: ["engine", "cli", "window", "gguf", "tokenizer", "compare_files"]
     // Blood refuses to run in any other version. setup.sh reads this line, too.
     toolchain: "0.0.26"
 }

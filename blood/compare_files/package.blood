@@ -1,0 +1,8 @@
+Package {
+    name: "compare_files"
+    caps: [.Fs, .Stdio, .Env, .Random]
+    deps: [
+        Dep { name: "gguf", caps: [.Fs] }
+        Dep { name: "tokenizer", caps: [.Fs, .Random] }
+    ]
+}

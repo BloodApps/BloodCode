@@ -21,7 +21,7 @@ priv fn put_strings(mut b: std.bytes.Bytes, key: str, items: [str]) {
 
 /// Reads a vocabulary from a file in memory. The end token is number 1.
 priv fn made(model: str, pre: str, tokens: [Token], merges: [str]) -> Tokenizer fails { Error, gguf.Error, std.sys.IoError } {
-    provide { std.sys.MemFs } {
+    provide { std.sys.MemFs, std.sys.Random.Fixed } {
         let b = std.bytes.Bytes.new()
         b.push_str("GGUF")
         b.push_u32_le(3)
