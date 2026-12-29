@@ -35,7 +35,9 @@ if [ "$(cat build/deps/.installed 2>/dev/null)" != "$want" ]; then
 !/pkg/ui/web/
 !*_tests.blood
 END
-    # Git checks the content against the commit id.
+    # Git checks the content against the commit id. Give up when the download stands still, also in checkout.
+    git config http.lowSpeedLimit 1000
+    git config http.lowSpeedTime 60
     git fetch -q --depth 1 --filter=blob:none https://github.com/anomalyco/blood "$commit"
     git -c advice.detachedHead=false checkout -q "$commit"
     git apply --directory=pkg/ui ../../ui-patch/ui.patch || { echo "blood/ui-patch/ui.patch does not fit this version of ui" >&2; exit 1; }
@@ -53,8 +55,10 @@ missing() { ! pkg-config --exists wayland-client xcb xcb-randr xkbcommon freetyp
 if missing || { [ "${CI:-}" = true ] && ! pkg-config --exists xcb-imdkit; }; then
   # GitHub sets CI. Nobody else gets packages installed without asking.
   if [ "${CI:-}" = true ]; then
-    sudo apt-get update -qq >&2
-    sudo apt-get install -qq -y $packages clang-19 lld-19 unzip pkg-config xvfb weston xdotool xclip mesa-vulkan-drivers fonts-inter fonts-noto-core fonts-noto-cjk fonts-noto-color-emoji >&2
+    # A download that hangs must not keep the job waiting for hours. -q leaves a trace in the log.
+    apt() { sudo timeout 300 apt-get -q -o Acquire::Retries=3 "$@" >&2; }
+    apt update || apt update
+    apt install -y $packages clang-19 lld-19 unzip pkg-config xvfb weston xdotool xclip mesa-vulkan-drivers fonts-inter fonts-noto-core fonts-noto-cjk fonts-noto-color-emoji
   else
     echo "The window needs development packages:
   Ubuntu, Debian: sudo apt install $packages clang-19 lld-19 unzip pkg-config
@@ -67,7 +71,7 @@ pkg-config --exists xcb-imdkit || echo "Without libxcb-imdkit-dev (Arch: xcb-imd
 if [ ! -f "build/wgpu-$wgpu/.installed" ]; then
   echo "Installing wgpu-native $wgpu" >&2
   tmp="$(mktemp -d)"; trap 'rm -rf "$tmp"' EXIT
-  curl -fsSL --retry 3 -o "$tmp/w.zip" "https://github.com/gfx-rs/wgpu-native/releases/download/v$wgpu/wgpu-linux-x86_64-release.zip"
+  curl -fsSL --retry 3 --speed-limit 1000 --speed-time 60 -o "$tmp/w.zip" "https://github.com/gfx-rs/wgpu-native/releases/download/v$wgpu/wgpu-linux-x86_64-release.zip"
   sum=$(hash < "$tmp/w.zip")
   [ "${sum%% *}" = "$wgpu_sha256" ] || { echo "wgpu-native does not match its checksum in blood/ui.sh" >&2; exit 1; }
   rm -rf build/wgpu-*; mkdir -p "build/wgpu-$wgpu"
