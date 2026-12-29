@@ -217,21 +217,22 @@
       <h2 id="blood-title">Next: BloodRunner in Blood</h2>
       <div class="move">
         <div>
-          <p class="lead">Blood is a programming language, and the name fits. We plan to rewrite BloodRunner in it, part by part, and to develop it further there.</p>
-          <p>In Blood, a function declares its effects, and the program notices many uses of freed memory while it runs. There is no garbage collector.</p>
-          <p>Our first test programs already open a window and calculate through Vulkan, both on Linux. The red window here shows what the code behind it does.</p>
-          <p><a href="https://github.com/jkindrix/blood">Blood on GitHub</a></p>
+          <p class="lead">All apps of BloodApps are meant to be written in Blood, a programming language with a fitting name. BloodRunner began in TypeScript and Rust, so we plan to rewrite it part by part.</p>
+          <p>Blood compiles to native code. It checks the use of memory before the program runs and needs no garbage collector. Each function lists the services it uses, such as files or the clock, so a test can replace them.</p>
+          <p>It also has its own library for windows, buttons and text, drawn by the graphics card. The code here is part of an example from Blood, and the window in front is a drawing of what it makes.</p>
+          <p><a href="https://blood-lang.org/">Website of Blood</a><br><a href="https://github.com/anomalyco/blood">Blood on GitHub</a></p>
         </div>
         <div class="lifted">
           <div class="pane source">
-            <pre class="excerpt" tabindex="0" aria-label="Part of a test program in Blood"><code>for i in 0..60 {
-    sdl.SDL_PumpEvents();
-    sdl.SDL_SetRenderDrawColor(r, 150, 0, 20, 255);
-    sdl.SDL_RenderClear(r);
-    sdl.SDL_RenderPresent(r);
-    sdl.SDL_Delay(50);
-}</code></pre>
-            <div class="window" aria-hidden="true"><span>BloodRunner in Blood</span></div>
+            <pre class="excerpt" tabindex="0" aria-label="Parts of an example program in Blood"><code>v.row("head", ui.Box { align: .Center }) { mut v =&gt;
+    v.text("title", "Release checklist", title)
+    v.space()
+    v.text("count", "${done} of 4", muted)
+}
+ui.kit.progress_bar(mut v, "bar", progress, 0.0, .Dark)
+
+ui.kit.button(mut v, "publish", label, btn, .Dark, .Publish)</code></pre>
+            <div class="window" aria-hidden="true"><span><b>Release checklist</b> 4 of 4</span><i></i><em>Publish</em></div>
           </div>
         </div>
       </div>
@@ -244,7 +245,7 @@
           <tr><th scope="row">Programs for the graphics card</th><td>GLSL</td><td>GLSL</td></tr>
         </tbody>
       </table></div>
-      <p>No part of the app is written in Blood yet. The language is a young research project by another developer, and its compiler only builds for Linux so far. The current app stays while we work on the new one.</p>
+      <p>No part of the app is written in Blood yet. Blood is made by another team and is still an early test version. It runs on Linux and Macs with Apple Silicon, and Windows support is experimental. The current app stays while we work on the new one.</p>
     </div>
   </section>
 
@@ -324,7 +325,7 @@
       <details><summary>What is Adrenaline?</summary><p>A way to answer faster. A small model guesses a few tokens ahead, and the big model checks them in one pass. DeepSeek gets much faster this way but less accurate, so you can turn it off.</p></details>
       <details><summary>How is it different from Ollama and LM Studio?</summary><p>Those apps run many models on many kinds of hardware. BloodRunner supports only a few, and concentrates on Mixture-of-Experts models on graphics cards with little memory.</p></details>
       <details><summary>Can the AI damage my files?</summary><p>With tools on, it can. The default mode does not ask before it edits files or runs commands. Choose <b>Ask first</b> under the message box to approve edits, commands and clicks on web pages.</p></details>
-      <details><summary>Is BloodRunner written in Blood?</summary><p>Not yet. The app is TypeScript and the engine is Rust. A rewrite <a href="#blood">in the language Blood</a> is planned.</p></details>
+      <details><summary>Is BloodRunner written in Blood?</summary><p>Not yet. The app is TypeScript and the engine is Rust. A rewrite <a href="#blood">in the language Blood</a> is planned, as for all apps of BloodApps.</p></details>
       <details><summary>Is it the same as LocalMaxxer?</summary><p>No. It is an independent project that is <a href="#origin">based on LocalMaxxer 0.3.0</a>. You can install both next to each other.</p></details>
     </div>
     <p><a href="https://github.com/BloodApps/BloodRunner/blob/main/docs/faq.md">More questions and answers</a></p>

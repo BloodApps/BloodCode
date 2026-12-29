@@ -199,15 +199,17 @@ select { display: block; width: 100%; min-width: min(18rem, 100%); height: 3rem;
 .tables { margin-block: 1.5rem; }
 caption { padding: 1.5rem 0 0.25rem; text-align: left; font-weight: 700; }
 
-/* The planned rewrite in the language Blood. The window has the color that the code behind it draws. */
+/* The planned rewrite in the language Blood. The window shows what the code behind it draws. */
 main > .blood { margin-top: clamp(5rem, 9vw, 8rem); padding-block: clamp(3.5rem, 7vw, 6rem); }
 .blood h2 { font-size: clamp(min(2.6rem, 11vw), 8vw, 6.5rem); line-height: 0.94; }
 .move { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr); align-items: center; gap: 1rem 4rem; }
 .move .lifted { height: auto; padding-block: 2rem 4rem; }
 .source { width: min(86%, 33rem); aspect-ratio: 1.35; background: var(--dark); box-shadow: 0.9rem 0.9rem 0 #6d0716; transform: rotateX(28deg) rotateY(-10deg) rotateZ(-8deg); }
-.source pre { margin: 0; padding: 6% 5%; background: none; font-size: clamp(0.62rem, 1.2vw, 0.95rem); color: #fff; }
-.window { --z: 4rem; position: absolute; right: 4%; bottom: -7%; width: 46%; aspect-ratio: 1.6; border-radius: 0.5rem; background: rgb(150 0 20); box-shadow: -1.5rem 1.5rem 1.4rem #0007; transform: translateZ(calc(var(--z) * var(--up))); }
-.window span { display: block; padding: 0.5em 0.7em; border-radius: 0.5rem 0.5rem 0 0; background: var(--text); color: var(--vein); font-weight: 700; font-size: clamp(0.68rem, 1.1vw, 0.85rem); line-height: 1.2; white-space: nowrap; }
+.source pre { margin: 0; padding: 6% 5%; background: none; font-size: clamp(0.57rem, 1.12vw, 0.87rem); color: #fff; }
+.window { --z: 4rem; position: absolute; right: 4%; bottom: -12%; display: grid; align-content: center; gap: 0.9em; width: 52%; aspect-ratio: 1.9; padding: 0 1.3em; border-radius: 0.6rem; background: #2c2a29; color: #fff; font-size: clamp(0.68rem, 1.1vw, 0.9rem); line-height: 1.2; white-space: nowrap; box-shadow: -1.5rem 1.5rem 1.4rem #0007; transform: translateZ(calc(var(--z) * var(--up))); }
+.window span { display: flex; justify-content: space-between; }
+.window i { height: 0.4em; border-radius: 1em; background: var(--blood); }
+.window em { padding: 0.65em; border-radius: 0.6em; background: #fff; color: #141413; font-style: normal; font-weight: 650; text-align: center; }
 .scroll { margin-top: 2rem; overflow-x: auto; }
 .plan th, .plan td { border-color: #fff8; }
 .plan thead th { color: #fff; }
@@ -300,6 +302,6 @@ footer p:first-child a { display: inline; margin: 0; }
   .tilt .shot, .pane, .film svg, .pictures svg, .day path { animation: none; }
   .day path { stroke-dasharray: none; }
   .part, .part b { color: #2a060d; }
-  .pane, .part, .window, .window span, .steps li, .steps li:nth-child(4), pre, .code { background: none; border: 1px solid; box-shadow: none; }
-  .steps li b, .steps li:nth-child(4) b, .source pre { color: inherit; }
+  .pane, .part, .window, .steps li, .steps li:nth-child(4), pre, .code { background: none; border: 1px solid; box-shadow: none; }
+  .steps li b, .steps li:nth-child(4) b, .source pre, .window { color: inherit; }
 }
