@@ -1,0 +1,152 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>BloodRunner: run large AI models on your own PC</title>
+<meta name="description" content="BloodRunner is an open source desktop app that runs large Mixture-of-Experts models such as Qwen 4 and DeepSeek on ordinary PCs.">
+<meta name="theme-color" content="#d0112b">
+<link rel="canonical" href="https://jonathansigg.github.io/BloodRunner/">
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="img/touch-icon.png">
+<link rel="stylesheet" href="style.css">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="BloodRunner">
+<meta property="og:title" content="BloodRunner: run large AI models on your own PC">
+<meta property="og:description" content="An open source desktop app for large Mixture-of-Experts models, with a local API and a command line.">
+<meta property="og:url" content="https://jonathansigg.github.io/BloodRunner/">
+<meta property="og:image" content="https://jonathansigg.github.io/BloodRunner/img/og.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="The BloodRunner drop next to the words: Run large AI models on the PC you have.">
+<meta name="twitter:card" content="summary_large_image">
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+
+<div class="field">
+  <header class="bar wrap">
+    <a class="brand" href="./"><svg viewBox="0 0 64 64" width="30" height="30" aria-hidden="true"><rect x="2" y="2" width="60" height="60" rx="14" fill="#141413"/><path fill="#fff" d="M46 10C49 20 53 28 53 36.5A15.5 15.5 0 0 1 22 37.5C22 27 38 21 46 10ZM10 27H20V32H10ZM13 37H18V42H13ZM10 47H22V52H10Z"/></svg>BloodRunner</a>
+    <nav aria-label="Main">
+      <a href="#how">How it works</a>
+      <a href="#api">Local API</a>
+      <a href="#build">Build</a>
+      <a href="#contribute">Contribute</a>
+    </nav>
+  </header>
+
+  <section class="hero wrap" aria-labelledby="title">
+    <div class="hero-text">
+      <h1 id="title">Run large AI models on the PC you have</h1>
+      <p>BloodRunner is an open source desktop app for Mixture-of-Experts models such as Qwen 4 and DeepSeek. The model runs on your own computer.</p>
+      <div class="actions">
+        <a class="btn btn-dark" href="https://github.com/jonathansigg/BloodRunner">View on GitHub</a>
+        <a class="btn btn-line" href="#contribute">Contribute</a>
+      </div>
+      <p class="status">There is no release yet. For now, you <a href="#build">build it from source</a>.</p>
+    </div>
+    <figure class="drop">
+      <svg viewBox="8 8 47 46" role="img" aria-label="A drop filled with small discs. About one disc in twelve is lit."><path fill="#141413" d="M46 10C49 20 53 28 53 36.5A15.5 15.5 0 0 1 22 37.5C22 27 38 21 46 10Z"/><path fill="#141413" d="M10 27H20V32H10ZM13 37H18V42H13ZM10 47H22V52H10Z"/><path class="idle" d="M44.51 14.21a.6.6 0 1 0 1.2 0a.6.6 0 1 0-1.2 0M42.08 15.61a.6.6 0 1 0 1.2 0a.6.6 0 1 0-1.2 0M43.70 15.61a.6.6 0 1 0 1.2 0a.6.6 0 1 0-1.2 0M45.32 15.61a.6.6 0 1 0 1.2 0a.6.6 0 1 0-1.2 0M41.27 17.01a.6.6 0 1 0 1.2 0a.6.6 0 1 0-1.2 0M42.89 17.01a.6.6 0 1 0 1.2 0a.6.6 0 1 0-1.2 0M44.51 17.01a.6.6 0 1 0 1.2 0a.6.6 0 1 0-1.2 0M46.13 17.01a.6.6 0 1 0 1.2 0a.6.6 0 1 0-1.2 0M38.84 18.42a.6.6 0 1 0 1.2 0a.6.6 0 1 0-1.2 0M40.46 18.42a.6.6 0 1 0 1.2 0a.6.6 0 1 0-1.2 0M42.08 18.42a.6.6 0 1 0 1.2 0a.6.6 0 1 0-1.2 0M43.70 18.42a.6.6 0 1 0 1.2 0a.6.6 0 1 0-1.2 0M45.32 18.42a.6.6 0 1 0 1.2 0a.6.6 0 1 0-1.2 0M46.94 18.42a.6.6 0 1 0 1.2 0a.6.6 0 1 0-1.2 0M38.03 19.82a.6.6 0 1 0 1.2 0a.6.6 0 1 0-1.2 0M39.65 19.82a.6.6 0 1 0 1.2 0a.6.6 0 1 0-1.2 0M41.27 19.82a.6.6 0 1 0 1.2 0a.6.6 0 1 0-1.2 0M42.89 19.82a.6.6 0 1 0 1.2 0a.6.6 0 1 0-1.2 0M44.51 19.82a.6.6 0 1 0 1.2 0a.6.6 0 1 0-1.2 0M46.13 19.82a.6.6 0 1 0 1.2 0a.6.6 0 1 0-1.2 0M35.60 21.22a.6.6 0 1 0 1.2 0a.6.6 0 1 0-1.2 0M37.22 21.22a.6.6 0 1 0 1.2 0a.6.6 0 1 0-1.2 0M38.84 21.22a.6.6 0 1 0 1.2 0a.6.6 0 1 0-1.2 0M40.46 21.22a.6.6 0 1 0 1.2 0a.6.6 0 1 0-1.2 0M42.08 21.22a.6.6 0 1 0 1.2 0a.6.6 0 1 0-1.2 0M43.70 21.22a.6.6 0 1 0 1.2 0a.6.6 0 1 0-1.2 0M45.32 21.22a.6.6 0 1 0 1.2 0a.6.6 0 1 0-1.2 0M46.94 21.22a.6.6 0 1 0 1.2 0a.6.6 0 1 0-1.2 0M34.79 22.63a.6.6 0 1 0 1.2 0a.6.6 0 1 0-1.2 0M36.41 22.63a.6.6 0 1 0 1.2 0a.6.6 0 1 0-1.2 0M38.03 22.63a.6.6 0 1 0 1.2 0a.6.6 0 1 0-1.2 0M39.65 22.63a.6.6 0 1 0 1.2 0a.6.6 0 1 0-1.2 0M41.27 22.63a.6.6 0 1 0 1.2 0a.6.6 0 1 0-1.2 0M42.89 22.63a.6.6 0 1 0 1.2 0a.6.6 0 1 0-1.2 0M44.51 22.63a.6.6 0 1 0 1.2 0a.6.6 0 1 0-1.2 0M46.13 22.63a.6.6 0 1 0 1.2 0a.6.6 0 1 0-1.2 0M47.75 22.63a.6.6 0 1 0 1.2 0a.6.6 0 1 0-1.2 0M32.36 24.03a.6.6 0 1 0 1.2 0a.6.6 0 1 0-1.2 0M33.98 24.03a.6.6 0 1 0 1.2 0a.6.6 0 1 0-1.2 0M35.60 24.03a.6.6 0 1 0 1.2 0a.6.6 0 1 0-1.2 0M37.22 24.03a.6.6 0 1 0 1.2 0a.6.6 0 1 0-1.2 0M38.84 24.03a.6.6 0 1 0 1.2 0a.6.6 0 1 0-1.2 0M40.46 24.03a.6.6 0 1 0 1.2 0a.6.6 0 1 0-1.2 0M42.08 24.03a.6.6 0 1 0 1.2 0a.6.6 0 1 0-1.2 0M43.70 24.03a.6.6 0 1 0 1.2 0a.6.6 0 1 0-1.2 0M45.32 24.03a.6.6 0 1 0 1.2 0a.6.6 0 1 0-1.2 0M46.94 24.03a.6.6 0 1 0 1.2 0a.6.6 0 1 0-1.2 0M48.56 24.03a.6.6 0 1 0 1.2 0a.6.6 0 1 0-1.2 0M31.55 25.43a.6.6 0 1 0 1.2 0a.6.6 0 1 0-1.2 0M33.17 25.43a.6.6 0 1 0 1.2 0a.6.6 0 1 0-1.2 0M34.79 25.43a.6.6 0 1 0 1.2 0a.6.6 0 1 0-1.2 0M36.41 25.43a.6.6 0 1 0 1.2 0a.6.6 0 1 0-1.2 0M38.03 25.43a.6.6 0 1 0 1.2 0a.6.6 0 1 0-1.2 0M39.65 25.43a.6.6 0 1 0 1.2 0a.6.6 0 1 0-1.2 0M41.27 25.43a.6.6 0 1 0 1.2 0a.6.6 0 1 0-1.2 0M42.89 25.43a.6.6 0 1 0 1.2 0a.6.6 0 1 0-1.2 0M44.51 25.43a.6.6 0 1 0 1.2 0a.6.6 0 1 0-1.2 0M46.13 25.43a.6.6 0 1 0 1.2 0a.6.6 0 1 0-1.2 0M47.75 25.43a.6.6 0 1 0 1.2 0a.6.6 0 1 0-1.2 0M49.37 25.43a.6.6 0 1 0 1.2 0a.6.6 0 1 0-1.2 0M29.12 26.84a.6.6 0 1 0 1.2 0a.6.6 0 1 0-1.2 0M30.74 26.84a.6.6 0 1 0 1.2 0a.6.6 0 1 0-1.2 0M32.36 26.84a.6.6 0 1 0 1.2 0a.6.6 0 1 0-1.2 0M33.98 26.84a.6.6 0 1 0 1.2 0a.6.6 0 1 0-1.2 0M35.60 26.84a.6.6 0 1 0 1.2 0a.6.6 0 1 0-1.2 0M37.22 26.84a.6.6 0 1 0 1.2 0a.6.6 0 1 0-1.2 0M38.84 26.84a.6.6 0 1 0 1.2 0a.6.6 0 1 0-1.2 0M40.46 26.84a.6.6 0 1 0 1.2 0a.6.6 0 1 0-1.2 0M42.08 26.84a.6.6 0 1 0 1.2 0a.6.6 0 1 0-1.2 0M43.70 26.84a.6.6 0 1 0 1.2 0a.6.6 0 1 0-1.2 0M45.32 26.84a.6.6 0 1 0 1.2 0a.6.6 0 1 0-1.2 0M46.94 26.84a.6.6 0 1 0 1.2 0a.6.6 0 1 0-1.2 0M48.56 26.84a.6.6 0 1 0 1.2 0a.6.6 0 1 0-1.2 0M28.31 28.24a.6.6 0 1 0 1.2 0a.6.6 0 1 0-1.2 0M29.93 28.24a.6.6 0 1 0 1.2 0a.6.6 0 1 0-1.2 0M31.55 28.24a.6.6 0 1 0 1.2 0a.6.6 0 1 0-1.2 0M33.17 28.24a.6.6 0 1 0 1.2 0a.6.6 0 1 0-1.2 0M34.79 28.24a.6.6 0 1 0 1.2 0a.6.6 0 1 0-1.2 0M36.41 28.24a.6.6 0 1 0 1.2 0a.6.6 0 1 0-1.2 0M38.03 28.24a.6.6 0 1 0 1.2 0a.6.6 0 1 0-1.2 0M39.65 28.24a.6.6 0 1 0 1.2 0a.6.6 0 1 0-1.2 0M41.27 28.24a.6.6 0 1 0 1.2 0a.6.6 0 1 0-1.2 0M42.89 28.24a.6.6 0 1 0 1.2 0a.6.6 0 1 0-1.2 0M44.51 28.24a.6.6 0 1 0 1.2 0a.6.6 0 1 0-1.2 0M46.13 28.24a.6.6 0 1 0 1.2 0a.6.6 0 1 0-1.2 0M47.75 28.24a.6.6 0 1 0 1.2 0a.6.6 0 1 0-1.2 0M49.37 28.24a.6.6 0 1 0 1.2 0a.6.6 0 1 0-1.2 0M25.88 29.64a.6.6 0 1 0 1.2 0a.6.6 0 1 0-1.2 0M27.50 29.64a.6.6 0 1 0 1.2 0a.6.6 0 1 0-1.2 0M29.12 29.64a.6.6 0 1 0 1.2 0a.6.6 0 1 0-1.2 0M30.74 29.64a.6.6 0 1 0 1.2 0a.6.6 0 1 0-1.2 0M32.36 29.64a.6.6 0 1 0 1.2 0a.6.6 0 1 0-1.2 0M33.98 29.64a.6.6 0 1 0 1.2 0a.6.6 0 1 0-1.2 0M35.60 29.64a.6.6 0 1 0 1.2 0a.6.6 0 1 0-1.2 0M37.22 29.64a.6.6 0 1 0 1.2 0a.6.6 0 1 0-1.2 0M38.84 29.64a.6.6 0 1 0 1.2 0a.6.6 0 1 0-1.2 0M40.46 29.64a.6.6 0 1 0 1.2 0a.6.6 0 1 0-1.2 0M42.08 29.64a.6.6 0 1 0 1.2 0a.6.6 0 1 0-1.2 0M43.70 29.64a.6.6 0 1 0 1.2 0a.6.6 0 1 0-1.2 0M45.32 29.64a.6.6 0 1 0 1.2 0a.6.6 0 1 0-1.2 0M46.94 29.64a.6.6 0 1 0 1.2 0a.6.6 0 1 0-1.2 0M48.56 29.64a.6.6 0 1 0 1.2 0a.6.6 0 1 0-1.2 0M50.18 29.64a.6.6 0 1 0 1.2 0a.6.6 0 1 0-1.2 0M25.07 31.04a.6.6 0 1 0 1.2 0a.6.6 0 1 0-1.2 0M26.69 31.04a.6.6 0 1 0 1.2 0a.6.6 0 1 0-1.2 0M28.31 31.04a.6.6 0 1 0 1.2 0a.6.6 0 1 0-1.2 0M29.93 31.04a.6.6 0 1 0 1.2 0a.6.6 0 1 0-1.2 0M31.55 31.04a.6.6 0 1 0 1.2 0a.6.6 0 1 0-1.2 0M33.17 31.04a.6.6 0 1 0 1.2 0a.6.6 0 1 0-1.2 0M34.79 31.04a.6.6 0 1 0 1.2 0a.6.6 0 1 0-1.2 0M36.41 31.04a.6.6 0 1 0 1.2 0a.6.6 0 1 0-1.2 0M38.03 31.04a.6.6 0 1 0 1.2 0a.6.6 0 1 0-1.2 0M39.65 31.04a.6.6 0 1 0 1.2 0a.6.6 0 1 0-1.2 0M41.27 31.04a.6.6 0 1 0 1.2 0a.6.6 0 1 0-1.2 0M42.89 31.04a.6.6 0 1 0 1.2 0a.6.6 0 1 0-1.2 0M44.51 31.04a.6.6 0 1 0 1.2 0a.6.6 0 1 0-1.2 0M46.13 31.04a.6.6 0 1 0 1.2 0a.6.6 0 1 0-1.2 0M47.75 31.04a.6.6 0 1 0 1.2 0a.6.6 0 1 0-1.2 0M49.37 31.04a.6.6 0 1 0 1.2 0a.6.6 0 1 0-1.2 0M24.26 32.45a.6.6 0 1 0 1.2 0a.6.6 0 1 0-1.2 0M25.88 32.45a.6.6 0 1 0 1.2 0a.6.6 0 1 0-1.2 0M27.50 32.45a.6.6 0 1 0 1.2 0a.6.6 0 1 0-1.2 0M29.12 32.45a.6.6 0 1 0 1.2 0a.6.6 0 1 0-1.2 0M30.74 32.45a.6.6 0 1 0 1.2 0a.6.6 0 1 0-1.2 0M32.36 32.45a.6.6 0 1 0 1.2 0a.6.6 0 1 0-1.2 0M33.98 32.45a.6.6 0 1 0 1.2 0a.6.6 0 1 0-1.2 0M35.60 32.45a.6.6 0 1 0 1.2 0a.6.6 0 1 0-1.2 0M37.22 32.45a.6.6 0 1 0 1.2 0a.6.6 0 1 0-1.2 0M38.84 32.45a.6.6 0 1 0 1.2 0a.6.6 0 1 0-1.2 0M40.46 32.45a.6.6 0 1 0 1.2 0a.6.6 0 1 0-1.2 0M42.08 32.45a.6.6 0 1 0 1.2 0a.6.6 0 1 0-1.2 0M43.70 32.45a.6.6 0 1 0 1.2 0a.6.6 0 1 0-1.2 0M45.32 32.45a.6.6 0 1 0 1.2 0a.6.6 0 1 0-1.2 0M46.94 32.45a.6.6 0 1 0 1.2 0a.6.6 0 1 0-1.2 0M48.56 32.45a.6.6 0 1 0 1.2 0a.6.6 0 1 0-1.2 0M50.18 32.45a.6.6 0 1 0 1.2 0a.6.6 0 1 0-1.2 0M23.45 33.85a.6.6 0 1 0 1.2 0a.6.6 0 1 0-1.2 0M25.07 33.85a.6.6 0 1 0 1.2 0a.6.6 0 1 0-1.2 0M26.69 33.85a.6.6 0 1 0 1.2 0a.6.6 0 1 0-1.2 0M28.31 33.85a.6.6 0 1 0 1.2 0a.6.6 0 1 0-1.2 0M29.93 33.85a.6.6 0 1 0 1.2 0a.6.6 0 1 0-1.2 0M31.55 33.85a.6.6 0 1 0 1.2 0a.6.6 0 1 0-1.2 0M33.17 33.85a.6.6 0 1 0 1.2 0a.6.6 0 1 0-1.2 0M34.79 33.85a.6.6 0 1 0 1.2 0a.6.6 0 1 0-1.2 0M36.41 33.85a.6.6 0 1 0 1.2 0a.6.6 0 1 0-1.2 0M38.03 33.85a.6.6 0 1 0 1.2 0a.6.6 0 1 0-1.2 0M39.65 33.85a.6.6 0 1 0 1.2 0a.6.6 0 1 0-1.2 0M41.27 33.85a.6.6 0 1 0 1.2 0a.6.6 0 1 0-1.2 0M42.89 33.85a.6.6 0 1 0 1.2 0a.6.6 0 1 0-1.2 0M44.51 33.85a.6.6 0 1 0 1.2 0a.6.6 0 1 0-1.2 0M46.13 33.85a.6.6 0 1 0 1.2 0a.6.6 0 1 0-1.2 0M47.75 33.85a.6.6 0 1 0 1.2 0a.6.6 0 1 0-1.2 0M49.37 33.85a.6.6 0 1 0 1.2 0a.6.6 0 1 0-1.2 0M50.99 33.85a.6.6 0 1 0 1.2 0a.6.6 0 1 0-1.2 0M24.26 35.25a.6.6 0 1 0 1.2 0a.6.6 0 1 0-1.2 0M25.88 35.25a.6.6 0 1 0 1.2 0a.6.6 0 1 0-1.2 0M27.50 35.25a.6.6 0 1 0 1.2 0a.6.6 0 1 0-1.2 0M29.12 35.25a.6.6 0 1 0 1.2 0a.6.6 0 1 0-1.2 0M30.74 35.25a.6.6 0 1 0 1.2 0a.6.6 0 1 0-1.2 0M32.36 35.25a.6.6 0 1 0 1.2 0a.6.6 0 1 0-1.2 0M33.98 35.25a.6.6 0 1 0 1.2 0a.6.6 0 1 0-1.2 0M35.60 35.25a.6.6 0 1 0 1.2 0a.6.6 0 1 0-1.2 0M37.22 35.25a.6.6 0 1 0 1.2 0a.6.6 0 1 0-1.2 0M38.84 35.25a.6.6 0 1 0 1.2 0a.6.6 0 1 0-1.2 0M40.46 35.25a.6.6 0 1 0 1.2 0a.6.6 0 1 0-1.2 0M42.08 35.25a.6.6 0 1 0 1.2 0a.6.6 0 1 0-1.2 0M43.70 35.25a.6.6 0 1 0 1.2 0a.6.6 0 1 0-1.2 0M45.32 35.25a.6.6 0 1 0 1.2 0a.6.6 0 1 0-1.2 0M46.94 35.25a.6.6 0 1 0 1.2 0a.6.6 0 1 0-1.2 0M48.56 35.25a.6.6 0 1 0 1.2 0a.6.6 0 1 0-1.2 0M50.18 35.25a.6.6 0 1 0 1.2 0a.6.6 0 1 0-1.2 0M23.45 36.66a.6.6 0 1 0 1.2 0a.6.6 0 1 0-1.2 0M25.07 36.66a.6.6 0 1 0 1.2 0a.6.6 0 1 0-1.2 0M26.69 36.66a.6.6 0 1 0 1.2 0a.6.6 0 1 0-1.2 0M28.31 36.66a.6.6 0 1 0 1.2 0a.6.6 0 1 0-1.2 0M29.93 36.66a.6.6 0 1 0 1.2 0a.6.6 0 1 0-1.2 0M31.55 36.66a.6.6 0 1 0 1.2 0a.6.6 0 1 0-1.2 0M33.17 36.66a.6.6 0 1 0 1.2 0a.6.6 0 1 0-1.2 0M34.79 36.66a.6.6 0 1 0 1.2 0a.6.6 0 1 0-1.2 0M36.41 36.66a.6.6 0 1 0 1.2 0a.6.6 0 1 0-1.2 0M38.03 36.66a.6.6 0 1 0 1.2 0a.6.6 0 1 0-1.2 0M39.65 36.66a.6.6 0 1 0 1.2 0a.6.6 0 1 0-1.2 0M41.27 36.66a.6.6 0 1 0 1.2 0a.6.6 0 1 0-1.2 0M42.89 36.66a.6.6 0 1 0 1.2 0a.6.6 0 1 0-1.2 0M44.51 36.66a.6.6 0 1 0 1.2 0a.6.6 0 1 0-1.2 0M46.13 36.66a.6.6 0 1 0 1.2 0a.6.6 0 1 0-1.2 0M47.75 36.66a.6.6 0 1 0 1.2 0a.6.6 0 1 0-1.2 0M49.37 36.66a.6.6 0 1 0 1.2 0a.6.6 0 1 0-1.2 0M50.99 36.66a.6.6 0 1 0 1.2 0a.6.6 0 1 0-1.2 0M22.64 38.06a.6.6 0 1 0 1.2 0a.6.6 0 1 0-1.2 0M24.26 38.06a.6.6 0 1 0 1.2 0a.6.6 0 1 0-1.2 0M25.88 38.06a.6.6 0 1 0 1.2 0a.6.6 0 1 0-1.2 0M27.50 38.06a.6.6 0 1 0 1.2 0a.6.6 0 1 0-1.2 0M29.12 38.06a.6.6 0 1 0 1.2 0a.6.6 0 1 0-1.2 0M30.74 38.06a.6.6 0 1 0 1.2 0a.6.6 0 1 0-1.2 0M32.36 38.06a.6.6 0 1 0 1.2 0a.6.6 0 1 0-1.2 0M33.98 38.06a.6.6 0 1 0 1.2 0a.6.6 0 1 0-1.2 0M35.60 38.06a.6.6 0 1 0 1.2 0a.6.6 0 1 0-1.2 0M37.22 38.06a.6.6 0 1 0 1.2 0a.6.6 0 1 0-1.2 0M38.84 38.06a.6.6 0 1 0 1.2 0a.6.6 0 1 0-1.2 0M40.46 38.06a.6.6 0 1 0 1.2 0a.6.6 0 1 0-1.2 0M42.08 38.06a.6.6 0 1 0 1.2 0a.6.6 0 1 0-1.2 0M43.70 38.06a.6.6 0 1 0 1.2 0a.6.6 0 1 0-1.2 0M45.32 38.06a.6.6 0 1 0 1.2 0a.6.6 0 1 0-1.2 0M46.94 38.06a.6.6 0 1 0 1.2 0a.6.6 0 1 0-1.2 0M48.56 38.06a.6.6 0 1 0 1.2 0a.6.6 0 1 0-1.2 0M50.18 38.06a.6.6 0 1 0 1.2 0a.6.6 0 1 0-1.2 0M23.45 39.46a.6.6 0 1 0 1.2 0a.6.6 0 1 0-1.2 0M25.07 39.46a.6.6 0 1 0 1.2 0a.6.6 0 1 0-1.2 0M26.69 39.46a.6.6 0 1 0 1.2 0a.6.6 0 1 0-1.2 0M28.31 39.46a.6.6 0 1 0 1.2 0a.6.6 0 1 0-1.2 0M29.93 39.46a.6.6 0 1 0 1.2 0a.6.6 0 1 0-1.2 0M31.55 39.46a.6.6 0 1 0 1.2 0a.6.6 0 1 0-1.2 0M33.17 39.46a.6.6 0 1 0 1.2 0a.6.6 0 1 0-1.2 0M34.79 39.46a.6.6 0 1 0 1.2 0a.6.6 0 1 0-1.2 0M36.41 39.46a.6.6 0 1 0 1.2 0a.6.6 0 1 0-1.2 0M38.03 39.46a.6.6 0 1 0 1.2 0a.6.6 0 1 0-1.2 0M39.65 39.46a.6.6 0 1 0 1.2 0a.6.6 0 1 0-1.2 0M41.27 39.46a.6.6 0 1 0 1.2 0a.6.6 0 1 0-1.2 0M42.89 39.46a.6.6 0 1 0 1.2 0a.6.6 0 1 0-1.2 0M44.51 39.46a.6.6 0 1 0 1.2 0a.6.6 0 1 0-1.2 0M46.13 39.46a.6.6 0 1 0 1.2 0a.6.6 0 1 0-1.2 0M47.75 39.46a.6.6 0 1 0 1.2 0a.6.6 0 1 0-1.2 0M49.37 39.46a.6.6 0 1 0 1.2 0a.6.6 0 1 0-1.2 0M50.99 39.46a.6.6 0 1 0 1.2 0a.6.6 0 1 0-1.2 0M24.26 40.86a.6.6 0 1 0 1.2 0a.6.6 0 1 0-1.2 0M25.88 40.86a.6.6 0 1 0 1.2 0a.6.6 0 1 0-1.2 0M27.50 40.86a.6.6 0 1 0 1.2 0a.6.6 0 1 0-1.2 0M29.12 40.86a.6.6 0 1 0 1.2 0a.6.6 0 1 0-1.2 0M30.74 40.86a.6.6 0 1 0 1.2 0a.6.6 0 1 0-1.2 0M32.36 40.86a.6.6 0 1 0 1.2 0a.6.6 0 1 0-1.2 0M33.98 40.86a.6.6 0 1 0 1.2 0a.6.6 0 1 0-1.2 0M35.60 40.86a.6.6 0 1 0 1.2 0a.6.6 0 1 0-1.2 0M37.22 40.86a.6.6 0 1 0 1.2 0a.6.6 0 1 0-1.2 0M38.84 40.86a.6.6 0 1 0 1.2 0a.6.6 0 1 0-1.2 0M40.46 40.86a.6.6 0 1 0 1.2 0a.6.6 0 1 0-1.2 0M42.08 40.86a.6.6 0 1 0 1.2 0a.6.6 0 1 0-1.2 0M43.70 40.86a.6.6 0 1 0 1.2 0a.6.6 0 1 0-1.2 0M45.32 40.86a.6.6 0 1 0 1.2 0a.6.6 0 1 0-1.2 0M46.94 40.86a.6.6 0 1 0 1.2 0a.6.6 0 1 0-1.2 0M48.56 40.86a.6.6 0 1 0 1.2 0a.6.6 0 1 0-1.2 0M50.18 40.86a.6.6 0 1 0 1.2 0a.6.6 0 1 0-1.2 0M23.45 42.27a.6.6 0 1 0 1.2 0a.6.6 0 1 0-1.2 0M25.07 42.27a.6.6 0 1 0 1.2 0a.6.6 0 1 0-1.2 0M26.69 42.27a.6.6 0 1 0 1.2 0a.6.6 0 1 0-1.2 0M28.31 42.27a.6.6 0 1 0 1.2 0a.6.6 0 1 0-1.2 0M29.93 42.27a.6.6 0 1 0 1.2 0a.6.6 0 1 0-1.2 0M31.55 42.27a.6.6 0 1 0 1.2 0a.6.6 0 1 0-1.2 0M33.17 42.27a.6.6 0 1 0 1.2 0a.6.6 0 1 0-1.2 0M34.79 42.27a.6.6 0 1 0 1.2 0a.6.6 0 1 0-1.2 0M36.41 42.27a.6.6 0 1 0 1.2 0a.6.6 0 1 0-1.2 0M38.03 42.27a.6.6 0 1 0 1.2 0a.6.6 0 1 0-1.2 0M39.65 42.27a.6.6 0 1 0 1.2 0a.6.6 0 1 0-1.2 0M41.27 42.27a.6.6 0 1 0 1.2 0a.6.6 0 1 0-1.2 0M42.89 42.27a.6.6 0 1 0 1.2 0a.6.6 0 1 0-1.2 0M44.51 42.27a.6.6 0 1 0 1.2 0a.6.6 0 1 0-1.2 0M46.13 42.27a.6.6 0 1 0 1.2 0a.6.6 0 1 0-1.2 0M47.75 42.27a.6.6 0 1 0 1.2 0a.6.6 0 1 0-1.2 0M49.37 42.27a.6.6 0 1 0 1.2 0a.6.6 0 1 0-1.2 0M24.26 43.67a.6.6 0 1 0 1.2 0a.6.6 0 1 0-1.2 0M25.88 43.67a.6.6 0 1 0 1.2 0a.6.6 0 1 0-1.2 0M27.50 43.67a.6.6 0 1 0 1.2 0a.6.6 0 1 0-1.2 0M29.12 43.67a.6.6 0 1 0 1.2 0a.6.6 0 1 0-1.2 0M30.74 43.67a.6.6 0 1 0 1.2 0a.6.6 0 1 0-1.2 0M32.36 43.67a.6.6 0 1 0 1.2 0a.6.6 0 1 0-1.2 0M33.98 43.67a.6.6 0 1 0 1.2 0a.6.6 0 1 0-1.2 0M35.60 43.67a.6.6 0 1 0 1.2 0a.6.6 0 1 0-1.2 0M37.22 43.67a.6.6 0 1 0 1.2 0a.6.6 0 1 0-1.2 0M38.84 43.67a.6.6 0 1 0 1.2 0a.6.6 0 1 0-1.2 0M40.46 43.67a.6.6 0 1 0 1.2 0a.6.6 0 1 0-1.2 0M42.08 43.67a.6.6 0 1 0 1.2 0a.6.6 0 1 0-1.2 0M43.70 43.67a.6.6 0 1 0 1.2 0a.6.6 0 1 0-1.2 0M45.32 43.67a.6.6 0 1 0 1.2 0a.6.6 0 1 0-1.2 0M46.94 43.67a.6.6 0 1 0 1.2 0a.6.6 0 1 0-1.2 0M48.56 43.67a.6.6 0 1 0 1.2 0a.6.6 0 1 0-1.2 0M25.07 45.07a.6.6 0 1 0 1.2 0a.6.6 0 1 0-1.2 0M26.69 45.07a.6.6 0 1 0 1.2 0a.6.6 0 1 0-1.2 0M28.31 45.07a.6.6 0 1 0 1.2 0a.6.6 0 1 0-1.2 0M29.93 45.07a.6.6 0 1 0 1.2 0a.6.6 0 1 0-1.2 0M31.55 45.07a.6.6 0 1 0 1.2 0a.6.6 0 1 0-1.2 0M33.17 45.07a.6.6 0 1 0 1.2 0a.6.6 0 1 0-1.2 0M34.79 45.07a.6.6 0 1 0 1.2 0a.6.6 0 1 0-1.2 0M36.41 45.07a.6.6 0 1 0 1.2 0a.6.6 0 1 0-1.2 0M38.03 45.07a.6.6 0 1 0 1.2 0a.6.6 0 1 0-1.2 0M39.65 45.07a.6.6 0 1 0 1.2 0a.6.6 0 1 0-1.2 0M41.27 45.07a.6.6 0 1 0 1.2 0a.6.6 0 1 0-1.2 0M42.89 45.07a.6.6 0 1 0 1.2 0a.6.6 0 1 0-1.2 0M44.51 45.07a.6.6 0 1 0 1.2 0a.6.6 0 1 0-1.2 0M46.13 45.07a.6.6 0 1 0 1.2 0a.6.6 0 1 0-1.2 0M47.75 45.07a.6.6 0 1 0 1.2 0a.6.6 0 1 0-1.2 0M27.50 46.48a.6.6 0 1 0 1.2 0a.6.6 0 1 0-1.2 0M29.12 46.48a.6.6 0 1 0 1.2 0a.6.6 0 1 0-1.2 0M30.74 46.48a.6.6 0 1 0 1.2 0a.6.6 0 1 0-1.2 0M32.36 46.48a.6.6 0 1 0 1.2 0a.6.6 0 1 0-1.2 0M33.98 46.48a.6.6 0 1 0 1.2 0a.6.6 0 1 0-1.2 0M35.60 46.48a.6.6 0 1 0 1.2 0a.6.6 0 1 0-1.2 0M37.22 46.48a.6.6 0 1 0 1.2 0a.6.6 0 1 0-1.2 0M38.84 46.48a.6.6 0 1 0 1.2 0a.6.6 0 1 0-1.2 0M40.46 46.48a.6.6 0 1 0 1.2 0a.6.6 0 1 0-1.2 0M42.08 46.48a.6.6 0 1 0 1.2 0a.6.6 0 1 0-1.2 0M43.70 46.48a.6.6 0 1 0 1.2 0a.6.6 0 1 0-1.2 0M45.32 46.48a.6.6 0 1 0 1.2 0a.6.6 0 1 0-1.2 0M46.94 46.48a.6.6 0 1 0 1.2 0a.6.6 0 1 0-1.2 0M28.31 47.88a.6.6 0 1 0 1.2 0a.6.6 0 1 0-1.2 0M29.93 47.88a.6.6 0 1 0 1.2 0a.6.6 0 1 0-1.2 0M31.55 47.88a.6.6 0 1 0 1.2 0a.6.6 0 1 0-1.2 0M33.17 47.88a.6.6 0 1 0 1.2 0a.6.6 0 1 0-1.2 0M34.79 47.88a.6.6 0 1 0 1.2 0a.6.6 0 1 0-1.2 0M36.41 47.88a.6.6 0 1 0 1.2 0a.6.6 0 1 0-1.2 0M38.03 47.88a.6.6 0 1 0 1.2 0a.6.6 0 1 0-1.2 0M39.65 47.88a.6.6 0 1 0 1.2 0a.6.6 0 1 0-1.2 0M41.27 47.88a.6.6 0 1 0 1.2 0a.6.6 0 1 0-1.2 0M42.89 47.88a.6.6 0 1 0 1.2 0a.6.6 0 1 0-1.2 0M44.51 47.88a.6.6 0 1 0 1.2 0a.6.6 0 1 0-1.2 0M46.13 47.88a.6.6 0 1 0 1.2 0a.6.6 0 1 0-1.2 0M30.74 49.28a.6.6 0 1 0 1.2 0a.6.6 0 1 0-1.2 0M32.36 49.28a.6.6 0 1 0 1.2 0a.6.6 0 1 0-1.2 0M33.98 49.28a.6.6 0 1 0 1.2 0a.6.6 0 1 0-1.2 0M35.60 49.28a.6.6 0 1 0 1.2 0a.6.6 0 1 0-1.2 0M37.22 49.28a.6.6 0 1 0 1.2 0a.6.6 0 1 0-1.2 0M38.84 49.28a.6.6 0 1 0 1.2 0a.6.6 0 1 0-1.2 0M40.46 49.28a.6.6 0 1 0 1.2 0a.6.6 0 1 0-1.2 0M42.08 49.28a.6.6 0 1 0 1.2 0a.6.6 0 1 0-1.2 0M43.70 49.28a.6.6 0 1 0 1.2 0a.6.6 0 1 0-1.2 0M33.17 50.68a.6.6 0 1 0 1.2 0a.6.6 0 1 0-1.2 0M34.79 50.68a.6.6 0 1 0 1.2 0a.6.6 0 1 0-1.2 0M36.41 50.68a.6.6 0 1 0 1.2 0a.6.6 0 1 0-1.2 0M38.03 50.68a.6.6 0 1 0 1.2 0a.6.6 0 1 0-1.2 0M39.65 50.68a.6.6 0 1 0 1.2 0a.6.6 0 1 0-1.2 0M41.27 50.68a.6.6 0 1 0 1.2 0a.6.6 0 1 0-1.2 0"/><path class="lit lit-1" d="M45.32 35.25a.6.6 0 1 0 1.2 0a.6.6 0 1 0-1.2 0M41.27 25.43a.6.6 0 1 0 1.2 0a.6.6 0 1 0-1.2 0M25.07 45.07a.6.6 0 1 0 1.2 0a.6.6 0 1 0-1.2 0M29.93 47.88a.6.6 0 1 0 1.2 0a.6.6 0 1 0-1.2 0M46.94 32.45a.6.6 0 1 0 1.2 0a.6.6 0 1 0-1.2 0M40.46 18.42a.6.6 0 1 0 1.2 0a.6.6 0 1 0-1.2 0M44.51 28.24a.6.6 0 1 0 1.2 0a.6.6 0 1 0-1.2 0M29.93 28.24a.6.6 0 1 0 1.2 0a.6.6 0 1 0-1.2 0M38.03 45.07a.6.6 0 1 0 1.2 0a.6.6 0 1 0-1.2 0M27.50 40.86a.6.6 0 1 0 1.2 0a.6.6 0 1 0-1.2 0M25.07 42.27a.6.6 0 1 0 1.2 0a.6.6 0 1 0-1.2 0M44.51 22.63a.6.6 0 1 0 1.2 0a.6.6 0 1 0-1.2 0M44.51 42.27a.6.6 0 1 0 1.2 0a.6.6 0 1 0-1.2 0M26.69 31.04a.6.6 0 1 0 1.2 0a.6.6 0 1 0-1.2 0M24.26 32.45a.6.6 0 1 0 1.2 0a.6.6 0 1 0-1.2 0M32.36 40.86a.6.6 0 1 0 1.2 0a.6.6 0 1 0-1.2 0M37.22 26.84a.6.6 0 1 0 1.2 0a.6.6 0 1 0-1.2 0M47.75 22.63a.6.6 0 1 0 1.2 0a.6.6 0 1 0-1.2 0M37.22 40.86a.6.6 0 1 0 1.2 0a.6.6 0 1 0-1.2 0M46.94 40.86a.6.6 0 1 0 1.2 0a.6.6 0 1 0-1.2 0M30.74 35.25a.6.6 0 1 0 1.2 0a.6.6 0 1 0-1.2 0M29.93 39.46a.6.6 0 1 0 1.2 0a.6.6 0 1 0-1.2 0M46.13 25.43a.6.6 0 1 0 1.2 0a.6.6 0 1 0-1.2 0M42.08 32.45a.6.6 0 1 0 1.2 0a.6.6 0 1 0-1.2 0M39.65 42.27a.6.6 0 1 0 1.2 0a.6.6 0 1 0-1.2 0M37.22 24.03a.6.6 0 1 0 1.2 0a.6.6 0 1 0-1.2 0M34.79 25.43a.6.6 0 1 0 1.2 0a.6.6 0 1 0-1.2 0M47.75 36.66a.6.6 0 1 0 1.2 0a.6.6 0 1 0-1.2 0"/><path class="lit lit-2" d="M43.70 35.25a.6.6 0 1 0 1.2 0a.6.6 0 1 0-1.2 0M38.84 18.42a.6.6 0 1 0 1.2 0a.6.6 0 1 0-1.2 0M45.32 26.84a.6.6 0 1 0 1.2 0a.6.6 0 1 0-1.2 0M41.27 17.01a.6.6 0 1 0 1.2 0a.6.6 0 1 0-1.2 0M28.31 47.88a.6.6 0 1 0 1.2 0a.6.6 0 1 0-1.2 0M46.13 39.46a.6.6 0 1 0 1.2 0a.6.6 0 1 0-1.2 0M30.74 49.28a.6.6 0 1 0 1.2 0a.6.6 0 1 0-1.2 0M46.94 21.22a.6.6 0 1 0 1.2 0a.6.6 0 1 0-1.2 0M38.03 39.46a.6.6 0 1 0 1.2 0a.6.6 0 1 0-1.2 0M32.36 35.25a.6.6 0 1 0 1.2 0a.6.6 0 1 0-1.2 0M46.13 17.01a.6.6 0 1 0 1.2 0a.6.6 0 1 0-1.2 0M35.60 49.28a.6.6 0 1 0 1.2 0a.6.6 0 1 0-1.2 0M47.75 25.43a.6.6 0 1 0 1.2 0a.6.6 0 1 0-1.2 0M38.03 33.85a.6.6 0 1 0 1.2 0a.6.6 0 1 0-1.2 0M29.12 38.06a.6.6 0 1 0 1.2 0a.6.6 0 1 0-1.2 0M46.13 45.07a.6.6 0 1 0 1.2 0a.6.6 0 1 0-1.2 0M38.03 31.04a.6.6 0 1 0 1.2 0a.6.6 0 1 0-1.2 0M49.37 28.24a.6.6 0 1 0 1.2 0a.6.6 0 1 0-1.2 0M33.17 28.24a.6.6 0 1 0 1.2 0a.6.6 0 1 0-1.2 0M42.08 40.86a.6.6 0 1 0 1.2 0a.6.6 0 1 0-1.2 0M45.32 32.45a.6.6 0 1 0 1.2 0a.6.6 0 1 0-1.2 0M25.88 32.45a.6.6 0 1 0 1.2 0a.6.6 0 1 0-1.2 0M31.55 39.46a.6.6 0 1 0 1.2 0a.6.6 0 1 0-1.2 0M38.84 21.22a.6.6 0 1 0 1.2 0a.6.6 0 1 0-1.2 0M28.31 33.85a.6.6 0 1 0 1.2 0a.6.6 0 1 0-1.2 0M47.75 31.04a.6.6 0 1 0 1.2 0a.6.6 0 1 0-1.2 0M49.37 39.46a.6.6 0 1 0 1.2 0a.6.6 0 1 0-1.2 0M33.98 32.45a.6.6 0 1 0 1.2 0a.6.6 0 1 0-1.2 0"/><path class="lit lit-3" d="M44.51 36.66a.6.6 0 1 0 1.2 0a.6.6 0 1 0-1.2 0M44.51 25.43a.6.6 0 1 0 1.2 0a.6.6 0 1 0-1.2 0M31.55 33.85a.6.6 0 1 0 1.2 0a.6.6 0 1 0-1.2 0M38.84 35.25a.6.6 0 1 0 1.2 0a.6.6 0 1 0-1.2 0M48.56 24.03a.6.6 0 1 0 1.2 0a.6.6 0 1 0-1.2 0M45.32 18.42a.6.6 0 1 0 1.2 0a.6.6 0 1 0-1.2 0M46.94 43.67a.6.6 0 1 0 1.2 0a.6.6 0 1 0-1.2 0M31.55 28.24a.6.6 0 1 0 1.2 0a.6.6 0 1 0-1.2 0M37.22 49.28a.6.6 0 1 0 1.2 0a.6.6 0 1 0-1.2 0M42.89 39.46a.6.6 0 1 0 1.2 0a.6.6 0 1 0-1.2 0M50.18 38.06a.6.6 0 1 0 1.2 0a.6.6 0 1 0-1.2 0M40.46 38.06a.6.6 0 1 0 1.2 0a.6.6 0 1 0-1.2 0M40.46 43.67a.6.6 0 1 0 1.2 0a.6.6 0 1 0-1.2 0M47.75 28.24a.6.6 0 1 0 1.2 0a.6.6 0 1 0-1.2 0M48.56 32.45a.6.6 0 1 0 1.2 0a.6.6 0 1 0-1.2 0M23.45 39.46a.6.6 0 1 0 1.2 0a.6.6 0 1 0-1.2 0M36.41 25.43a.6.6 0 1 0 1.2 0a.6.6 0 1 0-1.2 0M39.65 47.88a.6.6 0 1 0 1.2 0a.6.6 0 1 0-1.2 0M36.41 28.24a.6.6 0 1 0 1.2 0a.6.6 0 1 0-1.2 0M49.37 42.27a.6.6 0 1 0 1.2 0a.6.6 0 1 0-1.2 0M30.74 38.06a.6.6 0 1 0 1.2 0a.6.6 0 1 0-1.2 0M43.70 46.48a.6.6 0 1 0 1.2 0a.6.6 0 1 0-1.2 0M40.46 32.45a.6.6 0 1 0 1.2 0a.6.6 0 1 0-1.2 0M46.94 46.48a.6.6 0 1 0 1.2 0a.6.6 0 1 0-1.2 0M30.74 43.67a.6.6 0 1 0 1.2 0a.6.6 0 1 0-1.2 0M45.32 29.64a.6.6 0 1 0 1.2 0a.6.6 0 1 0-1.2 0M25.07 31.04a.6.6 0 1 0 1.2 0a.6.6 0 1 0-1.2 0M42.89 28.24a.6.6 0 1 0 1.2 0a.6.6 0 1 0-1.2 0"/></svg>
+      <figcaption>Qwen 4 has 35 billion parameters. Each token needs about 3 billion of them, the share that is lit here.</figcaption>
+    </figure>
+  </section>
+</div>
+
+<main id="main" tabindex="-1">
+  <section class="wrap" aria-labelledby="what-title">
+    <h2 id="what-title">What it does</h2>
+    <a class="shot-link" href="img/chat.webp"><img class="shot" src="img/chat.webp" width="1920" height="1200" alt="The BloodRunner chat window. Qwen 4 explains how a Mixture-of-Experts model works and shows a short Python example." decoding="async"></a>
+    <p class="note">Screenshots on this page show sample chats and sample hardware.</p>
+    <dl class="facts">
+      <div><dt>Chat</dt><dd>Attach documents and code, choose how long the model thinks, and see the speed of every reply.</dd></div>
+      <div><dt>Work with tools</dt><dd>Let the model read and edit files in a folder you choose, run commands and use a browser.</dd></div>
+      <div><dt>Make images and videos</dt><dd>Create pictures with Qwen-Image-2.1 Turbo. Qwen 4 makes videos by writing them as code.</dd></div>
+      <div><dt>Keep it private</dt><dd>There is no account and no cloud. A PIN can encrypt your chats and jobs on disk.</dd></div>
+    </dl>
+    <p><a href="https://github.com/jonathansigg/BloodRunner/blob/main/docs/features.md">See all features</a></p>
+  </section>
+
+  <section class="wrap" aria-labelledby="models-title">
+    <h2 id="models-title">Models and what they need</h2>
+    <table>
+      <thead><tr><th scope="col">Model</th><th scope="col">Memory</th><th scope="col">Download</th><th scope="col">Speed on an 8 GB card, measured by LocalMaxxer 0.3.0</th></tr></thead>
+      <tbody>
+        <tr><th scope="row">Qwen 4 35B-A3B</th><td data-label="Memory">16 GB of RAM</td><td data-label="Download">23.4 to 49 GB</td><td data-label="Speed on an 8 GB card, measured by LocalMaxxer 0.3.0">100 tokens per second</td></tr>
+        <tr><th scope="row">DeepSeek V4.1 Flash</th><td data-label="Memory">16 GB of RAM, 8 GB graphics card, NVMe drive</td><td data-label="Download">235.9 GB</td><td data-label="Speed on an 8 GB card, measured by LocalMaxxer 0.3.0">15 to 20 tokens per second, with peaks of 30</td></tr>
+        <tr><th scope="row">LFM2.5 8B-A1B</th><td data-label="Memory">8 GB of RAM</td><td data-label="Download">5.2 GB</td><td data-label="Speed on an 8 GB card, measured by LocalMaxxer 0.3.0">See the model guide</td></tr>
+      </tbody>
+    </table>
+    <p class="note">BloodRunner is based on LocalMaxxer 0.3.0. We have not measured these speeds again. DeepSeek does not run on a Mac yet.</p>
+    <p><a href="https://github.com/jonathansigg/BloodRunner/blob/main/docs/models.md">Read more about the models</a></p>
+  </section>
+
+  <section class="wrap" id="how" aria-labelledby="how-title">
+    <h2 id="how-title">How it works</h2>
+    <p class="lead">A Mixture-of-Experts model is made of many small parts, called experts. Each token uses only a few. BloodRunner puts each expert where your PC can run it best.</p>
+    <dl class="tiers">
+      <div class="gpu"><dt>Graphics card</dt><dd>Keeps the experts your chat uses most. The choice is updated for each conversation.</dd></div>
+      <div class="ram"><dt>Processor and RAM</dt><dd>Compute the other experts while the graphics card works.</dd></div>
+      <div class="ssd"><dt>SSD</dt><dd>Holds what does not fit in memory. DeepSeek streams experts from here while it writes.</dd></div>
+    </dl>
+    <p>The engine is written in Rust and Vulkan. It needs no CUDA, no ROCm and no Python.</p>
+    <p><a href="https://github.com/jonathansigg/BloodRunner/blob/main/docs/how-it-works.md">Read how it works in detail</a></p>
+  </section>
+
+  <section class="wrap" id="api" aria-labelledby="api-title">
+    <h2 id="api-title">Local API and lmx</h2>
+    <div class="split">
+      <div>
+        <p class="lead">Other programs on your PC can use your models through an OpenAI-compatible address.</p>
+        <p>Start it in Settings, or with <code>lmx</code>, the command line of BloodRunner. If the model is not downloaded yet, <code>lmx</code> asks first.</p>
+        <p>The API listens on your own computer only and has no password. It loads its own copy of the model.</p>
+        <ul class="links">
+          <li><a href="https://github.com/jonathansigg/BloodRunner/blob/main/docs/local-api.md">Local API guide</a></li>
+          <li><a href="https://github.com/jonathansigg/BloodRunner/blob/main/docs/lmx.md">lmx command reference</a></li>
+        </ul>
+      </div>
+      <div class="codes">
+        <h3 id="c1">Start the API</h3>
+        <pre tabindex="0" aria-labelledby="c1"><code>lmx launch --model qwen4-35b-a3b --context 32k</code></pre>
+        <h3 id="c2">Send a message</h3>
+        <pre tabindex="0" aria-labelledby="c2"><code>curl http://127.0.0.1:8787/v1/chat/completions \
+  -H "Content-Type: application/json" \
+  -d '{
+    "model": "qwen4-35b-a3b",
+    "messages": [
+      {"role": "user", "content": "Hello"}
+    ]
+  }'</code></pre>
+        <p class="note">8787 is the default port. <code>lmx launch --status</code> shows the address in use.</p>
+      </div>
+    </div>
+    <a class="shot-link" href="img/settings-api.webp"><img class="shot" src="img/settings-api.webp" width="1920" height="1200" loading="lazy" decoding="async" alt="BloodRunner settings with the local API switched on. It runs at 127.0.0.1, port 8787."></a>
+  </section>
+
+  <section class="wrap" id="build" aria-labelledby="build-title">
+    <h2 id="build-title">Build from source</h2>
+    <p class="lead">On Linux, one command downloads the source, builds the app and installs it.</p>
+    <pre tabindex="0" aria-label="Linux build command"><code>curl -fsSL https://github.com/jonathansigg/BloodRunner/raw/main/install.sh | LMX_FROM_SOURCE=1 sh</code></pre>
+    <p>You need <code>unzip</code> and a C compiler. The script also gets Rust, Node.js and glslang if they are missing.</p>
+    <p><a href="https://github.com/jonathansigg/BloodRunner/blob/main/docs/building.md">Build guide for all systems</a></p>
+  </section>
+
+  <section class="wrap" id="contribute" aria-labelledby="contribute-title">
+    <h2 id="contribute-title">Contribute</h2>
+    <p class="lead">BloodRunner is a new project, and everyone can help. You do not need to write code to start.</p>
+    <ul class="ways">
+      <li><a href="https://github.com/jonathansigg/BloodRunner/issues">Report a bug or suggest a feature</a><span>Tell us your graphics card, RAM and system.</span></li>
+      <li><a href="https://github.com/jonathansigg/BloodRunner/blob/main/CONTRIBUTING.md">Read the contribution guide</a><span>It covers setup, commit messages and pull requests.</span></li>
+      <li><a href="https://github.com/jonathansigg/BloodRunner/blob/main/docs/architecture.md">Learn the architecture</a><span>The app is TypeScript and Electron. The engine is Rust and Vulkan.</span></li>
+    </ul>
+  </section>
+</main>
+
+<footer>
+  <div class="wrap">
+    <p>BloodRunner is an independent project, based on <a href="https://github.com/LocalMaxxer/LocalMaxxer">LocalMaxxer</a> 0.3.0. Thank you to its authors.</p>
+    <p><a href="https://github.com/jonathansigg/BloodRunner">GitHub</a> <a href="https://github.com/jonathansigg/BloodRunner/blob/main/docs/faq.md">FAQ</a> <a href="https://github.com/jonathansigg/BloodRunner/blob/main/LICENSE">MIT license</a></p>
+  </div>
+</footer>
+<script src="copy.js" defer></script>
+</body>
+</html>

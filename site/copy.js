@@ -1,0 +1,32 @@
+// Adds a copy button to each code example. The page works without it.
+if (navigator.clipboard) {
+  for (const pre of document.querySelectorAll('pre')) {
+    const box = document.createElement('div');
+    box.className = 'code';
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.textContent = 'Copy';
+    const label = pre.getAttribute('aria-label') || document.getElementById(pre.getAttribute('aria-labelledby'))?.textContent;
+    const say = document.createElement('span');
+    say.className = 'sr';
+    say.setAttribute('role', 'status');
+    button.setAttribute('aria-label', `Copy: ${label}`);
+    let timer;
+    button.addEventListener('click', async () => {
+      let text = 'Copied';
+      try {
+        await navigator.clipboard.writeText(pre.textContent);
+      } catch {
+        text = 'Not copied';
+      }
+      button.textContent = say.textContent = text;
+      clearTimeout(timer);
+      timer = setTimeout(() => {
+        button.textContent = 'Copy';
+        say.textContent = '';
+      }, 2000);
+    });
+    pre.replaceWith(box);
+    box.append(pre, button, say);
+  }
+}
