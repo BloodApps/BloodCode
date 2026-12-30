@@ -122,7 +122,7 @@ test "commands" {
     assert command_error(["serve"]) == .None
     assert command_error(["serve", "--parent-pid", "12"]) == .None
     assert command_error(["--parent-pid", "12"]) == .None
-    assert command_error(["bench"]) == .Some("unknown command 'bench'. Use: serve")
+    assert command_error(["bench"]) == .Some("unknown command 'bench'. Use: serve, download")
 }
 
 test "C adds up the bytes" {

@@ -1,8 +1,10 @@
 Package {
     name: "engine"
-    caps: [.Env, .Process, .Stdio]
+    caps: [.Clock, .Env, .Fs, .Process, .Scheduler, .Stdio]
+    // The tests of the downloader run a web server on this PC.
+    test_caps: [.Net]
     ffi: Ffi {
         symbols: ["br_*"]
-        common: Link { c_sources: ["byte_sum.c"] }
+        common: Link { c_sources: ["byte_sum.c", "download.c"] }
     }
 }

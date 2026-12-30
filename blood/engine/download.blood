@@ -1,0 +1,834 @@
+namespace engine
+
+// `download <job.json>`: the downloader of fetch.rs, with the same job, `.status`, `.stop`, `.lock`,
+// `.part`, `.sums`, `.sha` and manifest.json files, so that the app can use either engine and one
+// can resume what the other started. curl or wget does the transfer.
+
+const BLOCK: u64 = 4 << 20
+/// Blocks that one transfer asks for at once.
+const RUN: u64 = 32
+const STREAMS: u64 = 4
+const BEAT_MS: i64 = 400
+const REFUSED_MOST: u32 = 12
+/// A file this big has 64 MiB of block checksums. More is a mistake in the job.
+const MOST_BYTES: u64 = 1 << 44
+const SECOND: u64 = 1_000_000_000
+/// Space held next to the job, so that a full drive still has room for the last status.
+const RESERVE: u64 = 1 << 18
+const FULL: str = "The drive is full. Free some space, then press Try again."
+
+/// Our C functions in download.c. A negative result is the negated error code of the system.
+shareable extern service Disk {
+    fn open(path: [u8], write: i32) -> i64 = "br_open"
+    fn close(handle: i64) = "br_close"
+    fn read(handle: i64, at: u64, mut into: [u8]) -> i64 = "br_read"
+    fn write(handle: i64, at: u64, bytes: [u8]) -> i64 = "br_write"
+    fn sync(handle: i64) -> i64 = "br_sync"
+    fn set_len(path: [u8], bytes: u64, sync: i32) -> i64 = "br_set_len"
+    fn error(code: i64, mut text: [u8]) -> u64 = "br_error"
+    fn is_full(code: i64) -> i32 = "br_is_full"
+    fn below_normal() = "br_below_normal"
+    fn start_alone(job: [u8]) -> i32 = "br_start_alone"
+    fn reserve(path: [u8], bytes: u64) -> i64 = "br_reserve"
+    fn release(handle: i64) = "br_release"
+}
+
+/// Why the download stops. Empty when the reason is known elsewhere.
+struct Fault {
+    why: str
+}
+
+struct Part {
+    url: str
+    name: str
+    bytes: u64
+    sha: str
+}
+
+struct Job {
+    file: str
+    dir: str
+    repo: str
+    revision: str
+    parts: Vec<Part>
+    after: str
+    /// The app's file, when it gave a full path to it.
+    app: Option<str>
+    recheck: bool
+}
+
+/// What the tasks tell the one that writes `.status`, and what it tells them.
+struct Board {
+    done: std.sync.Atomic<u64>
+    net: std.sync.Atomic<u64>
+    total: u64
+    stage: std.sync.Mutex<str>
+    note: std.sync.Mutex<str>
+    /// The work is over.
+    quiet: std.sync.Atomic<bool>
+    /// The download is to pause.
+    stop: std.sync.Atomic<bool>
+    /// The length of a second of waiting before the next try. Tests make it short.
+    second: u64
+}
+
+/// One file and what the tasks that work on it share.
+struct Shared {
+    url: str
+    name: str
+    bytes: u64
+    blocks: u64
+    path: str
+    sums_path: str
+    /// Checking a file that is already in place: it counts as progress and has no `.sha`.
+    count: bool
+    /// Two words for each block, both 0 while it is missing.
+    sums: std.sync.Mutex<Vec<u64>>
+    /// The runs of blocks still to load. The next one is last.
+    queue: std.sync.Mutex<Vec<(u64, u64)>>
+    fault: std.sync.Mutex<str>
+    dead: std.sync.Atomic<bool>
+}
+
+@derive(std.Json)
+priv struct Status {
+    pid: u32
+    beat: u64
+    status: str
+    done: u64
+    total: u64
+    speed: Num
+    note: Option<str>
+    error: Option<str>
+}
+
+@derive(std.Json)
+priv struct Listed {
+    file: str
+    bytes: u64
+    sha256: str
+}
+
+@derive(std.Json)
+priv struct Manifest {
+    repo: str
+    revision: str
+    files: Vec<Listed>
+}
+
+priv fn drive(code: i64) -> Fault needs { Disk } {
+    if Disk.is_full(code) != 0 { return Fault { why: FULL } }
+    let text = std.bytes.Bytes.zeroed(1024)
+    let len = Disk.error(code, mut text.slice_mut(0, 1024))
+    let why = std.text.from_utf8_lossy(text.view_range(0, len))
+    Fault { why: "The drive did not accept the file: $why" }
+}
+
+priv fn drive_io(kind: std.sys.IoKind) -> Fault {
+    if kind is .Other { code } {
+        if code == std.os.ENOSPC { return Fault { why: FULL } }
+        return Fault { why: "The drive did not accept the file: ${kind.message()} (os error $code)" }
+    }
+    Fault { why: "The drive did not accept the file: ${kind.message()}" }
+}
+
+/// Sleeps without holding up other tasks.
+priv fn nap(ms: i64) needs { std.tasks.Tasks } {
+    try { std.tasks.sleep(std.time.millis(ms))? } catch { std.tasks.Cancelled { .. } => return }
+}
+
+priv fn exists(path: str) -> bool needs { std.sys.Fs } {
+    std.sys.Fs.exists(path) ?? false
+}
+
+priv fn size(path: str) -> u64 needs { std.sys.Fs } {
+    try { std.sys.Fs.stat_follow_os(std.path.OsPath.from_str(path))?.len } catch { std.sys.IoError { .. } => 0 }
+}
+
+priv fn read_bytes(path: str) -> Vec<u8> needs { std.sys.Fs } {
+    std.sys.Fs.read(path) ?? []
+}
+
+priv fn remove(path: str) needs { std.sys.Fs } {
+    try { std.sys.Fs.remove(path)? } catch { std.sys.IoError { .. } => return }
+}
+
+/// Writes a file like the Rust engine, without waiting for the drive: std.sys.Fs.write does, which
+/// is too slow for a status, and a file it wrote can be read by its owner only.
+priv fn write_file(path: str, data: [u8]) needs { std.sys.Fs } fails { std.sys.IoError } {
+    let fd: std.os.Fd = std.sys.Fs.open_mode_os(std.path.OsPath.from_str(path), .Truncate, 0o666)?
+    defer std.sys.Fs.close_quiet(move fd)
+    std.sys.Fs.write_all(fd, data)?
+}
+
+/// Writes the whole file next to `path` and moves it there, so that a reader never sees half of it.
+priv fn swap_in(path: str, data: [u8]) needs { std.sys.Fs } fails { std.sys.IoError } {
+    let new = "$path.new"
+    // Half a file would keep the space that the status needs on a full drive.
+    errdefer remove(new)
+    write_file(new, data)?
+    std.sys.Fs.rename(new, path)?
+}
+
+/// For files that only save work, so that a failure changes nothing else.
+priv fn try_swap(path: str, data: [u8]) needs { std.sys.Fs } {
+    try { swap_in(path, data)? } catch { std.sys.IoError { .. } => return }
+}
+
+priv fn try_rename(from: str, to: str) needs { std.sys.Fs } {
+    try { std.sys.Fs.rename(from, to)? } catch { std.sys.IoError { .. } => return }
+}
+
+priv fn read_json(path: str) -> Option<std.json.Value> needs { std.sys.Fs } {
+    let text = try { std.sys.Fs.read_text(path)? } catch {
+        std.sys.IoError { .. } | std.Malformed { .. } => return .None,
+    }
+    let body: view str = text
+    while body.starts_with("\u{feff}") { body = body[3..] }
+    try { .Some(std.json.Value.parse(body)?) } catch { std.json.Bad { .. } => .None }
+}
+
+priv fn text_of(v: std.json.Value, key: str) -> str {
+    let .Some(found) = v.get_first_view(key) else { return "" }
+    found.as_str() ?? ""
+}
+
+priv fn number_of(v: std.json.Value, key: str) -> Option<u64> {
+    let .Some(found) = v.get_first_view(key) else { return .None }
+    let .Some(n) = found.as_f64() else { return .None }
+    .Some(n.to_u64())
+}
+
+/// A name of a file in one folder.
+priv fn plain_name(name: str) -> bool {
+    !name.is_empty() && name != "." && name != ".." && !name.contains("/") && !name.contains("\\") && !name.contains(":")
+}
+
+priv fn absolute(path: str) -> bool {
+    std.path.OsPath.from_str(path).is_absolute()
+}
+
+priv fn read_job(file: str) -> Job needs { std.sys.Fs } fails { Fault } {
+    let .Some(j) = read_json(file) else { fail Fault { why: "the download list cannot be read" } }
+    let invalid = "the download list is not valid"
+    let parts: Vec<Part> = []
+    if j.get_first_view("files") is .Some(files) {
+        for i in 0..(if files.is_array() { files.len() } else { 0 }) {
+            let .Some(f) = files.at_view(i) else { break }
+            let p = Part { url: text_of(f, "url"), name: text_of(f, "name"), bytes: number_of(f, "bytes") ?? 0, sha: text_of(f, "sha256") }
+            let web = p.url.starts_with("https://") || p.url.starts_with("http://127.0.0.1:")
+            if !web || !plain_name(p.name) || p.bytes == 0 || p.bytes > MOST_BYTES || p.sha.len() != 64 { fail Fault { why: invalid } }
+            parts.push(move p)
+        }
+    }
+    let dir = text_of(j, "dir")
+    // The limit keeps the sum of the sizes far from overflowing.
+    if parts.is_empty() || parts.len() > 10_000 || !absolute(dir) { fail Fault { why: invalid } }
+    let app = text_of(j, "app")
+    let recheck = if j.get_first_view("recheck") is .Some(r) { r.as_bool() ?? false } else { false }
+    Job {
+        file: file.clone(),
+        dir,
+        repo: text_of(j, "repo"),
+        revision: text_of(j, "revision"),
+        parts,
+        after: text_of(j, "after"),
+        app: if absolute(app) { .Some(move app) } else { .None },
+        recheck,
+    }
+}
+
+priv fn set_stage(board: Board, stage: str) {
+    board.stage.with { mut s => s = stage.clone() }
+}
+
+priv fn set_note(board: Board, note: str) {
+    board.note.with { mut s => s = note.clone() }
+}
+
+priv fn write_status(job: Job, board: Board, stage: str, speed: f64, error: Option<str>) -> bool needs { std.sys.Fs, std.sys.Process, std.sys.Clock } {
+    let note = board.note.with { mut s => s.clone() }
+    let status = Status {
+        pid: std.sys.Process.pid(),
+        beat: (std.sys.Clock.wall().ns / 1_000_000).to_u64(),
+        status: stage.clone(),
+        done: std.num.min(board.done.load(.Relaxed), board.total),
+        total: board.total,
+        speed: Num { value: speed },
+        note: if note.is_empty() { .None } else { .Some(move note) },
+        error: if error is .Some(e) { .Some(e.clone()) } else { .None },
+    }
+    try { swap_in("${job.file}.status", std.json.encode(status))?; true } catch { std.sys.IoError { .. } => false }
+}
+
+/// The status at the end. It tries again while the app reads the old one, which Windows refuses.
+priv fn last_word(job: Job, board: Board, stage: str, error: Option<str>) needs { std.sys.Fs, std.sys.Process, std.sys.Clock } {
+    // A copy-on-write drive can take a moment to give back what was just deleted.
+    for _ in 0..100 {
+        if write_status(job, board, stage, 0.0, error) { return }
+        std.sys.Clock.sleep(std.time.millis(50))
+    }
+}
+
+/// Writes `.status` while the work runs, and asks it to stop when the app wants a pause, the job
+/// is gone, or the app has been gone for ten minutes.
+priv fn beat(job: Job, board: Board) needs { std.sys.Fs, std.sys.Process, std.sys.Clock, std.tasks.Tasks } {
+    let stop = "${job.file}.stop"
+    // When, and how much had arrived by then.
+    let seen: Vec<(u64, u64)> = []
+    let lonely: Option<u64> = .None
+    let next_look = std.sys.Clock.now()
+    while !board.quiet.load(.Acquire) {
+        let now = std.sys.Clock.now()
+        seen.push((now, board.net.load(.Relaxed)))
+        while seen.len() > 2 && now - seen[0].0 > 6 * SECOND { seen = seen.slice(1, seen.len()) }
+        let span = (now - seen[0].0).to_f64() / SECOND.to_f64()
+        let speed = if span > 0.5 { (seen[seen.len() - 1].1 - seen[0].1).to_f64() / span } else { 0.0 }
+        if now >= next_look {
+            next_look = now + 5 * SECOND
+            let away = if job.app is .Some(app) { !exists(app) } else { false }
+            lonely = if !away { .None } else if lonely is .Some(since) { .Some(since) } else { .Some(now) }
+        }
+        let gone = if lonely is .Some(since) { now - since >= 601 * SECOND } else { false }
+        if exists(stop) || gone || !exists(job.file) {
+            board.stop.store(true, .Release)
+            return
+        }
+        let stage = board.stage.with { mut s => s.clone() }
+        let _ = write_status(job, board, stage, speed, .None)
+        nap(BEAT_MS)
+    }
+}
+
+/// Only one downloader works on a job. The lock ends with the process.
+priv fn take_turn(job_file: str) -> Option<std.os.Fd> needs { std.sys.Fs, std.sys.Clock } {
+    for _ in 0..30 {
+        try {
+            let fd: std.os.Fd = std.sys.Fs.open("$job_file.lock", .ReadWriteCreate)?
+            try { std.sys.Fs.lock(fd, .ExclusiveNonBlocking)? } catch {
+                e => { std.sys.Fs.close_quiet(move fd); fail e },
+            }
+            return .Some(move fd)
+        } catch { std.sys.IoError { .. } => std.sys.Clock.sleep(std.time.millis(100)) }
+    }
+    .None
+}
+
+priv fn start_curl(url: str, range: Option<(u64, u64)>) -> std.sys.IoChild needs { std.sys.Process } fails { std.sys.IoError } {
+    let command = std.sys.command("curl")
+    command.args = ["-L", "-s", "--fail", "-A", "BloodRunner", "--speed-limit", "2000", "--speed-time", "30", "--connect-timeout", "20"]
+    if range is .Some(r) {
+        command.args.push("-r")
+        command.args.push("${r.0}-${r.1}")
+    }
+    command.args.push(url.clone())
+    std.sys.spawn_io(command, piped())?
+}
+
+priv fn start_wget(url: str, range: Option<(u64, u64)>) -> std.sys.IoChild needs { std.sys.Process } fails { std.sys.IoError } {
+    let command = std.sys.command("wget")
+    command.args = ["-q", "-O", "-", "-U", "BloodRunner", "--tries=1", "--timeout=30"]
+    if range is .Some(r) { command.args.push("--header=Range: bytes=${r.0}-${r.1}") }
+    command.args.push(url.clone())
+    std.sys.spawn_io(command, piped())?
+}
+
+priv fn piped() -> std.sys.SpawnOptions {
+    let options = std.sys.SpawnOptions.piped()
+    options.stdin = .Null
+    options.stderr = .Null
+    options.reset_sigpipe = true
+    options
+}
+
+priv fn open_url(url: str, range: Option<(u64, u64)>) -> std.sys.IoChild needs { std.sys.Process } fails { Fault } {
+    try { start_curl(url, range)? } catch {
+        _ => try { start_wget(url, range)? } catch {
+            _ => fail Fault { why: "Downloading needs curl or wget. Install curl, then try again." },
+        },
+    }
+}
+
+/// Ends a transfer that gave less than asked for. True when the server said no.
+priv fn refused(move child: std.sys.IoChild) -> bool needs { std.sys.Process } {
+    let code = try {
+        if child.wait_within(SECOND)? is .Some(exit) && exit is .Code { code } { code } else { 0u8 }
+    } catch { std.sys.IoError { .. } => 0u8 }
+    std.sys.IoChild.abort(move child)
+    code == 22 || code == 8
+}
+
+priv fn halted(sh: Shared, board: Board) -> bool {
+    sh.dead.load(.Acquire) || board.stop.load(.Acquire)
+}
+
+priv fn fail_shared(sh: Shared, why: str) {
+    sh.fault.with { mut f => if f.is_empty() { f = why.clone() } }
+    sh.dead.store(true, .Release)
+}
+
+priv fn block_len(sh: Shared, i: u64) -> u64 {
+    std.num.min(sh.bytes - i * BLOCK, BLOCK)
+}
+
+priv fn sum(sh: Shared, i: u64) -> Print {
+    sh.sums.with { mut s => Print { a: s[i * 2], b: s[i * 2 + 1] } }
+}
+
+priv fn child_for(sh: Shared, a: u64, b: u64) -> std.sys.IoChild needs { std.sys.Process } fails { Fault } {
+    let range: Option<(u64, u64)> = if a == 0 && b == sh.blocks { .None } else { .Some((a * BLOCK, std.num.min(b * BLOCK, sh.bytes) - 1)) }
+    open_url(sh.url, range)?
+}
+
+/// Reads until `got` holds `n` bytes. False when the transfer ends first or the download halts.
+priv fn receive(sh: Shared, board: Board, mut child: std.sys.IoChild, mut got: std.bytes.Bytes, n: u64) -> bool {
+    while got.len() < n {
+        if halted(sh, board) { return false }
+        try {
+            if child.read_stdout_within(mut got, SECOND / 5)? == 0 { return false }
+        } catch {
+            std.sys.IoError { kind: .TimedOut, .. } => continue,
+            std.sys.IoError { .. } => return false,
+        }
+    }
+    true
+}
+
+priv fn store(disk: i64, i: u64, data: [u8]) needs { Disk } fails { Fault } {
+    let r = Disk.write(disk, i * BLOCK, data)
+    if r < 0 { fail drive(r) }
+}
+
+priv fn open_disk(path: str, write: bool) -> i64 needs { Disk } fails { Fault } {
+    let disk = Disk.open(path, if write { 1 } else { 0 })
+    if disk < 0 { fail drive(disk) }
+    disk
+}
+
+/// Loads runs of blocks until none is left.
+priv fn stream(sh: Shared, board: Board) needs { Disk, std.sys.Fs, std.sys.Process, std.sys.Clock, std.tasks.Tasks } {
+    try { load_runs(sh, board)? } catch { Fault { why } => fail_shared(sh, why) }
+}
+
+priv fn load_runs(sh: Shared, board: Board) needs { Disk, std.sys.Fs, std.sys.Process, std.sys.Clock, std.tasks.Tasks } fails { Fault } {
+    let disk = open_disk(sh.path, true)?
+    defer Disk.close(disk)
+    let marks = try { std.sys.Fs.open(sh.sums_path, .WriteOnly)? } catch { std.sys.IoError { kind, .. } => fail drive_io(kind) }
+    defer std.sys.Fs.close_quiet(move marks)
+    let got = std.bytes.Bytes.with_capacity(BLOCK + (1 << 16))
+    let turned = 0u32
+    let fails = 0u32
+    while !halted(sh, board) {
+        let next = sh.queue.with { mut q => try q.pop() }
+        let .Ok(run) = next else { return }
+        let a = run.0
+        let b = run.1
+        let child = child_for(sh, a, b)?
+        let i = a
+        got.clear()
+        while i < b && !halted(sh, board) {
+            let n = block_len(sh, i)
+            if !receive(sh, board, mut child, mut got, n) { break }
+            let p = fingerprint(got.view_range(0, n))
+            try { store(disk, i, got.view_range(0, n))? } catch { e => { std.sys.IoChild.abort(move child); fail e } }
+            let mark: Vec<u8> = []
+            mark.push_u64_le(p.a)
+            mark.push_u64_le(p.b)
+            try { let _ = std.sys.Fs.write_at(marks, i * 16, mark)? } catch {
+                std.sys.IoError { kind, .. } => { std.sys.IoChild.abort(move child); fail drive_io(kind) },
+            }
+            sh.sums.with { mut s => { s[i * 2] = p.a; s[i * 2 + 1] = p.b } }
+            let _ = board.done.fetch_add(n, .Relaxed)
+            let _ = board.net.fetch_add(n, .Relaxed)
+            set_note(board, "")
+            turned = 0
+            fails = 0
+            got.consume(n)
+            i += 1
+        }
+        if i >= b || halted(sh, board) {
+            std.sys.IoChild.abort(move child)
+        } else {
+            let no = refused(move child)
+            sh.queue.with { mut q => q.push((i, b)) }
+            if no { turned += 1 }
+            fails += 1
+            if turned >= REFUSED_MOST { fail Fault { why: "The download server refused ${sh.name}. Press Try again in a few minutes." } }
+            if fails > 1 { set_note(board, if no { "Waiting for the download server" } else { "Waiting for the internet connection" }) }
+            pause(sh, board, if no { 5 * turned.to_u64() } else { 2 * std.num.min(fails, 8).to_u64() })
+        }
+    }
+}
+
+priv fn pause(sh: Shared, board: Board, seconds: u64) needs { std.sys.Clock, std.tasks.Tasks } {
+    let until = std.sys.Clock.now() + seconds * board.second
+    while std.sys.Clock.now() < until && !halted(sh, board) { nap(200) }
+}
+
+/// Loads block `i` again until it has the fingerprint `want`.
+priv fn mend(sh: Shared, board: Board, i: u64, want: Print) needs { Disk, std.sys.Process, std.sys.Clock, std.tasks.Tasks } fails { Fault } {
+    let n = block_len(sh, i)
+    let got = std.bytes.Bytes.with_capacity(BLOCK + (1 << 16))
+    for t in 0u64..6 {
+        let child = child_for(sh, i, i + 1)?
+        got.clear()
+        let whole = receive(sh, board, mut child, mut got, n)
+        std.sys.IoChild.abort(move child)
+        if whole && same(fingerprint(got.view_range(0, n)), want) {
+            let disk = open_disk(sh.path, true)?
+            defer Disk.close(disk)
+            store(disk, i, got.view_range(0, n))?
+            let r = Disk.sync(disk)
+            if r < 0 { fail drive(r) }
+            // Writing whole pages made a finished file longer than it is.
+            if sh.count { let _ = Disk.set_len(sh.path, sh.bytes, 1) }
+            return
+        }
+        pause(sh, board, 2 + 2 * t)
+        if halted(sh, board) { fail Fault { why: "" } }
+    }
+    fail Fault { why: "A piece of ${sh.name} could not be repaired. Press Try again." }
+}
+
+priv fn same(x: Print, y: Print) -> bool {
+    x.a == y.a && x.b == y.b
+}
+
+/// True when block `i` on the drive has the fingerprint `want`. `buf` then holds it.
+priv fn good(disk: i64, sh: Shared, i: u64, want: Print, mut buf: std.bytes.Bytes) -> bool needs { Disk } {
+    let n = block_len(sh, i)
+    let got = Disk.read(disk, i * BLOCK, mut buf.slice_mut(0, n))
+    got >= 0 && got.to_u64() >= n && same(fingerprint(buf.view_range(0, n)), want)
+}
+
+/// Where the SHA-256 in `.sha` left off: the number of blocks and the state after them.
+priv fn saved_sha(sh: Shared) -> (u64, Sha) needs { std.sys.Fs } {
+    let fresh = new_sha()
+    let b = read_bytes("${sh.path}.sha")
+    if b.len() != 40 { return (0, fresh) }
+    let from = std.bytes.load_u64_le(b, 0)
+    if from >= sh.blocks { return (0, fresh) }
+    for i in 0..from {
+        if missing(sum(sh, i)) { return (0, fresh) }
+    }
+    for k in 0u64..8 { fresh.h[k] = std.bytes.load_u32_le(b, 8 + k * 4) }
+    (from, fresh)
+}
+
+/// Reads every block back from the drive, repairs the bad ones and returns the SHA-256 of the
+/// file. It follows the streams, block by block.
+priv fn check(sh: Shared, board: Board) -> str needs { Disk, std.sys.Fs, std.sys.Process, std.sys.Clock, std.tasks.Tasks } fails { Fault } {
+    let (from, sha) = saved_sha(sh)
+    let disk = open_disk(sh.path, false)?
+    defer Disk.close(disk)
+    let buf = std.bytes.Bytes.zeroed(BLOCK)
+    for i in from..sh.blocks {
+        let want = sum(sh, i)
+        while true {
+            if halted(sh, board) { fail Fault { why: "" } }
+            want = sum(sh, i)
+            if !missing(want) { break }
+            nap(60)
+        }
+        let n = block_len(sh, i)
+        let ok = good(disk, sh, i, want, mut buf) || good(disk, sh, i, want, mut buf)
+        for _ in 0..4 {
+            if ok { break }
+            mend(sh, board, i, want)?
+            ok = good(disk, sh, i, want, mut buf)
+        }
+        if !ok { fail Fault { why: "This drive keeps changing the data that is written to it, so it may be failing. Choose another drive in Settings, then try again." } }
+        if sh.count { let _ = board.done.fetch_add(n, .Relaxed) }
+        if i + 1 == sh.blocks { return finish(mut sha, buf.view_range(0, n), sh.bytes) }
+        add_whole(mut sha, buf.view_range(0, n))
+        if i % 32 == 31 && !sh.count {
+            let out: Vec<u8> = []
+            out.push_u64_le(i + 1)
+            for word in sha.h { out.push_u32_le(word) }
+            try_swap("${sh.path}.sha", out)
+        }
+    }
+    fail Fault { why: "the file is empty" }
+}
+
+/// The SHA-256 of a file that has no block fingerprints. None when it is shorter than `bytes`.
+priv fn hash_file(path: str, bytes: u64, board: Board) -> Option<str> needs { Disk } {
+    let disk = Disk.open(path, 0)
+    if disk < 0 { return .None }
+    defer Disk.close(disk)
+    let buf = std.bytes.Bytes.zeroed(BLOCK)
+    let sha = new_sha()
+    let blocks = (bytes + BLOCK - 1) / BLOCK
+    for i in 0..blocks {
+        if board.stop.load(.Acquire) { return .None }
+        let n = std.num.min(bytes - i * BLOCK, BLOCK)
+        let got = Disk.read(disk, i * BLOCK, mut buf.slice_mut(0, n))
+        if got < 0 || got.to_u64() < n { return .None }
+        let _ = board.done.fetch_add(n, .Relaxed)
+        if i + 1 == blocks { return .Some(finish(mut sha, buf.view_range(0, n), bytes)) }
+        add_whole(mut sha, buf.view_range(0, n))
+    }
+    .None
+}
+
+/// Takes over a `.part` without fingerprints: its whole blocks count as loaded.
+priv fn adopt(part: str, bytes: u64, board: Board, mut sums: Vec<u64>) needs { Disk, std.sys.Fs } {
+    let disk = Disk.open(part, 0)
+    if disk < 0 { return }
+    defer Disk.close(disk)
+    let buf = std.bytes.Bytes.zeroed(BLOCK)
+    for i in 0..std.num.min(size(part), bytes) / BLOCK {
+        if board.stop.load(.Acquire) { return }
+        if Disk.read(disk, i * BLOCK, mut buf.slice_mut(0, BLOCK)) < BLOCK.to_i64() { return }
+        let p = fingerprint(buf.view_of())
+        sums[i * 2] = p.a
+        sums[i * 2 + 1] = p.b
+    }
+}
+
+priv fn words(bytes: [u8]) -> Vec<u64> {
+    [std.bytes.load_u64_le(bytes, i * 8) for i in 0..bytes.len() / 8]
+}
+
+priv fn shared(p: Part, path: str, sums_path: str, count: bool, move sums: Vec<u64>, move queue: Vec<(u64, u64)>) -> Shared {
+    Shared {
+        url: p.url.clone(),
+        name: p.name.clone(),
+        bytes: p.bytes,
+        blocks: (p.bytes + BLOCK - 1) / BLOCK,
+        path: path.clone(),
+        sums_path: sums_path.clone(),
+        count,
+        sums: std.sync.Mutex.new(move sums),
+        queue: std.sync.Mutex.new(move queue),
+        fault: std.sync.Mutex.new(""),
+        dead: std.sync.Atomic.new(false),
+    }
+}
+
+priv fn end_board(move board: Board) {
+    let Board { done, net, total, stage, note, quiet, stop, second } = move board
+    let _ = std.sync.Mutex.into_inner(move stage)
+    let _ = std.sync.Mutex.into_inner(move note)
+}
+
+/// A lock has to be closed by hand.
+priv fn end_shared(move sh: Shared) {
+    let Shared { url, name, bytes, blocks, path, sums_path, count, sums, queue, fault, dead } = move sh
+    let _ = std.sync.Mutex.into_inner(move sums)
+    let _ = std.sync.Mutex.into_inner(move queue)
+    let _ = std.sync.Mutex.into_inner(move fault)
+}
+
+/// Runs `n` streams and returns when all of them have ended.
+priv fn streams(n: u64, sh: Shared, board: Board) needs { Disk, std.sys.Fs, std.sys.Process, std.sys.Clock, std.tasks.Tasks } {
+    if n == 0 { return }
+    scope {
+        let one = fork { stream(sh, board) }
+        streams(n - 1, sh, board)
+        std.tasks.Task.join_ok(move one)
+    }
+}
+
+/// Loads the missing blocks of `p` and returns the SHA-256 of what is then on the drive.
+priv fn load_and_check(sh: Shared, board: Board, hands: u64) -> str needs { Disk, std.sys.Fs, std.sys.Process, std.sys.Clock, std.tasks.Tasks } fails { Fault } {
+    let got: str = ""
+    let bad: str = ""
+    scope {
+        let checker = fork {
+            try { check(sh, board)? } catch {
+                Fault { why } => {
+                    // The streams have nothing to do when the check has given up.
+                    if !why.is_empty() { fail_shared(sh, why) }
+                    sh.dead.store(true, .Release)
+                    ""
+                },
+            }
+        }
+        streams(hands, sh, board)
+        if !halted(sh, board) { set_stage(board, "verifying") }
+        got = std.tasks.Task.join_ok(move checker)
+    }
+    bad = sh.fault.with { mut f => f.clone() }
+    if !bad.is_empty() { fail Fault { why: bad } }
+    if got.is_empty() { fail Fault { why: "" } }
+    got
+}
+
+priv fn fetch(p: Part, dir: str, board: Board) needs { Disk, std.sys.Fs, std.sys.Process, std.sys.Clock, std.tasks.Tasks } fails { Fault } {
+    let end = std.path.join(dir, p.name)
+    let before = board.done.load(.Relaxed)
+    let path = "$end.part"
+    let sums_path = "$path.sums"
+    let kept = "$end.sums"
+    let blocks = (p.bytes + BLOCK - 1) / BLOCK
+    if size(end) == p.bytes {
+        set_stage(board, "checking")
+        let marks = read_bytes(kept)
+        let got = if marks.len() == blocks * 16 {
+            let sh = shared(p, end, kept, true, words(marks), [])
+            defer end_shared(move sh)
+            check(sh, board)?
+        } else {
+            hash_file(end, p.bytes, board) ?? ""
+        }
+        if got == p.sha {
+            board.done.store(before + p.bytes, .Relaxed)
+            return
+        }
+        if board.stop.load(.Acquire) { fail Fault { why: "" } }
+        board.done.store(before, .Relaxed)
+        try { std.sys.Fs.remove(end)? } catch {
+            _ => fail Fault { why: "${p.name} is damaged and in use. Turn the model off, then press Try again." },
+        }
+        remove(kept)
+    }
+    for again in [false, true] {
+        let marks = read_bytes(sums_path)
+        let sums: Vec<u64> = []
+        if marks.len() == blocks * 16 && exists(path) {
+            sums = words(marks)
+        } else {
+            remove("$path.sha")
+            sums = Vec.filled(blocks * 2, 0u64)
+            if exists(path) && !again {
+                set_stage(board, "checking")
+                adopt(path, p.bytes, board, mut sums)
+                // Without `.sums`, the next start takes the whole `.part` over again.
+                if board.stop.load(.Acquire) { fail Fault { why: "" } }
+            }
+            let fresh: Vec<u8> = []
+            for word in sums { fresh.push_u64_le(word) }
+            try { write_file(sums_path, fresh)? } catch { std.sys.IoError { kind, .. } => fail drive_io(kind) }
+        }
+        let r = Disk.set_len(path, p.bytes, 0)
+        if r < 0 { fail drive(r) }
+        let queue: Vec<(u64, u64)> = []
+        let have = 0u64
+        let i = 0u64
+        while i < blocks {
+            if sums[i * 2] != 0 || sums[i * 2 + 1] != 0 {
+                have += std.num.min(p.bytes - i * BLOCK, BLOCK)
+                i += 1
+            } else {
+                let from = i
+                while i < blocks && i - from < RUN && sums[i * 2] == 0 && sums[i * 2 + 1] == 0 { i += 1 }
+                queue.push((from, i))
+            }
+        }
+        queue.reverse()
+        board.done.store(before + have, .Relaxed)
+        set_stage(board, if queue.is_empty() { "verifying" } else { "downloading" })
+        let hands = std.num.min(queue.len(), STREAMS)
+        let sh = shared(p, path, sums_path, false, move sums, move queue)
+        defer end_shared(move sh)
+        if load_and_check(sh, board, hands)? == p.sha {
+            let done = Disk.set_len(path, p.bytes, 1)
+            if done < 0 { fail drive(done) }
+            try { std.sys.Fs.rename(path, end)? } catch {
+                std.sys.IoError { kind, .. } => fail Fault { why: "${p.name} is in use: ${kind.message()}" },
+            }
+            try_rename(sums_path, kept)
+            remove("$path.sha")
+            return
+        }
+        remove(path)
+        remove(sums_path)
+        remove("$path.sha")
+        board.done.store(before, .Relaxed)
+    }
+    fail Fault { why: "${p.name} did not match its fingerprint twice, so it was deleted. Press Try again." }
+}
+
+/// What manifest.json says is already there.
+priv fn known(list: str) -> Vec<Listed> needs { std.sys.Fs } {
+    let out: Vec<Listed> = []
+    let .Some(j) = read_json(list) else { return out }
+    let .Some(files) = j.get_first_view("files") else { return out }
+    for i in 0..(if files.is_array() { files.len() } else { 0 }) {
+        let .Some(f) = files.at_view(i) else { break }
+        let file = text_of(f, "file")
+        let sha256 = text_of(f, "sha256")
+        if number_of(f, "bytes") is .Some(bytes) { out.push(Listed { file, bytes, sha256 }) }
+    }
+    out
+}
+
+priv fn work(job: Job, board: Board) needs { Disk, std.sys.Fs, std.sys.Process, std.sys.Clock, std.tasks.Tasks } fails { Fault } {
+    try { std.sys.Fs.make_dir_all(job.dir)? } catch {
+        std.sys.IoError { kind, .. } => fail Fault { why: "BloodRunner could not write to ${job.dir}: ${kind.message()}" },
+    }
+    let list = std.path.join(job.dir, "manifest.json")
+    let before = known(list)
+    let done: Vec<Listed> = []
+    for p in job.parts {
+        if board.stop.load(.Acquire) { return }
+        let had = false
+        if !job.recheck && size(std.path.join(job.dir, p.name)) == p.bytes {
+            for k in before {
+                if k.file == p.name && k.bytes == p.bytes && k.sha256 == p.sha { had = true }
+            }
+        }
+        if had {
+            let _ = board.done.fetch_add(p.bytes, .Relaxed)
+        } else {
+            fetch(p, job.dir, board)?
+        }
+        done.push(Listed { file: p.name.clone(), bytes: p.bytes, sha256: p.sha.clone() })
+        if !had {
+            let manifest = Manifest { repo: job.repo.clone(), revision: job.revision.clone(), files: done.clone() }
+            try { swap_in(list, std.json.encode(manifest))? } catch { std.sys.IoError { kind, .. } => fail drive_io(kind) }
+        }
+    }
+    if job.after == "deepseek" { fail Fault { why: "The Blood engine cannot prepare DeepSeek yet." } }
+}
+
+priv fn new_board(total: u64) -> Board {
+    Board {
+        done: std.sync.Atomic.new(0u64),
+        net: std.sync.Atomic.new(0u64),
+        total,
+        stage: std.sync.Mutex.new("checking"),
+        note: std.sync.Mutex.new(""),
+        quiet: std.sync.Atomic.new(false),
+        stop: std.sync.Atomic.new(false),
+        second: SECOND,
+    }
+}
+
+/// Downloads what the job file lists and returns the exit code. It returns 0 without a word when
+/// another process already works on the job.
+pub fn download(file: str) -> u8 needs { Disk, std.sys.Fs, std.sys.Process, std.sys.Clock, std.sys.Stdio, std.tasks.Tasks } {
+    let job = try { read_job(file)? } catch {
+        Fault { why } => { std.sys.Stdio.eprintln("error: $why"); return 2 },
+    }
+    let .Some(turn) = take_turn(job.file) else { return 0 }
+    defer std.sys.Fs.close_quiet(move turn)
+    // Before the tasks start, so that they and curl inherit it.
+    Disk.below_normal()
+    let total = 0u64
+    for p in job.parts { total += p.bytes }
+    // Below 0 when there is no room even for this: then there is nothing to give back.
+    let reserve = Disk.reserve("${job.file}.reserve", RESERVE)
+    let board = new_board(total)
+    defer end_board(move board)
+    let error = ""
+    scope {
+        let hand = fork { beat(job, board) }
+        try { work(job, board)? } catch { Fault { why } => error = why.clone() }
+        board.quiet.store(true, .Release)
+        std.tasks.Task.join_ok(move hand)
+    }
+    if reserve >= 0 { Disk.release(reserve) }
+    if board.stop.load(.Acquire) {
+        last_word(job, board, "paused", .None)
+        0
+    } else if error.is_empty() {
+        board.done.store(board.total, .Relaxed)
+        last_word(job, board, "done", .None)
+        0
+    } else {
+        last_word(job, board, "error", .Some(error))
+        1
+    }
+}
