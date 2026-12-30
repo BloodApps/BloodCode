@@ -29,25 +29,38 @@ export function moves(what, yes) {
 
 function update(clip) {
   const video = clip.querySelector('video');
-  if (!video) return;
+  if (!video?.src) return;
   if (inView.has(clip) && !paused && !lessMotion.matches) video.play().catch(() => {}); // The picture stays if the browser says no.
   else video.pause();
 }
+
+const KINDS = [['video/webm; codecs="av01.0.08M.08"', 'webm'], ['video/mp4', 'mp4']];
 
 function load(clip) {
   if (lessMotion.matches || clip.querySelector('video')) return;
   const video = document.createElement('video');
   Object.assign(video, { muted: true, loop: true, playsInline: true, preload: 'auto' });
   video.setAttribute('aria-hidden', 'true'); // The picture below it has the description.
-  const small = innerWidth * Math.min(2, devicePixelRatio) < 1000 ? '-small' : '';
-  for (const [type, end] of [['video/webm; codecs="av01.0.08M.08"', 'webm'], ['video/mp4', 'mp4']]) {
-    const source = document.createElement('source');
-    Object.assign(source, { type, src: `img/3d/${clip.dataset.clip}${small}.${end}` });
-    video.append(source);
-  }
   video.addEventListener('playing', () => clip.classList.add('plays'), { once: true });
   clip.append(video);
-  update(clip);
+  const small = innerWidth * Math.min(2, devicePixelRatio) < 1000 ? '-small' : '';
+  const kinds = KINDS.filter(([type]) => video.canPlayType(type));
+  // Safari asks for parts of a video, and our host only sends whole files. So we load the file first. The picture stays if nothing works.
+  const next = async () => {
+    const kind = kinds.shift();
+    if (!kind) return;
+    try {
+      const answer = await fetch(`img/3d/${clip.dataset.clip}${small}.${kind[1]}`);
+      if (!answer.ok) throw new Error(answer.status);
+      const file = await answer.blob();
+      video.addEventListener('error', next, { once: true });
+      video.src = URL.createObjectURL(file);
+      update(clip);
+    } catch {
+      next();
+    }
+  };
+  next();
 }
 
 const near = new IntersectionObserver((entries) => {
