@@ -42,7 +42,7 @@ afterEach(async () => {
 
 const file = (name) => path.join(process.env.BLOOD_PROFILE, name);
 const stored = () => JSON.parse(fs.readFileSync(file('settings.json'), 'utf8'));
-const runs = (kind) => (fs.existsSync(process.env.FAKE_LOG) ? fs.readFileSync(process.env.FAKE_LOG, 'utf8').trim().split('\n').map((l) => JSON.parse(l)).filter((r) => !kind || r.args[0] === kind) : []);
+const runs = (kind) => (fs.existsSync(process.env.FAKE_LOG) ? fs.readFileSync(process.env.FAKE_LOG, 'utf8').trim().split('\n').filter(Boolean).map((l) => JSON.parse(l)).filter((r) => !kind || r.args[0] === kind) : []);
 const lives = (pid) => {
   try {
     process.kill(pid, 0);
