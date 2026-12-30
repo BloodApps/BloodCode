@@ -26,7 +26,7 @@ Every change larger than a typo starts with an issue. This way we can agree on w
 
 You need no issue for typos, broken links and small wording fixes.
 
-For larger changes, wait until the issue has the label `status: ready`. It means that the maintainer agrees with the idea.
+For larger changes, wait until the issue has the status **Todo**. It means that the maintainer agrees with the idea.
 
 ## Issue rules
 
@@ -52,9 +52,20 @@ Remove private paths, names and chat text before you post logs or screenshots.
 - an example of how you would use it
 - other ways you have thought of or tried
 
-### Labels
+### Types, status and labels
 
-The maintainer sets the labels. The full list is in [.github/labels.yml](.github/labels.yml). Most of them are the same in every BloodApps repository.
+Every issue has a type and a status, which GitHub shows next to the text:
+
+- **Epic:** a large goal with several issues below it
+- **Story:** something people get from the app
+- **Task:** necessary work that people do not see
+- **Bug:** something does not work as it should
+- **Subtask:** one step of a story, task or bug
+- **Idea:** recorded, but not decided
+
+What an issue waits for is under "Relationships" as "Blocked by". The priority and the expected effort are fields of the issue.
+
+The maintainer sets all of these and the labels. The full list is in [.github/labels.yml](.github/labels.yml). Most of them are the same in every BloodApps repository.
 
 | Group | Labels | Meaning |
 |---|---|---|
@@ -62,18 +73,16 @@ The maintainer sets the labels. The full list is in [.github/labels.yml](.github
 | Area | `area: app`, `area: engine`, `area: cli`, `area: api`, `area: installer`, `area: website`, `area: tools` | Which part it is about |
 | Platform | `platform: windows`, `platform: macos`, `platform: linux` | Only happens on this system |
 | Topic | `security`, `accessibility`, `breaking change`, `dependencies` | What to watch out for |
-| Priority | `priority: high`, `priority: medium`, `priority: low` | What comes first |
-| Status | `status: needs triage`, `status: needs info`, `status: blocked`, `status: ready` | What happens next |
 | Help | `good first issue`, `help wanted` | Contributors are welcome |
 | Closed without work | `duplicate`, `wontfix` | |
 
 ### Triage
 
-1. A new issue starts with `status: needs triage`.
+1. A new issue starts with the status **Backlog**.
 2. The maintainer checks it, sets type, area and priority, and closes duplicates.
-3. If something is missing, it gets `status: needs info`. An issue without an answer may be closed after 30 days. It can be opened again when the information is there.
-4. When it is clear and accepted, it gets `status: ready`. Anyone may work on it.
-5. `status: blocked` means that it waits for something else, which is named in the issue.
+3. If something is missing, the maintainer asks in a comment. An issue without an answer may be closed after 30 days. It can be opened again when the information is there.
+4. When it is clear and accepted, and nothing blocks it, it gets the status **Todo**. Anyone may work on it.
+5. While somebody works on it, it is **In progress**, and with an open pull request **In review**.
 6. `wontfix` comes with a reason.
 
 This is a small project, so an answer can take some time.
