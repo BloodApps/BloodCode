@@ -113,7 +113,9 @@ limited() {
 # Types, pastes and copies in the window like a person. Runs in its own X11 desktop.
 type_and_paste() {
   "$1" --expect "abc مرحبا" & local window=$! id
-  id=$(xdotool search --sync --name '^BloodRunner$' | head -n 1)
+  # Only a window that is on the screen can take the focus: without --onlyvisible, xdotool may
+  # find it a moment earlier and windowfocus fails with BadMatch.
+  id=$(xdotool search --sync --onlyvisible --name '^BloodRunner$' | head -n 1)
   xdotool windowfocus --sync "$id" type "abc "
   printf مرحبا | xclip -selection clipboard
   xdotool key ctrl+v ctrl+a ctrl+c
