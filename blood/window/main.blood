@@ -14,6 +14,8 @@ pub struct Options {
     expect: Option<str> = .None
 }
 
+/// Opens the window with sample messages in the language of the system, and answers the exit code:
+/// 0 when all went well, 1 when the window or a check failed, 2 for arguments it does not know.
 pub fn main() -> u8 needs { std.sys.Env, std.sys.Stdio } {
     let args: Vec<str> = []
     let i: u64 = 0
@@ -22,11 +24,21 @@ pub fn main() -> u8 needs { std.sys.Env, std.sys.Stdio } {
         std.sys.Stdio.eprintln("Usage: window [--messages N] [--check | --measure | --expect TEXT]")
         return 2
     }
-    provide { ui.WindowHost } {
+    provide { ui.WindowHost, catalogue.Native } {
         if o.check && text_fault() is .Some(fault) { std.sys.Stdio.eprintln("FAIL: ${fault}"); return 1 }
-        run(Chat.sample(o.messages, o.measure), o)
+        let chat = Chat.sample(o.messages, o.measure)
+        chat.language = system_language()
+        run(move chat, o)
     }
 }
+
+/// The language of the system, from the environment variables and, on Windows and macOS, the
+/// display language. Read once, at the start.
+priv fn system_language() -> catalogue.Language needs { std.sys.Env, catalogue.Native } {
+    catalogue.system_language(catalogue.Locale { language: env("LANGUAGE"), lc_all: env("LC_ALL"), lc_messages: env("LC_MESSAGES"), lang: env("LANG"), system: catalogue.system_tag() })
+}
+
+priv fn env(name: str) -> str needs { std.sys.Env } { std.sys.Env.var(name) ?? "" }
 
 /// `None` when an argument is unknown.
 pub fn options(args: Vec<str>) -> Option<Options> {

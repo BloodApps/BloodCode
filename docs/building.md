@@ -168,6 +168,19 @@ On Linux, `blood/setup.sh` writes `build/cc/clang`. It calls Clang and tells it 
 
 `-k` runs only the tests with this text in their name. `blood test --list` shows all names, and `blood guide` explains the language.
 
+### Languages of the window
+
+The window is in German if the system language is German, otherwise in English. It reads the language once at the start:
+
+1. `LC_ALL`, `LC_MESSAGES` and `LANG` decide if one of them is set, with `LANGUAGE` before them unless the locale is "C" or "POSIX". Some terminals set `LANG` themselves, for example Terminal on macOS, and then it counts.
+2. If none is set, Windows and macOS are asked for their display language, by the C code in `blood/catalogue/system.c`. `LANGUAGE` goes before it.
+
+On macOS this has not been tried yet. To try German on Linux:
+
+```sh
+LANG=de_CH.UTF-8 blood/build/bin/window
+```
+
 ### Compare the messages with the Rust engine
 
 The Blood engine must answer the app like the Rust engine does. `engine.compare` in `blood/engine/compare.blood` checks two things:
@@ -217,6 +230,7 @@ BLOOD_ENGINE="$PWD/blood/build/bin/engine" BLOOD_PROFILE=/tmp/bloodrunner-dev bl
 | `blood/engine` | The engine. Speaks the messages of the app, but cannot run a model yet. Has an example that calls C | `[.Env, .Process, .Stdio]` |
 | `blood/cli` | The command | `[.Stdio]` |
 | `blood/window` | The window, a [test](window.md) so far | `[.Env, .Stdio]` |
+| `blood/catalogue` | The texts of the window in [English and German](#languages-of-the-window). Calls C to ask Windows and macOS for their language | `[]` |
 | `blood/quant` | The number formats of the models | `[]` |
 | `blood/kernels` | The math on the CPU | `[]` |
 | `blood/kernels/bench` | Tests and speed measurements for it | `[.Stdio, .Scheduler, .Env, .Fs]` |

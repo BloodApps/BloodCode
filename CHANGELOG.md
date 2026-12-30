@@ -8,6 +8,7 @@ The first BloodRunner release will be 0.4.0. It is based on LocalMaxxer 0.3.0.
 
 ### Added
 
+- The window that is being rebuilt in Blood, which is not yet the app you run, is in German if your system language is German and in English otherwise.
 - An OpenAI-compatible API for programs on the same computer, with streaming, token counts and tool calls. It is called Bloodline in Settings.
 - `bloodrunner`, a terminal command for models, settings and the local API.
 - An "Add to opencode" button and `bloodrunner connect opencode`, which add your models to the opencode coding agent.

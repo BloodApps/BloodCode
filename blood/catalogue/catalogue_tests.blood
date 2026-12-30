@@ -1,0 +1,81 @@
+namespace catalogue
+
+/// The `{placeholders}` of a text, sorted.
+priv fn placeholders(text: str) -> Vec<str> {
+    let out: Vec<str> = []
+    let pieces = text.split("{")
+    for i in 1..pieces.len() { out.push(pieces[i].split("}")[0].clone()) }
+    out.sort()
+    out
+}
+
+/// Whether every `{` has its `}` before the next one opens, and no `}` stands alone.
+priv fn braces_close(text: str) -> bool {
+    let pieces = text.split("{")
+    if pieces[0].contains("}") { return false }
+    for i in 1..pieces.len() { if pieces[i].split("}").len() != 2 { return false } }
+    true
+}
+
+test "a broken placeholder is found" {
+    assert braces_close("a {x} and {y}") && braces_close("no braces")
+    assert !braces_close("a {x") && !braces_close("a x}") && !braces_close("{x}}") && !braces_close("{{x}")
+}
+
+test "every text is there in both languages, with the same placeholders" {
+    for i in 0..TEXTS {
+        let t = Text.of(i)
+        let (english, german) = t.both()
+        assert !english.trim().is_empty() && !german.trim().is_empty()
+        assert english == english.trim() && german == german.trim()
+        assert placeholders(english) == placeholders(german)
+        assert braces_close(english) && braces_close(german)
+        // Swiss spelling, and no long dashes.
+        assert !german.contains("ß") && !english.contains("—") && !german.contains("—")
+    }
+}
+
+// The test above only sees the names below `TEXTS`, so this one makes sure that is all of them.
+test "TEXTS counts every name" {
+    assert Text.all_mask() == (1u64 << TEXTS) - 1
+}
+
+test "say gives the text of its language" {
+    assert Language.English.say(.Send) == "Send"
+    assert Language.German.say(.Send) == "Senden"
+}
+
+test "a German system gets German, any other English" {
+    assert system_language(Locale { lang: "de_CH.UTF-8" }) == .German
+    assert system_language(Locale { lang: "de" }) == .German
+    assert system_language(Locale { lang: "en_US.UTF-8", lc_messages: "de_DE.UTF-8" }) == .German
+    assert system_language(Locale { lang: "de_DE.UTF-8", lc_all: "fr_FR.UTF-8" }) == .English
+    assert system_language(Locale { lang: "en_GB.UTF-8", language: "de_AT:en" }) == .German
+    assert system_language(Locale { lang: "de_CH.UTF-8", language: "en:de" }) == .English
+    assert system_language(Locale { lang: "C", language: "de" }) == .English
+    assert system_language(Locale { lang: "C.UTF-8", language: "de" }) == .English
+    assert system_language(Locale { lang: "den_CA.UTF-8" }) == .English
+    assert system_language(Locale {}) == .English
+}
+
+test "the system language counts when no locale variable is set" {
+    assert system_language(Locale { system: "de-CH" }) == .German
+    assert system_language(Locale { system: "de" }) == .German
+    assert system_language(Locale { system: "de-Latn-CH" }) == .German
+    assert system_language(Locale { system: "en-US" }) == .English
+    assert system_language(Locale { system: "den" }) == .English
+}
+
+test "a locale variable goes before the system language" {
+    assert system_language(Locale { system: "de-CH", lang: "en_US.UTF-8" }) == .English
+    assert system_language(Locale { system: "de-CH", lc_all: "C" }) == .English
+    assert system_language(Locale { system: "en-US", lc_messages: "de_DE.UTF-8" }) == .German
+    assert system_language(Locale { system: "de-CH", language: "en:de" }) == .English
+}
+
+test "Windows and macOS say their display language, Linux leaves it to the variables" {
+    provide { Native } {
+        let tag = system_tag()
+        if std.os.windows() || std.os.macos() { assert !tag.is_empty() } else { assert tag.is_empty() }
+    }
+}

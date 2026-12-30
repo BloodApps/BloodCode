@@ -10,6 +10,7 @@ pub enum Msg {
     Copy { row: u64 }
 }
 
+/// The state of the window: the messages, the list that shows them and the text being written.
 pub struct Chat {
     messages: Vec<str>
     list: ui.VList
@@ -18,6 +19,8 @@ pub struct Chat {
     copied: Option<str> = .None
     /// Keep the newest message in view until the person scrolls up.
     follow: bool = true
+    /// The language of the texts around the messages. `main` sets the one of the system.
+    language: catalogue.Language = .English
 }
 
 const SAMPLES: [str; 8] = [
@@ -52,6 +55,7 @@ pub fn Chat.sample(count: u64, long: bool) -> Chat {
 const HEAD: f32 = 44.0
 const FOOT: f32 = 62.0
 
+/// Draws the whole window: the name on top, the messages, and the field with the button below.
 pub fn draw(s: Chat, mut v: ui.View<Msg>) {
     let t = ui.Theme.dark()
     v.col("root", ui.Box { h: .Fill, style: v.style(ui.Style { bg: .Some(t.bg) }) }) { mut v =>
@@ -61,7 +65,7 @@ pub fn draw(s: Chat, mut v: ui.View<Msg>) {
         v.col("chat", ui.Box { h: .Fill, style: v.style(ui.Style { clip_children: true }) }) { mut v =>
             let at = s.list.shown()
             v.list("rows", ui.Box { h: .Fill }, at) { mut v =>
-                for i in at.first..at.end { message(mut v, i, s.messages[i], t) }
+                for i in at.first..at.end { message(mut v, i, s.messages[i], s.language, t) }
             }
             // Input handlers belong to the node drawn last, so this comes after the list.
             v.on_input_masked(ui.InputMask.of(.Wheel)) { move e =>
@@ -69,19 +73,19 @@ pub fn draw(s: Chat, mut v: ui.View<Msg>) {
             }
         }
         v.row("foot", ui.Box { h: .Fixed(FOOT), gap: 8.0, align: .Center, style: v.style(ui.Style { pad: ui.Insets.xy(16.0, 0.0), bg: .Some(t.surface) }) }) { mut v =>
-            v.text_field("draft", "Type a message", s.draft, ui.FieldSpec { h: .Fixed(38.0), font: .Some(ui.Font { size_pt: 15.0 }) }, |move c| .Typed(move c))
+            v.text_field("draft", s.language.say(.MessageHint), s.draft, ui.FieldSpec { h: .Fixed(38.0), font: .Some(ui.Font { size_pt: 15.0 }) }, |move c| .Typed(move c))
             v.on_key(.Enter, ui.Mods {}, .Send)
-            v.button("send", "Send", .Send)
+            v.button("send", s.language.say(.Send), .Send)
         }
     }
 }
 
-fn message(mut v: ui.View<Msg>, i: u64, text: str, t: ui.Theme) {
+fn message(mut v: ui.View<Msg>, i: u64, text: str, language: catalogue.Language, t: ui.Theme) {
     v.col_ix(i, ui.Box { style: v.style(ui.Style { pad: ui.Insets.xy(16.0, 6.0) }) }) { mut v =>
         let bubble = v.style(ui.Style { bg: .Some(t.surface), radius: 10.0, pad: ui.Insets.xy(12.0, 8.0) })
         v.row("b", ui.Box { style: bubble, gap: 12.0 }) { mut v =>
             v.text("text", text, v.style(ui.Style { font: ui.Font { size_pt: 15.0 } }))
-            v.button("copy", "Copy", .Copy { row: i })
+            v.button("copy", language.say(.Copy), .Copy { row: i })
         }
     }
 }

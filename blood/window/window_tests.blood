@@ -55,3 +55,35 @@ test "unknown and incomplete options are refused" {
     assert (options(["--messages", "12"]) ?? Options {}).messages == 12
     assert options(["--messages"]) is .None && options(["--messages", "x"]) is .None && options(["--nope"]) is .None
 }
+
+/// What a node of the drawn window says, "" for a node that is not there.
+priv fn shown(w: ui.Scene<Msg>, id: ui.Id) -> str {
+    let .Some(node) = w.slab.v.decl.find(id) else { return "" }
+    let at = w.slab.v.decl.text_at[node.to_u64()].to_u64()
+    let bytes: Vec<u8> = []
+    for i in at..at + w.slab.v.decl.text_len[node.to_u64()].to_u64() { bytes.push(w.slab.v.decl.bytes[i]) }
+    let text: Option<str> = try std.text.from_utf8(bytes)
+    text ?? ""
+}
+
+test "the window speaks the language of the chat and lays out at its smallest size" {
+    let foot = ui.key("root").child("foot")
+    let copy = ui.key("root").child("chat").child("rows").index(7).child("b").child("copy")
+    for language in [catalogue.Language.English, catalogue.Language.German] {
+        let chat = Chat.sample(8, false)
+        chat.language = language
+        let w = ui.Scene.open<Msg>(256, 480.0, 320.0)
+        let shell = ui.FakeShell {}
+        let _ = w.step_with(chat, mut shell, ui.OutlineText {}, draw)
+        let _ = chat.list.scroll_by(1.0e9)
+        let _ = w.step_with(chat, mut shell, ui.OutlineText {}, draw)
+        assert shown(w, foot.child("draft")) == language.say(.MessageHint)
+        assert shown(w, foot.child("send")) == language.say(.Send)
+        assert shown(w, copy) == language.say(.Copy)
+        for id in [foot.child("draft"), foot.child("send"), copy] {
+            let .Some(node) = w.slab.v.decl.find(id) else { assert false; return }
+            let box = w.slab.laid.target[node.to_u64()]
+            assert box.w > 0.0 && box.h > 0.0 && box.x >= 0.0 && box.x + box.w <= 480.0
+        }
+    }
+}

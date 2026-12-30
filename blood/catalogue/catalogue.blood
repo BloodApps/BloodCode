@@ -1,0 +1,92 @@
+/// Every text that the window shows people, in English and German.
+///
+/// A new text needs a name in `Text` and both languages in `Text.both`. The compiler refuses a
+/// name without texts, and a test looks for empty ones and different `{placeholders}`. German uses
+/// Swiss spelling and says "du".
+namespace catalogue
+
+/// The languages of the texts.
+@derive(Copy, Eq, Show)
+pub enum Language {
+    English,
+    German,
+}
+
+/// The name of a text.
+// `std.BitFlags` lets a test see whether `TEXTS` is up to date. It allows 63 names here.
+@derive(Copy, Eq, Show, std.arena.Ordinal, std.BitFlags)
+pub enum Text {
+    /// Shown in the empty message field.
+    MessageHint,
+    /// The button that sends the message.
+    Send,
+    /// The button that copies a message.
+    Copy,
+}
+
+/// How many names `Text` has. Change it when the last name changes.
+pub const TEXTS: u64 = Text.Copy.index() + 1
+
+/// The text in English and in German, in this order.
+pub fn Text.both(t: Text) -> (str, str) {
+    match t {
+        .MessageHint => ("Type a message", "Schreib eine Nachricht"),
+        .Send => ("Send", "Senden"),
+        .Copy => ("Copy", "Kopieren"),
+    }
+}
+
+/// The text in one language.
+pub fn Language.say(l: Language, t: Text) -> str {
+    let (english, german) = t.both()
+    match l { .English => english, .German => german }
+}
+
+/// The C side. It only reads settings of the system, so several tasks may call it at once.
+pub shareable extern service Native {
+    /// Writes the tag of the display language to `out` and answers its length, 0 when unknown.
+    fn language(mut out: [u8]) -> u64 = "br_language"
+}
+
+/// The display language of Windows or macOS, such as "de-CH". "" on Linux, where the variables of
+/// `Locale` say it, and when the system does not tell.
+pub fn system_tag() -> str needs { Native } {
+    let buffer = Vec.filled<u8>(64, 0)
+    let length = Native.language(mut buffer.items.slice_mut(0, buffer.len()))
+    std.text.from_utf8_slice(buffer.view_of()[0..length]) ?? ""
+}
+
+/// What the environment and the system say about the language of the user, "" for what is missing.
+pub struct Locale {
+    /// `LANGUAGE`, a list such as "de_CH:de:en".
+    pub language: str = ""
+    /// `LC_ALL`.
+    pub lc_all: str = ""
+    /// `LC_MESSAGES`.
+    pub lc_messages: str = ""
+    /// `LANG`.
+    pub lang: str = ""
+    /// The display language from `system_tag`.
+    pub system: str = ""
+}
+
+/// German when the system language is German, otherwise English.
+///
+/// The first of `LC_ALL`, `LC_MESSAGES` and `LANG` that is set decides. The first entry of
+/// `LANGUAGE` goes before it, unless the locale is "C" or "POSIX". When none of the three is set,
+/// the display language of the system decides, and `LANGUAGE` goes before that, too. Windows and
+/// macOS have a display language, Linux has none here, so there `LANGUAGE` alone does not count.
+pub fn system_language(env: Locale) -> Language {
+    let Locale { language, lc_all, lc_messages, lang, system } = env
+    let locale = if !lc_all.is_empty() { lc_all } else if !lc_messages.is_empty() { lc_messages } else { lang }
+    // The system writes "de-CH" where the variables have "de_CH".
+    let tag = system.replace("-", "_")
+    let first = if locale.is_empty() && !tag.is_empty() {
+        if language.is_empty() { tag.clone() } else { language.clone() }
+    } else if locale.is_empty() || locale == "C" || locale == "POSIX" || locale.starts_with("C.") || language.is_empty() {
+        locale.clone()
+    } else {
+        language.clone()
+    }
+    if first == "de" || first.starts_with("de_") || first.starts_with("de.") || first.starts_with("de@") || first.starts_with("de:") { .German } else { .English }
+}
