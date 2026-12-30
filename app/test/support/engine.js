@@ -13,7 +13,7 @@ if (args[0] === 'api') {
     process.stderr.write(`cannot bind 127.0.0.1:${port}: Address already in use (os error ${e.code === 'EADDRINUSE' ? 98 : 13})\n`);
     process.exit(1);
   });
-  setTimeout(() => s.listen(port, '127.0.0.1', () => process.stderr.write(`[info] blood-engine 0 api listening on http://127.0.0.1:${port}/v1\n`)), 100);
+  setTimeout(() => s.listen(port, '127.0.0.1', () => process.stderr.write(`[info] blood-engine 0 api listening on http://127.0.0.1:${port}/v1\n`)), Number(process.env.FAKE_LISTEN_MS ?? 100));
 } else if (args[0] === 'download') {
   const job = args[1];
   let n = 0;

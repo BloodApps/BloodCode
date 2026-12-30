@@ -22,6 +22,7 @@ beforeEach(() => {
   dir = fs.mkdtempSync(path.join(os.tmpdir(), 'blood-test-'));
   Object.assign(process.env, { BLOOD_PROFILE: path.join(dir, 'profile'), BLOOD_MODELS: path.join(dir, 'models'), BLOOD_ENGINE: path.join(__dirname, 'support', 'engine.js'), FAKE_LOG: path.join(dir, 'engine.log') });
   delete process.env.BLOOD_API_PORT;
+  delete process.env.FAKE_LISTEN_MS;
   fs.mkdirSync(process.env.BLOOD_PROFILE);
 });
 
@@ -433,6 +434,8 @@ test('a start that is stopped leaves no server, whenever that happens', posix, a
   const port = await freePort();
   const l = await link();
   const stop = new AbortController();
+  // The stop must land before the engine listens, even if this process stalls.
+  process.env.FAKE_LISTEN_MS = '30000';
   const done = assert.rejects(l.run('api.start', { port }, undefined, stop.signal), { name: 'AbortError' });
   await until(() => runs('api').length);
   stop.abort();
