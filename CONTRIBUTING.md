@@ -63,7 +63,7 @@ Every issue has a type and a status, which GitHub shows next to the text:
 - **Subtask:** one step of a story, task or bug
 - **Idea:** recorded, but not decided
 
-What an issue waits for is under "Relationships" as "Blocked by". The priority is a field of the issue, which only members of BloodApps see.
+What an issue waits for is under "Relationships" as "Blocked by". The priority and the expected effort are fields of the issue.
 
 The maintainer sets all of these and the labels. The full list is in [.github/labels.yml](.github/labels.yml). Most of them are the same in every BloodApps repository.
 
