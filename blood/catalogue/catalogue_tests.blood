@@ -38,3 +38,25 @@ test "a German system gets German, any other English" {
     assert system_language(Locale { lang: "den_CA.UTF-8" }) == .English
     assert system_language(Locale {}) == .English
 }
+
+test "the system language counts when no locale variable is set" {
+    assert system_language(Locale { system: "de-CH" }) == .German
+    assert system_language(Locale { system: "de" }) == .German
+    assert system_language(Locale { system: "de-Latn-CH" }) == .German
+    assert system_language(Locale { system: "en-US" }) == .English
+    assert system_language(Locale { system: "den" }) == .English
+}
+
+test "a locale variable goes before the system language" {
+    assert system_language(Locale { system: "de-CH", lang: "en_US.UTF-8" }) == .English
+    assert system_language(Locale { system: "de-CH", lc_all: "C" }) == .English
+    assert system_language(Locale { system: "en-US", lc_messages: "de_DE.UTF-8" }) == .German
+    assert system_language(Locale { system: "de-CH", language: "en:de" }) == .English
+}
+
+test "Windows and macOS say their display language, Linux leaves it to the variables" {
+    provide { Native } {
+        let tag = system_tag()
+        if std.os.windows() || std.os.macos() { assert !tag.is_empty() } else { assert tag.is_empty() }
+    }
+}
