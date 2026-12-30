@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://bloodrunner.bloodapps.org/sitemap.xml
