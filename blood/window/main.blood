@@ -24,9 +24,18 @@ pub fn main() -> u8 needs { std.sys.Env, std.sys.Stdio } {
     }
     provide { ui.WindowHost } {
         if o.check && text_fault() is .Some(fault) { std.sys.Stdio.eprintln("FAIL: ${fault}"); return 1 }
-        run(Chat.sample(o.messages, o.measure), o)
+        let chat = Chat.sample(o.messages, o.measure)
+        chat.language = system_language()
+        run(move chat, o)
     }
 }
+
+/// The language of the system, from the environment variables. Read once, at the start.
+priv fn system_language() -> catalogue.Language needs { std.sys.Env } {
+    catalogue.system_language(catalogue.Locale { language: env("LANGUAGE"), lc_all: env("LC_ALL"), lc_messages: env("LC_MESSAGES"), lang: env("LANG") })
+}
+
+priv fn env(name: str) -> str needs { std.sys.Env } { std.sys.Env.var(name) ?? "" }
 
 /// `None` when an argument is unknown.
 pub fn options(args: Vec<str>) -> Option<Options> {
