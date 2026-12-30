@@ -11,10 +11,10 @@ Open **Settings > Rules > Rulesets > New ruleset > Import a ruleset** and choose
 ## What it enforces
 
 - Changes reach `main` only through a pull request, merged by squash. The pull request title should become the commit message. For that, choose **Default to pull request title** for squash merges under **Settings > General > Pull Requests**.
-- The CI checks `app` and `engine` (Linux, macOS, Windows) must pass.
+- The CI checks `app` and `engine` (Linux, macOS, Windows) must pass, and so must the check for private data (`private-data.yml`).
 - Review conversations must be resolved. No approval is required, so a sole maintainer can merge.
 - `main` cannot be force pushed or deleted.
 
 Nobody can bypass these rules, administrators included. If a direct push is ever needed, add **Repository admin** to the bypass list first and remove it afterwards.
 
-If a job in `ci.yml` is renamed, update the check names here and in the imported ruleset.
+If a job in `ci.yml` or `private-data.yml` is renamed, update the check names here and in the imported ruleset.

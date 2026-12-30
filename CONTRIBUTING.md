@@ -2,7 +2,7 @@
 
 Thank you for helping. You do not have to write code: a clear bug report, a test on your hardware or a better sentence in the docs helps too.
 
-By taking part you agree to the [Code of Conduct](CODE_OF_CONDUCT.md). Contributions are released under the [MIT license](LICENSE).
+By taking part you agree to the [Code of Conduct](CODE_OF_CONDUCT.md). Contributions are released under the [MIT license](LICENSE). The [guidelines for every BloodApps app](https://github.com/BloodApps/BloodApps.github.io/blob/main/GUIDELINES.md) hold here too.
 
 ## In short
 
@@ -79,6 +79,14 @@ This is a small project, so an answer can take some time.
 
 ## Set up
 
+First install the hooks, once per clone. They stop a push that contains private data, and check the format of commit messages:
+
+```sh
+sh .githooks/install.sh
+```
+
+The [guidelines](https://github.com/BloodApps/BloodApps.github.io/blob/main/GUIDELINES.md#private-data) say what the check finds, what it cannot find and how to make an exception. CI runs it again, but then the data is public already.
+
 The app (Electron and TypeScript) is in `app/`, the engine (Rust and Vulkan) is in `engine/`.
 
 ```sh
@@ -134,9 +142,11 @@ Commit messages follow [Conventional Commits 1.0.0](https://www.conventionalcomm
 | `test` | tests only |
 | `build` | packaging, installers, dependencies |
 | `ci` | GitHub workflows |
+| `style` | formatting only |
+| `revert` | taking back an earlier commit |
 | `chore` | anything else |
 
-The scope is optional: `app`, `engine`, `installer` or `site`. Write the description in the imperative, start it in lower case and leave out the final period.
+The scope is optional: `app`, `engine`, `installer` or `site`. Write the description in the imperative, start it in lower case, leave out the final period and keep the whole line within 72 characters. A hook checks the format.
 
 A breaking change gets a `!` after the type or scope and a `BREAKING CHANGE:` footer.
 
@@ -153,7 +163,7 @@ fix(app): keep the API setting when the port is busy
 - Say what changed, why, how you checked it and what you could not test. Name the hardware if you ran a model.
 - Update the docs if you change what they describe.
 - Add a line to the changelog, see below.
-- Do not add model files, build output or secrets.
+- Do not add model files, build output, secrets or private data.
 
 CI must pass and all review comments must be resolved. **Only the maintainer merges**, always as a squash merge.
 
