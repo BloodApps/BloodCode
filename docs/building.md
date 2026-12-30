@@ -172,7 +172,7 @@ On Linux, `blood/setup.sh` writes `build/cc/clang`. It calls Clang and tells it 
 
 The window is in German if the system language is German, otherwise in English. It reads the language once at the start:
 
-1. `LC_ALL`, `LC_MESSAGES` and `LANG` decide if one of them is set, with `LANGUAGE` before them. Some terminals set `LANG` themselves, for example Terminal on macOS, and then it counts.
+1. `LC_ALL`, `LC_MESSAGES` and `LANG` decide if one of them is set, with `LANGUAGE` before them unless the locale is "C" or "POSIX". Some terminals set `LANG` themselves, for example Terminal on macOS, and then it counts.
 2. If none is set, Windows and macOS are asked for their display language, by the C code in `blood/catalogue/system.c`. `LANGUAGE` goes before it.
 
 On macOS this has not been tried yet. To try German on Linux:

@@ -13,7 +13,8 @@ pub enum Language {
 }
 
 /// The name of a text.
-@derive(Copy, Eq, Show, std.arena.Ordinal)
+// `std.BitFlags` lets a test see whether `TEXTS` is up to date. It allows 63 names here.
+@derive(Copy, Eq, Show, std.arena.Ordinal, std.BitFlags)
 pub enum Text {
     /// Shown in the empty message field.
     MessageHint,

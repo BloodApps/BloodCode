@@ -9,6 +9,19 @@ priv fn placeholders(text: str) -> Vec<str> {
     out
 }
 
+/// Whether every `{` has its `}` before the next one opens, and no `}` stands alone.
+priv fn braces_close(text: str) -> bool {
+    let pieces = text.split("{")
+    if pieces[0].contains("}") { return false }
+    for i in 1..pieces.len() { if pieces[i].split("}").len() != 2 { return false } }
+    true
+}
+
+test "a broken placeholder is found" {
+    assert braces_close("a {x} and {y}") && braces_close("no braces")
+    assert !braces_close("a {x") && !braces_close("a x}") && !braces_close("{x}}") && !braces_close("{{x}")
+}
+
 test "every text is there in both languages, with the same placeholders" {
     for i in 0..TEXTS {
         let t = Text.of(i)
@@ -16,9 +29,15 @@ test "every text is there in both languages, with the same placeholders" {
         assert !english.trim().is_empty() && !german.trim().is_empty()
         assert english == english.trim() && german == german.trim()
         assert placeholders(english) == placeholders(german)
+        assert braces_close(english) && braces_close(german)
         // Swiss spelling, and no long dashes.
         assert !german.contains("ß") && !english.contains("—") && !german.contains("—")
     }
+}
+
+// The test above only sees the names below `TEXTS`, so this one makes sure that is all of them.
+test "TEXTS counts every name" {
+    assert Text.all_mask() == (1u64 << TEXTS) - 1
 }
 
 test "say gives the text of its language" {

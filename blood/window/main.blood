@@ -14,6 +14,8 @@ pub struct Options {
     expect: Option<str> = .None
 }
 
+/// Opens the window with sample messages in the language of the system, and answers the exit code:
+/// 0 when all went well, 1 when the window or a check failed, 2 for arguments it does not know.
 pub fn main() -> u8 needs { std.sys.Env, std.sys.Stdio } {
     let args: Vec<str> = []
     let i: u64 = 0
