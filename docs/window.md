@@ -33,7 +33,7 @@ Known faults on Linux:
 
 On KDE with Wayland, the window has a normal title bar and all sample texts look right. Not tested on Linux: GNOME, input methods on KDE, a real pinyin engine.
 
-On macOS 15 and Windows Server 2025 the program is built and started in CI, on GitHub's machines. Nobody has looked at the window on these two systems yet.
+On Windows Server 2025 the program is built and started in CI, on GitHub's machines. macOS is [left out of CI for now](https://github.com/BloodApps/BloodApps.github.io/issues/44), so the macOS column below holds only for a run of `blood/check.sh` on a Mac. Nobody has looked at the window on these two systems yet.
 
 What `blood/check.sh` proves on each system, and what nobody checks automatically:
 

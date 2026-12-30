@@ -11,7 +11,7 @@ Open **Settings > Rules > Rulesets > New ruleset > Import a ruleset** and choose
 ## What it enforces
 
 - Changes reach `main` only through a pull request, merged by squash. The pull request title should become the commit message. For that, choose **Default to pull request title** for squash merges under **Settings > General > Pull Requests**.
-- The CI checks `app` and `engine` (Linux, macOS, Windows) must pass, and so must the check for private data (`private-data.yml`).
+- The CI checks `app` and `engine` (Linux, Windows; macOS is [left out for now](https://github.com/BloodApps/BloodApps.github.io/issues/44)) must pass, and so must the check for private data (`private-data.yml`).
 - Review conversations must be resolved. No approval is required, so a sole maintainer can merge.
 - `main` cannot be force pushed or deleted.
 

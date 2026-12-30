@@ -115,7 +115,7 @@ Run the tests of every part you changed:
 | App and `bloodrunner` | `app/` | `npm test` |
 | Engine | `engine/` | `BLOOD_GLSLANG=/path/to/glslang cargo test --locked` |
 
-CI runs both, with the engine on Linux, macOS and Windows. Add a test for a bug you fix or a feature you add, where that is possible.
+CI runs both, with the engine on Linux and Windows. macOS is [left out of CI for now](https://github.com/BloodApps/BloodApps.github.io/issues/44). Add a test for a bug you fix or a feature you add, where that is possible.
 
 The tests do not run a real model. If your change affects answers, speed or memory, try it with a real model and name the model and the hardware in the pull request. If you cannot, say so.
 

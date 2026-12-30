@@ -6,7 +6,7 @@ There is no release yet, so building is the only way to get BloodRunner. The bui
 |---|---|---|
 | Linux x64 | An installed app, or a `.run` file and a `.tar.gz` | CI builds and tests the engine and tests the app code |
 | Windows x64 | A `.zip`, and an installer if Inno Setup 6 is there | CI builds and tests the engine only |
-| macOS, Apple Silicon | A `.dmg` | CI builds and tests the engine only |
+| macOS, Apple Silicon | A `.dmg` | [Not checked by CI for now](https://github.com/BloodApps/BloodApps.github.io/issues/44) |
 
 ## Get the source
 
