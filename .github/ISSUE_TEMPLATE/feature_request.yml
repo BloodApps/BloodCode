@@ -1,6 +1,7 @@
 name: Feature request
 description: Suggest something new or better
-labels: ["enhancement", "status: needs triage"]
+type: Story
+labels: ["enhancement"]
 body:
   - type: checkboxes
     id: checks
