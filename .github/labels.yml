@@ -1,4 +1,6 @@
 # The labels of this repository. Issue forms and dependabot.yml may only use names from this list.
+# Labels without "only here" are the same in every BloodApps repository. The original list is in
+# https://github.com/BloodApps/BloodApps.github.io/blob/main/.github/labels.yml
 # Changing this file does not change the labels on GitHub by itself.
 
 # Type
@@ -14,14 +16,17 @@
 - name: "question"
   color: "D876E3"
   description: "Question, better asked in Discussions"
+- name: "idea"
+  color: "F2CD78"
+  description: "Recorded, not decided and not started"
 
-# Area
+# Area, only here except tools
 - name: "area: app"
   color: "C5DEF5"
   description: "Desktop app: window, chat, settings, pulses"
 - name: "area: engine"
   color: "C5DEF5"
-  description: "Rust engine, shaders, model support, speed"
+  description: "Engine, shaders, model support, speed"
 - name: "area: cli"
   color: "C5DEF5"
   description: "The bloodrunner terminal command"
@@ -34,8 +39,11 @@
 - name: "area: website"
   color: "C5DEF5"
   description: "Project website in site/"
+- name: "area: tools"
+  color: "C5DEF5"
+  description: "Build scripts, tests, CI and Git hooks"
 
-# Platform
+# Platform, only here
 - name: "platform: windows"
   color: "BFD4F2"
   description: "Only happens on Windows"
@@ -45,6 +53,20 @@
 - name: "platform: linux"
   color: "BFD4F2"
   description: "Only happens on Linux"
+
+# Topic
+- name: "security"
+  color: "EE0701"
+  description: "Protects private data, users or the project"
+- name: "accessibility"
+  color: "F143AB"
+  description: "Barrier that affects people with disabilities"
+- name: "breaking change"
+  color: "B60205"
+  description: "Users have to change something after updating"
+- name: "dependencies"
+  color: "0366D6"
+  description: "Updates of libraries and actions"
 
 # Priority
 - name: "priority: high"
@@ -79,13 +101,7 @@
   color: "008672"
   description: "Contributors are welcome"
 
-# Other
-- name: "breaking change"
-  color: "B60205"
-  description: "Users have to change something after updating"
-- name: "dependencies"
-  color: "0366D6"
-  description: "Updates of libraries and actions"
+# Closed without work
 - name: "duplicate"
   color: "CFD3D7"
   description: "Already reported in another issue"

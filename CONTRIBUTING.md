@@ -54,17 +54,18 @@ Remove private paths, names and chat text before you post logs or screenshots.
 
 ### Labels
 
-The maintainer sets the labels. The full list is in [.github/labels.yml](.github/labels.yml).
+The maintainer sets the labels. The full list is in [.github/labels.yml](.github/labels.yml). Most of them are the same in every BloodApps repository.
 
 | Group | Labels | Meaning |
 |---|---|---|
-| Type | `bug`, `enhancement`, `documentation`, `question` | What it is |
-| Area | `area: app`, `area: engine`, `area: cli`, `area: api`, `area: installer`, `area: website` | Which part it is about |
+| Type | `bug`, `enhancement`, `documentation`, `question`, `idea` | What it is. An `idea` is recorded, but not decided |
+| Area | `area: app`, `area: engine`, `area: cli`, `area: api`, `area: installer`, `area: website`, `area: tools` | Which part it is about |
 | Platform | `platform: windows`, `platform: macos`, `platform: linux` | Only happens on this system |
+| Topic | `security`, `accessibility`, `breaking change`, `dependencies` | What to watch out for |
 | Priority | `priority: high`, `priority: medium`, `priority: low` | What comes first |
 | Status | `status: needs triage`, `status: needs info`, `status: blocked`, `status: ready` | What happens next |
 | Help | `good first issue`, `help wanted` | Contributors are welcome |
-| Other | `breaking change`, `dependencies`, `duplicate`, `wontfix` | |
+| Closed without work | `duplicate`, `wontfix` | |
 
 ### Triage
 
