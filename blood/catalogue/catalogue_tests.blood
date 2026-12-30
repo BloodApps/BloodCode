@@ -1,0 +1,40 @@
+namespace catalogue
+
+/// The `{placeholders}` of a text, sorted.
+priv fn placeholders(text: str) -> Vec<str> {
+    let out: Vec<str> = []
+    let pieces = text.split("{")
+    for i in 1..pieces.len() { out.push(pieces[i].split("}")[0].clone()) }
+    out.sort()
+    out
+}
+
+test "every text is there in both languages, with the same placeholders" {
+    for i in 0..TEXTS {
+        let t = Text.of(i)
+        let (english, german) = t.both()
+        assert !english.trim().is_empty() && !german.trim().is_empty()
+        assert english == english.trim() && german == german.trim()
+        assert placeholders(english) == placeholders(german)
+        // Swiss spelling, and no long dashes.
+        assert !german.contains("ß") && !english.contains("—") && !german.contains("—")
+    }
+}
+
+test "say gives the text of its language" {
+    assert Language.English.say(.Send) == "Send"
+    assert Language.German.say(.Send) == "Senden"
+}
+
+test "a German system gets German, any other English" {
+    assert system_language(Locale { lang: "de_CH.UTF-8" }) == .German
+    assert system_language(Locale { lang: "de" }) == .German
+    assert system_language(Locale { lang: "en_US.UTF-8", lc_messages: "de_DE.UTF-8" }) == .German
+    assert system_language(Locale { lang: "de_DE.UTF-8", lc_all: "fr_FR.UTF-8" }) == .English
+    assert system_language(Locale { lang: "en_GB.UTF-8", language: "de_AT:en" }) == .German
+    assert system_language(Locale { lang: "de_CH.UTF-8", language: "en:de" }) == .English
+    assert system_language(Locale { lang: "C", language: "de" }) == .English
+    assert system_language(Locale { lang: "C.UTF-8", language: "de" }) == .English
+    assert system_language(Locale { lang: "den_CA.UTF-8" }) == .English
+    assert system_language(Locale {}) == .English
+}

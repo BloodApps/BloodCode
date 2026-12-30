@@ -128,6 +128,12 @@ CI runs both, with the engine on Linux and Windows. macOS is [left out of CI for
 
 The tests do not run a real model. If your change affects answers, speed or memory, try it with a real model and name the model and the hardware in the pull request. If you cannot, say so.
 
+## Texts in two languages
+
+The [Blood window](docs/window.md) speaks English and German. Its texts are in `blood/catalogue`, not in the code that draws them. **Every new text needs both languages:** add a name to `Text` and the English and the German text to `Text.both`. Add new names at the end and point `TEXTS` at the last one, or the tests skip it. German uses Swiss spelling (ss, no ß) and says "du". Names of models and the names in the [blood vocabulary](docs/vocabulary.md) stay as they are. Put values into a text as `{name}`, the same ones in both languages. The tests fail for an empty text or different placeholders.
+
+Command line output and logs stay English. The Electron app in `app/` is not translated.
+
 ## Branches
 
 Name the branch `issue-<number>-<short-name>`, for example `issue-42-api-port`. Branch from the current `main`.

@@ -1,0 +1,66 @@
+/// Every text that the window shows people, in English and German.
+///
+/// A new text needs a name in `Text` and both languages in `Text.both`. The compiler refuses a
+/// name without texts, and a test looks for empty ones and different `{placeholders}`. German uses
+/// Swiss spelling and says "du".
+namespace catalogue
+
+/// The languages of the texts.
+@derive(Copy, Eq, Show)
+pub enum Language {
+    English,
+    German,
+}
+
+/// The name of a text.
+@derive(Copy, Eq, Show, std.arena.Ordinal)
+pub enum Text {
+    /// Shown in the empty message field.
+    MessageHint,
+    /// The button that sends the message.
+    Send,
+    /// The button that copies a message.
+    Copy,
+}
+
+/// How many names `Text` has. Change it when the last name changes.
+pub const TEXTS: u64 = Text.Copy.index() + 1
+
+/// The text in English and in German, in this order.
+pub fn Text.both(t: Text) -> (str, str) {
+    match t {
+        .MessageHint => ("Type a message", "Schreib eine Nachricht"),
+        .Send => ("Send", "Senden"),
+        .Copy => ("Copy", "Kopieren"),
+    }
+}
+
+/// The text in one language.
+pub fn Language.say(l: Language, t: Text) -> str {
+    let (english, german) = t.both()
+    match l { .English => english, .German => german }
+}
+
+/// What the environment says about the language of the user, "" for a missing variable.
+pub struct Locale {
+    /// `LANGUAGE`, a list such as "de_CH:de:en".
+    pub language: str = ""
+    /// `LC_ALL`.
+    pub lc_all: str = ""
+    /// `LC_MESSAGES`.
+    pub lc_messages: str = ""
+    /// `LANG`.
+    pub lang: str = ""
+}
+
+/// German when the system language is German, otherwise English.
+///
+/// The first of `LC_ALL`, `LC_MESSAGES` and `LANG` that is set decides. The first entry of
+/// `LANGUAGE` goes before it, unless none of the three is set or the locale is "C" or "POSIX".
+/// Windows and macOS usually set none of these variables, so they get English.
+pub fn system_language(env: Locale) -> Language {
+    let Locale { language, lc_all, lc_messages, lang } = env
+    let locale = if !lc_all.is_empty() { lc_all } else if !lc_messages.is_empty() { lc_messages } else { lang }
+    let first = if locale.is_empty() || locale == "C" || locale == "POSIX" || locale.starts_with("C.") || language.is_empty() { locale } else { language }
+    if first == "de" || first.starts_with("de_") || first.starts_with("de.") || first.starts_with("de@") || first.starts_with("de:") { .German } else { .English }
+}
