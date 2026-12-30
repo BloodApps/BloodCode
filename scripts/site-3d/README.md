@@ -49,7 +49,7 @@ python encode.py clip out runner 40
 python encode.py clip out video
 python encode.py clip out pictures
 python encode.py clip out agent 60
-python encode.py clip out pulse 60
+python encode.py clip out pulse 60 1280
 ```
 
 The features stand in front of the yellow of the page already in Blender. So the denoiser also cleans the clear plastic, and a few samples are enough. `encode.py` adds their shadow.

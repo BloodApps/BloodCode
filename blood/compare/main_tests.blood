@@ -1,0 +1,30 @@
+namespace compare
+
+priv fn bytes_of(values: [f32]) -> Vec<u8> {
+    let bytes = std.bytes.Bytes.new()
+    for it in values { bytes.push_u32_le(std.f32.to_bits(it)) }
+    std.bytes.Bytes.into_vec(move bytes)
+}
+
+test "the same numbers are fine" {
+    assert problem(bytes_of([1.0, -2.5, 0.0]), bytes_of([1.0, -2.5, 0.0])).is_none()
+}
+
+test "one bit is a difference" {
+    let got = bytes_of([1.0, 2.0, 3.0])
+    got[4] = 1
+    assert problem(got, bytes_of([1.0, 2.0, 3.0])) == .Some("number 1 differs, Blood has 2.0000002 (0x40000001), Rust has 2.0 (0x40000000)")
+    assert problem(bytes_of([1.0, 0.0]), bytes_of([1.0, -0.0])).is_some()
+    assert problem(bytes_of([1.0, 2.0]), bytes_of([1.0])) == .Some("Blood has 8 bytes, Rust has 4")
+}
+
+test "output of a shader that did nothing is refused" {
+    let empty: Vec<f32> = []
+    for it in [bytes_of(empty), bytes_of([0.0, 0.0]), bytes_of([3.0, 3.0]), bytes_of([1.0, 0.0, 0.0]), bytes_of([1.0, std.f32.NAN])] {
+        assert problem(it, it).is_some()
+    }
+}
+
+test "groups are rounded up" {
+    assert (groups(64, 64), groups(65, 64), groups(1, 64)) == (1, 2, 1)
+}

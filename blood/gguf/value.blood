@@ -1,0 +1,103 @@
+namespace gguf
+
+/// A metadata value.
+pub enum Value {
+    U8(u8)
+    I8(i8)
+    U16(u16)
+    I16(i16)
+    U32(u32)
+    I32(i32)
+    F32(f32)
+    Bool(bool)
+    Str(str)
+    Arr(Array)
+    U64(u64)
+    I64(i64)
+    F64(f64)
+}
+
+/// An array that is still in the file, because a vocabulary can have 200,000 texts.
+/// [[File.items]] reads its elements.
+@derive(Copy)
+pub struct Array {
+    /// The number that stands for the type of the elements in the file.
+    pub tag: u32
+    pub len: u64
+    /// Where the first element starts in the file.
+    pub at: u64
+}
+
+/// Any integer that is not negative, or a bool.
+pub fn Value.as_u64(v: Value) -> Option<u64> {
+    match v {
+        .U8(n) => .Some(n.to_u64()),
+        .U16(n) => .Some(n.to_u64()),
+        .U32(n) => .Some(n.to_u64()),
+        .U64(n) => .Some(n),
+        .Bool(b) => .Some(if b { 1 } else { 0 }),
+        _ => match v.as_i64() {
+            .Some(n) if n >= 0 => .Some(n.to_u64()),
+            _ => .None,
+        },
+    }
+}
+
+/// Any integer that fits, but no bool.
+pub fn Value.as_i64(v: Value) -> Option<i64> {
+    match v {
+        .U8(n) => .Some(n.to_i64()),
+        .U16(n) => .Some(n.to_i64()),
+        .U32(n) => .Some(n.to_i64()),
+        .U64(n) if n <= 0x7fff_ffff_ffff_ffff => .Some(n.to_i64()),
+        .I8(n) => .Some(n.to_i64()),
+        .I16(n) => .Some(n.to_i64()),
+        .I32(n) => .Some(n.to_i64()),
+        .I64(n) => .Some(n),
+        _ => .None,
+    }
+}
+
+/// Any number that [[Value.as_i64]] reads, or a float.
+pub fn Value.as_f64(v: Value) -> Option<f64> {
+    match v {
+        .F32(x) => .Some(x.to_f64()),
+        .F64(x) => .Some(x),
+        _ => match v.as_i64() {
+            .Some(n) => .Some(n.to_f64()),
+            .None => .None,
+        },
+    }
+}
+
+pub fn Value.as_str(v: Value) -> Option<view str> {
+    match v {
+        .Str(s) => .Some(s),
+        _ => .None,
+    }
+}
+
+pub fn Value.as_array(v: Value) -> Option<Array> {
+    match v {
+        .Arr(a) => .Some(a),
+        _ => .None,
+    }
+}
+
+pub fn Value.type_name(v: Value) -> str {
+    match v {
+        .U8(_) => "u8",
+        .I8(_) => "i8",
+        .U16(_) => "u16",
+        .I16(_) => "i16",
+        .U32(_) => "u32",
+        .I32(_) => "i32",
+        .F32(_) => "f32",
+        .Bool(_) => "bool",
+        .Str(_) => "str",
+        .Arr(_) => "arr",
+        .U64(_) => "u64",
+        .I64(_) => "i64",
+        .F64(_) => "f64",
+    }
+}

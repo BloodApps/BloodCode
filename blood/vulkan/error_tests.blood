@@ -1,0 +1,22 @@
+namespace vulkan
+
+priv fn text_of(code: i32, name: str, about: str) -> str {
+    try { check(Status { code }, name, about)?; "no error" } catch { e => "$e" }
+}
+
+test "a failed call is named with its result" {
+    assert text_of(0, "vkCreateFence", "") == "no error"
+    assert text_of(-2, "vkAllocateMemory", "1024 MB for device buffers") == "vkAllocateMemory failed: VK_ERROR_OUT_OF_DEVICE_MEMORY (-2), 1024 MB for device buffers"
+}
+
+test "results above 0 are failures, too" {
+    assert text_of(2, "vkWaitForFences", "") == "vkWaitForFences failed: VK_TIMEOUT (2)"
+    assert result_name(-4) == "VK_ERROR_DEVICE_LOST"
+    assert result_name(-77) == "unknown result"
+}
+
+test "errors that are not from a call are sentences" {
+    assert "${Error.NoCard { index: 3, count: 1 }}" == "There is no graphics card 3, Vulkan found 1"
+    assert "${Error.IncompleteLoader { missing: 1 }}".contains("too old")
+    assert "${Error.NoMemoryType { kind: .Readback }}" == "The graphics card has no memory for readback buffers"
+}

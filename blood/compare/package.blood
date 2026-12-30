@@ -1,0 +1,5 @@
+Package {
+    name: "compare"
+    caps: [.Env, .Fs, .Stdio]
+    deps: [Dep { name: "vulkan", allow_ffi: true }]
+}

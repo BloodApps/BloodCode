@@ -1,0 +1,99 @@
+namespace compare
+
+/// Runs shaders of the engine and compares the output with that of the Rust engine, bit by bit.
+/// `blood/compare.sh` lets Rust write the folder first. Returns 1 if anything differs.
+pub fn main() -> u8 needs { std.sys.Env, std.sys.Fs, std.sys.Stdio } fails { std.sys.IoError } {
+    let args = std.os.args()
+    if args.len() != 1 {
+        // `check.sh` starts every program like this, also without Vulkan.
+        say("usage: compare <folder>, see blood/compare.sh")?
+        return 0
+    }
+    let good = provide { vulkan.Host } {
+        try { compare(args[0])? } catch {
+            std.sys.IoError { kind, path } => { say("cannot use $path: $kind")?; false }
+            e => { say("$e")?; false }
+        }
+    }
+    if good { 0 } else { 1 }
+}
+
+priv fn say(text: str) needs { std.sys.Stdio } fails { std.sys.IoError } {
+    std.sys.Stdio.write_out("$text\n")?
+}
+
+/// Whether all cases are the same as in Rust.
+priv fn compare(folder: str) -> bool needs { vulkan.Host, std.sys.Fs, std.sys.Stdio } fails { vulkan.Error, std.sys.IoError } {
+    // The Rust program takes the first card in Vulkan's list, too.
+    let bench = Bench { gpu: vulkan.Gpu.open(0)?, folder: folder.clone() }
+    defer close(move bench)?
+
+    let card = bench.gpu.card().name.clone()
+    let rust_card = std.text.from_utf8_lossy(read_file(folder, "card")?)
+    if card != rust_card {
+        say("Blood uses $card, but Rust used $rust_card")?
+        return false
+    }
+    say("Blood uses $card")?
+
+    let good = true
+    for name in NAMES {
+        let made = run_case(mut bench, name)?
+        let got = Vec.zeroed_u8(made.count * 4)
+        bench.gpu.download(made.buffer, 0, mut got)?
+        let want = read_file(folder, "$name.out")?
+        if problem(got, want) is .Some(text) {
+            say("$name: $text")?
+            good = false
+        } else {
+            say("$name: all ${made.count} numbers are the same as in Rust")?
+        }
+    }
+    good && failed_call_has_name(mut bench)?
+}
+
+priv fn close(move bench: Bench) needs { vulkan.Host } fails { vulkan.Error } {
+    let Bench { gpu, .. } = move bench
+    gpu.close()?
+}
+
+/// What is wrong with the output `got`, if anything. Both are f32 in little endian.
+priv fn problem(got: [u8], want: [u8]) -> Option<str> {
+    if got.len() != want.len() {
+        return .Some("Blood has ${got.len()} bytes, Rust has ${want.len()}")
+    }
+    let count = got.len() / 4
+    for i in 0..count {
+        let a = std.bytes.load_u32_le(got, i * 4)
+        let b = std.bytes.load_u32_le(want, i * 4)
+        if a != b { return .Some("number $i differs, Blood has ${number_text(a)}, Rust has ${number_text(b)}") }
+    }
+    // Two shaders that did nothing would be the same, too.
+    let values = [std.f32.from_bits(std.bytes.load_u32_le(got, i * 4)) for i in 0..count]
+    let zeros: u64 = 0
+    let constant = true
+    for it in values {
+        if !std.f32.is_finite(it) { return .Some("the output is not finite") }
+        if it == 0.0 { zeros += 1 }
+        if it != values[0] { constant = false }
+    }
+    if constant || zeros * 2 > count { return .Some("the output is constant or mostly zero") }
+    .None
+}
+
+/// The number and its bits, because two different numbers can look the same.
+priv fn number_text(bits: u32) -> str {
+    let hex = std.bytes.Bytes.new()
+    hex.push_hex(bits.to_u64(), 8, .Lower)
+    "${std.f32.from_bits(bits)} (0x${std.text.from_utf8_lossy(hex)})"
+}
+
+/// Lets the driver refuse a buffer that is larger than any card, and looks for the call's name.
+priv fn failed_call_has_name(mut bench: Bench) -> bool needs { vulkan.Host, std.sys.Stdio } fails { std.sys.IoError } {
+    let text = try { let _ = bench.gpu.buffer(.Device, 400 << 30)?; "no error" } catch { e => "$e" }
+    say("A buffer of 400 GB: $text")?
+    // It depends on the driver which of the two fails.
+    let named = text.starts_with("vkCreateBuffer failed: VK_ERROR_") || text.starts_with("vkAllocateMemory failed: VK_ERROR_")
+    if !named { say("The error does not name the Vulkan call that failed")? }
+    named
+}

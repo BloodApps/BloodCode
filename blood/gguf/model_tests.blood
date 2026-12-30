@@ -1,0 +1,89 @@
+namespace gguf
+
+priv fn put_model(name: str, data: [u8]) needs { std.sys.Fs } fails { std.sys.IoError } {
+    let b = std.bytes.Bytes.new()
+    put_kv(mut b, "split.count", 4, [2, 0, 0, 0])
+    put_tensor(mut b, "blk.0.t", [32], 24, 0)
+    let bytes = made(1, 1, b)
+    while bytes.len() % 32 != 0 { bytes.push_byte(0) }
+    bytes.push_bytes(data)
+    std.sys.Fs.write(name, bytes.view_of().to_vec())?
+}
+
+/// The error of `check`, or an empty text.
+priv fn problem(path: str) -> str needs { std.sys.Fs } {
+    match move try check(path) {
+        .Ok(m) => {
+            m.close()
+            ""
+        },
+        .Err(e) => e.message,
+    }
+}
+
+priv fn parts(name: str) -> str {
+    match split_pattern(name) {
+        .Some(s) => "${s.prefix}|${s.total}|${s.suffix}",
+        .None => "",
+    }
+}
+
+test "names of split files" {
+    assert parts("m-00001-of-00003.gguf") == "m-|3|.gguf"
+    assert parts("a-of-b-00001-of-00012") == "a-of-b-|12|"
+    assert parts("00001-of-00001") == "|1|"
+    assert parts("m-+0001-of-+0002") == "m-|2|"
+    assert parts("m.gguf") == ""
+    assert parts("0001-of-00001") == ""
+    assert parts("m-0000x-of-00001") == ""
+    assert parts("m-00001-of-0001") == ""
+    assert parts("€0001-of-00001") == ""
+}
+
+test "a split model opens with files missing or unfinished" {
+    provide { std.sys.MemFs } {
+        put_model("m-00001-of-00003.gguf", Vec.filled<u8>(32, 1))?
+        put_model("m-00002-of-00003.gguf.part", [])?
+        let m = Model.open("m-00003-of-00003.gguf")?
+        assert m.shards.len() == 2
+        assert m.meta().complete
+        assert !m.shards[1].complete
+        assert m.missing == ["m-00003-of-00003.gguf"]
+        m.close()
+
+        match move try Model.open("no.gguf") {
+            .Ok(m) => {
+                m.close()
+                assert false
+            },
+            .Err(e) => assert e.message == "no shards of no.gguf found",
+        }
+    }
+}
+
+test "check wants every file, whole and readable" {
+    provide { std.sys.MemFs } {
+        let whole = Vec.filled<u8>(32, 1)
+        let (first, second) = ("m-00001-of-00002.gguf", "m-00002-of-00002.gguf")
+        assert problem(first) == "The model file was not found: $first. It may have been moved or deleted, so add it again."
+        put_model(first, whole)?
+        assert problem(first) == "This model is split into 2 files and 1 is missing, for example $second. Put all parts in the same folder."
+        put_model("$second.part", whole)?
+        assert problem(first) == "The model file $second is incomplete. Download it again."
+        put_model(second, [1])?
+        assert problem(first) == "The model file $second is incomplete. Download it again."
+        std.sys.Fs.write_atomic(second, "GG")?
+        assert problem(first) == "The model file $second is incomplete. Download it again."
+        std.sys.Fs.write_atomic(second, "text")?
+        assert problem(first) == "The file $second is not a GGUF model. Choose a file that ends in .gguf."
+        std.sys.Fs.write_atomic(second, b"GGUF\x09\x00\x00\x00")?
+        assert problem(first) == "The model file $second cannot be read (unsupported GGUF version 9). Download it again or choose another file."
+        put_model(second, whole)?
+        assert problem(first) == ""
+
+        put_model("renamed.gguf", whole)?
+        assert problem("renamed.gguf") == "The file renamed.gguf is one of 2 parts of a model. Put all parts in the same folder and keep their original names, which end in -00001-of-00002.gguf and so on."
+        put_model("m-00001-of-00000.gguf", whole)?
+        assert problem("m-00001-of-00000.gguf").contains("says that the model has 0 parts")
+    }
+}

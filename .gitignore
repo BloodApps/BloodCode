@@ -10,3 +10,4 @@ engine/vendor/
 engine/.cargo/
 models/
 blood/build/
+blood/golden/target/

@@ -1,0 +1,66 @@
+/// Tables for eight weights at once, one per byte.
+namespace kernels.core
+
+/// -1 in the bytes whose bit is set in `s`.
+priv fn spread(s: u8) -> u64 {
+    let v = 0u64
+    for j in 0..8u64 {
+        if s >> j.to_u8() & 1 != 0 { v = v | 0xFFu64 << (8 * j) }
+    }
+    v
+}
+
+/// The signs of a grid entry, by the seven bits that are stored.
+const NEGATIVE_K: [u64; 128] = negative_k()
+
+priv fn negative_k() -> [u64; 128] {
+    let t = [0u64; 128]
+    for i in 0..128u64 { t[i] = spread(quant.KSIGNS[i]) }
+    t
+}
+
+/// The signs of a grid entry, all eight stored.
+const NEGATIVE: [u64; 256] = negative()
+
+priv fn negative() -> [u64; 256] {
+    let t = [0u64; 256]
+    for i in 0..256u64 { t[i] = spread(i.to_u8()) }
+    t
+}
+
+/// IQ1_S entries as 0, 1 and 2.
+const IQ1_CODES: [u64; 2048] = iq1_codes()
+
+priv fn iq1_codes() -> [u64; 2048] {
+    let t = [0u64; 2048]
+    for i in 0..2048u64 {
+        for j in 0..8u64 {
+            t[i] = t[i] | (quant.IQ1_PACKED[i] >> (2 * j).to_u16() & 3).to_u64() << (8 * j)
+        }
+    }
+    t
+}
+
+/// IQ1_M entries times eight, with the shift of the block already added. Bit 11 of the index says which shift.
+const IQ1M_CODES: [u64; 4096] = iq1m_codes()
+
+priv fn iq1m_codes() -> [u64; 4096] {
+    let t = [0u64; 4096]
+    for i in 0..4096u64 {
+        let shift = if i & 2048 != 0 { -1 } else { 1 }
+        for j in 0..8u64 {
+            let c = (quant.IQ1_PACKED[i & 2047] >> (2 * j).to_u16() & 3).to_i32()
+            t[i] = t[i] | (8 * (c - 1) + shift).to_u8().to_u64() << (8 * j)
+        }
+    }
+    t
+}
+
+/// `quant.e8m0_half` of every byte.
+const E8M0_HALVES: [f32; 256] = e8m0_halves()
+
+priv fn e8m0_halves() -> [f32; 256] {
+    let t = [0.0f32; 256]
+    for i in 0..256u64 { t[i] = quant.e8m0_half(i.to_u8()) }
+    t
+}

@@ -1,0 +1,15 @@
+/// The kernels of `kernels.core` once more, for `build.sh` to compile with AVX-512.
+/// After a trap an exported function returns 0, here `false`. So `true` means that `out` is right.
+namespace kernels.avx512
+
+@export("br_dot_q4_k_avx512")
+pub fn dot_q4_k(rows: [u8], q: [u8], d: [f32], sum: [i32], at: [u64], mut out: [f32]) -> bool {
+    kernels.core.dot_q4_k(rows, q, d, sum, at, mut out, true)
+    true
+}
+
+@export("br_dot_superblocks_avx512")
+pub fn dot_superblocks(id: u32, row: [u8], q: [u8], d: [f32], bsum: [i16], at: [u64], mut out: [f32]) -> bool {
+    kernels.core.dot_superblocks(id, row, q, d, bsum, at, mut out)
+    true
+}

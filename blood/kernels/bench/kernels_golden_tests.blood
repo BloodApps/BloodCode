@@ -1,0 +1,147 @@
+// Generated from the Rust engine by blood/golden. Do not edit.
+namespace kernels.bench
+
+/// The hash of all results for `cols` values. `first` holds the bits of the first row with each vector.
+@derive(Copy)
+struct Products { id: u32, cols: u64, hash: u64, first: [u32; 8] }
+
+const GOLDEN_K: [Products; 33] = [
+    Products { id: 12, cols: 256, hash: 0x905b5c4b2c625b73, first: [0x45a32c70, 0x46c8159e, 0x46a98a3a, 0x451e833f, 0x45e4356a, 0x457ef7e6, 0x00000000, 0x459873ee] },
+    Products { id: 12, cols: 768, hash: 0xfb11cff48e5acd36, first: [0xc6b2951b, 0xc5b3e49e, 0xc6d78dcb, 0xc4926338, 0xc6753b1a, 0xc5710692, 0x00000000, 0xc68196db] },
+    Products { id: 12, cols: 4096, hash: 0x6945a50995e9cad1, first: [0x46b43863, 0x47101744, 0xc7ac0080, 0x46cecd6e, 0x47138824, 0x46c7c168, 0x00000000, 0x479c1138] },
+    Products { id: 13, cols: 256, hash: 0x05178193e44eb13e, first: [0xc7222806, 0xc724da30, 0x46ae7408, 0xc6629de4, 0xc6ccda83, 0x46c1242c, 0x00000000, 0xc6f5c3f6] },
+    Products { id: 13, cols: 768, hash: 0xa83ce025f501981e, first: [0xc78017fa, 0x47687407, 0x4656137d, 0xc64777fa, 0x461d0a54, 0x46930c41, 0x00000000, 0xc7c89f75] },
+    Products { id: 13, cols: 4096, hash: 0xf8ea4d9a0a61cb03, first: [0xc73530b3, 0x4762ebfb, 0x479d8e27, 0xc7ac84ff, 0xc6d35eac, 0x4864072a, 0x00000000, 0xc85cf251] },
+    Products { id: 14, cols: 256, hash: 0xeff86427a575bbe1, first: [0x44da0ff0, 0xc742253d, 0xc5c126f0, 0x47c43419, 0x4833cce3, 0xc4fa0550, 0x00000000, 0x4833deac] },
+    Products { id: 14, cols: 768, hash: 0x44b3cf55503bb69d, first: [0x4678b698, 0x476d9883, 0x48098cc0, 0xc4e105c0, 0x47efd01d, 0x4827850e, 0x00000000, 0xc6a53b46] },
+    Products { id: 14, cols: 4096, hash: 0xaa64210be08a0c0e, first: [0x489306cd, 0x480a7af6, 0xc8406310, 0x46acd100, 0x48abf001, 0xc62d3bd0, 0x00000000, 0xc3a8dc00] },
+    Products { id: 16, cols: 256, hash: 0x7d6aebfa629badd9, first: [0x4390f064, 0x43fce2b4, 0xc482b453, 0xc515debd, 0xc2ab2f70, 0xc3c13a78, 0x00000000, 0xc22183a0] },
+    Products { id: 16, cols: 768, hash: 0x4e90c82f6e679d37, first: [0x46250df1, 0xc508b8ec, 0x444d1cbc, 0x452543e1, 0x4575884b, 0xc5320769, 0x00000000, 0x4575a326] },
+    Products { id: 16, cols: 4096, hash: 0x64bf5c34f364d136, first: [0x4641bf9b, 0xc60049e9, 0xc5512a2a, 0x4688e8b6, 0x46063d5e, 0xc5c3db86, 0x00000000, 0xc4c4de92] },
+    Products { id: 17, cols: 256, hash: 0x96556402ddd6756a, first: [0xc4961b5f, 0x459b3ad7, 0xc56641e5, 0x44835365, 0xc4d098de, 0x4476f57f, 0x00000000, 0x44e4f0da] },
+    Products { id: 17, cols: 768, hash: 0x9b0160dd012f10c4, first: [0x448a3a28, 0xc3c00a28, 0xc4bacf37, 0x44992a8c, 0xc5d26308, 0x46444880, 0x00000000, 0xc5e1c898] },
+    Products { id: 17, cols: 4096, hash: 0xe250621daccc2b2c, first: [0xc6432041, 0xc610c7af, 0xc5280ceb, 0xc5f3132a, 0xc6842f37, 0xc58e4f4e, 0x00000000, 0xc6333741] },
+    Products { id: 18, cols: 256, hash: 0xf5c6a44ed8e3cc44, first: [0x45f03658, 0xc4b8a64c, 0xc5186da2, 0x458c7725, 0x458e290c, 0x44debf1c, 0x00000000, 0x4515e1dc] },
+    Products { id: 18, cols: 768, hash: 0xa39926ea30efd139, first: [0x4632888e, 0x45d59d1c, 0xc6da43f8, 0xc65c8117, 0x45d5215a, 0xc67c5d32, 0x00000000, 0xc5bbeb22] },
+    Products { id: 18, cols: 4096, hash: 0x1fe05521a30429e2, first: [0x4617664d, 0xc64ac49c, 0x4710ba24, 0x469d15de, 0xc603b43d, 0x464a5594, 0x00000000, 0x4713b20a] },
+    Products { id: 19, cols: 256, hash: 0x349c8b313e69c454, first: [0xc244efc8, 0x43fe13b6, 0xc4145428, 0x42c4f9f4, 0x44678f90, 0x444dab35, 0x00000000, 0x41aaeea8] },
+    Products { id: 19, cols: 768, hash: 0x5d49851367323621, first: [0x43b119fc, 0x43a1d23c, 0xc4b0a815, 0xc486437c, 0xc30b3e6a, 0xc3adb63c, 0x00000000, 0x42a06b48] },
+    Products { id: 19, cols: 4096, hash: 0xbf1d362abc926c7e, first: [0x454b49ec, 0xc54f9f38, 0x4435d60e, 0xc4b12de4, 0xc46ad980, 0x44ca6fc2, 0x00000000, 0x416cac80] },
+    Products { id: 21, cols: 256, hash: 0x491f1f04803fd97a, first: [0xc54d4971, 0xc491386c, 0x44ae6c92, 0x45027309, 0x459dbced, 0xc4e97a8d, 0x00000000, 0x4625f956] },
+    Products { id: 21, cols: 768, hash: 0x2274d439048df879, first: [0x4564ac91, 0x45fda29a, 0x463dbab8, 0x45d35416, 0xc569914b, 0x46987347, 0x00000000, 0xc5d93c6e] },
+    Products { id: 21, cols: 4096, hash: 0xf34cf8648aa4fd8d, first: [0xc655115e, 0x4601f830, 0x469f8c72, 0xc6bfbd0f, 0xc6ccff9a, 0x47276b64, 0x00000000, 0xc591fe00] },
+    Products { id: 22, cols: 256, hash: 0xafcf53b8b3ce0538, first: [0xc5b425f8, 0xc5f42bbf, 0xc5158628, 0x44234ef8, 0xc5b512ec, 0xc4a55709, 0x00000000, 0xc4b7c111] },
+    Products { id: 22, cols: 768, hash: 0x061bbef58a585a72, first: [0xc6379ac2, 0xc5f88a52, 0xc5c93ff9, 0x4574dbdc, 0xc5b38d41, 0xc57491e0, 0x00000000, 0x461dd8c9] },
+    Products { id: 22, cols: 4096, hash: 0x80e2289fbf9fc23c, first: [0x462ead1d, 0xc679c7e9, 0xc6264026, 0xc3dd9010, 0x46012d8d, 0xc61f531e, 0x00000000, 0xc65fc49b] },
+    Products { id: 23, cols: 256, hash: 0x0eebe338e029dcd3, first: [0x475d3222, 0xc6b67432, 0x46ac07de, 0x4706cfd4, 0xc6320f08, 0x46f82d9c, 0x00000000, 0x466ffb53] },
+    Products { id: 23, cols: 768, hash: 0x425ee46dc0284fba, first: [0x472eac32, 0x46cff036, 0xc8119dfc, 0xc75e5e3c, 0x476b7e87, 0x46c764d5, 0x00000000, 0xc85cccd2] },
+    Products { id: 23, cols: 4096, hash: 0x231dcd79e304b86a, first: [0x47864f50, 0xc8802f5a, 0x48452eee, 0xc894294e, 0x47435970, 0x48273a0a, 0x00000000, 0x46118740] },
+    Products { id: 29, cols: 256, hash: 0x5976cbf953614d8b, first: [0x3ee107b4, 0x3f1ab01a, 0xbe77cbaa, 0xbebf4ee6, 0xbbf5af00, 0xbe91493d, 0x00000000, 0x3eae039c] },
+    Products { id: 29, cols: 768, hash: 0xdd9836f4ec600589, first: [0x44f1e69e, 0x43c934b8, 0xc4ca4fcc, 0xc4a7f928, 0x4519b634, 0x44e0d9d1, 0x00000000, 0xc417783d] },
+    Products { id: 29, cols: 4096, hash: 0x8d5593c9f8f929b8, first: [0x457b10cb, 0x44786a90, 0x44cd746e, 0x4551c752, 0xc55288da, 0x454db2ed, 0x00000000, 0xc38f9b62] },
+]
+
+const GOLDEN_ROW: [Products; 22] = [
+    Products { id: 0, cols: 1, hash: 0x64a696d6d5265f9d, first: [0xb38d0500, 0x340452f5, 0x342f37f2, 0xb36b240e, 0xb32dae1b, 0x346254a9, 0x00000000, 0x328f06b3] },
+    Products { id: 0, cols: 7, hash: 0x1232ac2a6afd4023, first: [0x351cfd25, 0xb4c84a82, 0x34dea834, 0x34abc078, 0x3495ef1b, 0xb60aeae1, 0x00000000, 0x3347e818] },
+    Products { id: 0, cols: 8, hash: 0x00f6a30f59607839, first: [0x3655de06, 0xb4478056, 0xb4b914c1, 0xb6260cf4, 0xb613eb0c, 0x363801e8, 0x00000000, 0xb5810ec2] },
+    Products { id: 0, cols: 37, hash: 0x3112f3708b54fe5f, first: [0xb500784b, 0xb62dff55, 0xb4f7b510, 0x3590b1da, 0xb4fef77d, 0x36a87d7d, 0x00000000, 0x3620b11a] },
+    Products { id: 0, cols: 1000, hash: 0x3b0d6ad104ed5b47, first: [0x37c9fee1, 0x363d45c2, 0x36af8abe, 0x3781c4d1, 0x3786bf3e, 0xb7d41a9a, 0x00000000, 0x37896cd1] },
+    Products { id: 30, cols: 1, hash: 0x9751d8c690884029, first: [0x34b6a158, 0xb52b5e77, 0xb562eb9f, 0x34984313, 0x3460ed92, 0xb5928ea0, 0x00000000, 0xb3b93aa0] },
+    Products { id: 30, cols: 7, hash: 0x19d540cc9d308f2f, first: [0x35ce41ef, 0xb5f3e859, 0x362b4b8f, 0xb3c89a98, 0x36927705, 0xb6602eb7, 0x00000000, 0xb68aea6f] },
+    Products { id: 30, cols: 8, hash: 0xfccdd06ec1752db0, first: [0xb5416370, 0x35dda807, 0xb69f4874, 0x35a466e7, 0x35c9d47d, 0xb4966fec, 0x00000000, 0xb628198c] },
+    Products { id: 30, cols: 37, hash: 0xc0e7c5635536397e, first: [0x369d1771, 0xb64d9a1a, 0xb616a638, 0xb69383b2, 0xb6345799, 0xb598cd63, 0x00000000, 0xb6db2294] },
+    Products { id: 30, cols: 1000, hash: 0xaed0442d3bd50671, first: [0xb7fd1b32, 0x37dd4630, 0x3814d0e8, 0xb7ef3896, 0xb8046b90, 0x3417fd60, 0x00000000, 0xb788e9aa] },
+    Products { id: 2, cols: 32, hash: 0x932058d9aa037f43, first: [0xc2048126, 0x42755860, 0x41e7d564, 0x427fcb64, 0xc330f32c, 0xc2b7ca14, 0x00000000, 0x42f79ed1] },
+    Products { id: 2, cols: 96, hash: 0x47f99e0e9474ccea, first: [0xc3548d78, 0x4336010f, 0xc30fbf78, 0xc257e526, 0x438b8b38, 0x42bde070, 0x00000000, 0xc343ed2d] },
+    Products { id: 2, cols: 1024, hash: 0x5e3de5b94b3cc10a, first: [0xc3f96682, 0xc323b3b4, 0x44130c05, 0x42b57f44, 0x4423e030, 0x42a08542, 0x00000000, 0x437d9dae] },
+    Products { id: 8, cols: 32, hash: 0x760a1ee7281896bf, first: [0x448d2e40, 0xc49cd8f6, 0x44dd9fe2, 0x43dd8930, 0xc49e2c0e, 0xc4330fa2, 0x00000000, 0xc437bf3e] },
+    Products { id: 8, cols: 96, hash: 0x1693db5c4978c58b, first: [0xc4506288, 0xc4b096d3, 0xc4d55dfd, 0xc507d692, 0xc4e0949a, 0x444dc63c, 0x00000000, 0x43e3aef0] },
+    Products { id: 8, cols: 1024, hash: 0xd6812b3094919170, first: [0xc59bed64, 0xc680eb5c, 0xc5b1b0fe, 0xc5a8f7be, 0xc55758f9, 0x45ff0677, 0x00000000, 0xc638e7cc] },
+    Products { id: 39, cols: 32, hash: 0xcac07091cb0abfdc, first: [0x33d4d2a4, 0x35912db3, 0x35aaf8c0, 0xb5b094d0, 0x3473e498, 0x367f0f14, 0x00000000, 0x36059e52] },
+    Products { id: 39, cols: 96, hash: 0x2b148322445c1af8, first: [0x3aa1885c, 0xbb27d4a9, 0xbac04ed6, 0x3b36820a, 0xbb0c2382, 0x3a682508, 0x00000000, 0xba5efe62] },
+    Products { id: 39, cols: 1024, hash: 0x7d750c9849a12b6e, first: [0xbcca5a76, 0x3c93f0a8, 0xbcb411f9, 0xbd2adc8c, 0xbc97dff2, 0x3c553e88, 0x00000000, 0x3e2cb13d] },
+    Products { id: 12, cols: 256, hash: 0x4e66e598dd0664ec, first: [0xc6aa4321, 0xc6241893, 0xc6017fa4, 0xc62860e3, 0x46238b29, 0xc5b5660a, 0x00000000, 0xc668757c] },
+    Products { id: 12, cols: 768, hash: 0xc41bcb1b397b915d, first: [0xc4d5428a, 0xc68fac30, 0x43679b48, 0xc61ffb11, 0xc62ade6c, 0x47416597, 0x00000000, 0x47361593] },
+    Products { id: 12, cols: 4096, hash: 0xf4f73450b9f1bb6d, first: [0xc4a76108, 0xc78e0d43, 0xc7a2ea7c, 0xc6b170d8, 0xc59c1d2a, 0x472447be, 0x00000000, 0xc8094a8d] },
+]
+
+const GOLDEN_ROWS_MULTI: [Products; 22] = [
+    Products { id: 0, cols: 1, hash: 0x5557782686b83e58, first: [0xb38d0500, 0x340452f5, 0x342f37f2, 0xb36b240e, 0xb32dae1b, 0x346254a9, 0x00000000, 0x328f06b3] },
+    Products { id: 0, cols: 7, hash: 0xab63d8250e40d231, first: [0x351cfd25, 0xb4c84a82, 0x34dea834, 0x34abc078, 0x3495ef1b, 0xb60aeae1, 0x00000000, 0x3347e818] },
+    Products { id: 0, cols: 8, hash: 0xad14d109b0d25e78, first: [0x3655de06, 0xb4478056, 0xb4b914c1, 0xb6260cf4, 0xb613eb0c, 0x363801e8, 0x00000000, 0xb5810ec2] },
+    Products { id: 0, cols: 37, hash: 0x0d6749857c8976a9, first: [0xb500784b, 0xb62dff55, 0xb4f7b510, 0x3590b1da, 0xb4fef77d, 0x36a87d7d, 0x00000000, 0x3620b11a] },
+    Products { id: 0, cols: 1000, hash: 0x315fb12b4aa382ea, first: [0x37c9fee1, 0x363d45c2, 0x36af8abe, 0x3781c4d1, 0x3786bf3e, 0xb7d41a9a, 0x00000000, 0x37896cd1] },
+    Products { id: 30, cols: 1, hash: 0xaf64da2d4593e04c, first: [0x34b6a158, 0xb52b5e77, 0xb562eb9f, 0x34984313, 0x3460ed92, 0xb5928ea0, 0x00000000, 0xb3b93aa0] },
+    Products { id: 30, cols: 7, hash: 0x782fc886db96dc6f, first: [0x35ce41ef, 0xb5f3e859, 0x362b4b8f, 0xb3c89a98, 0x36927705, 0xb6602eb7, 0x00000000, 0xb68aea6f] },
+    Products { id: 30, cols: 8, hash: 0x5e54e7e5a0dbd736, first: [0xb5416370, 0x35dda807, 0xb69f4874, 0x35a466e7, 0x35c9d47d, 0xb4966fec, 0x00000000, 0xb628198c] },
+    Products { id: 30, cols: 37, hash: 0x8136f5ce3bb08ac6, first: [0x369d1771, 0xb64d9a1a, 0xb616a638, 0xb69383b2, 0xb6345799, 0xb598cd63, 0x00000000, 0xb6db2294] },
+    Products { id: 30, cols: 1000, hash: 0x1d83ef53229bd658, first: [0xb7fd1b32, 0x37dd4630, 0x3814d0e8, 0xb7ef3896, 0xb8046b90, 0x3417fd60, 0x00000000, 0xb788e9aa] },
+    Products { id: 2, cols: 32, hash: 0x1ee8a9d28b1de0e6, first: [0xc2048126, 0x42755860, 0x41e7d564, 0x427fcb64, 0xc330f32c, 0xc2b7ca14, 0x00000000, 0x42f79ed1] },
+    Products { id: 2, cols: 96, hash: 0x3175cc131eb25be1, first: [0xc3548d78, 0x4336010f, 0xc30fbf78, 0xc257e526, 0x438b8b38, 0x42bde070, 0x00000000, 0xc343ed2d] },
+    Products { id: 2, cols: 1024, hash: 0x13f5d593e8f66e4f, first: [0xc3f96682, 0xc323b3b4, 0x44130c05, 0x42b57f44, 0x4423e030, 0x42a08542, 0x00000000, 0x437d9dae] },
+    Products { id: 8, cols: 32, hash: 0x73ac557ab4117e6a, first: [0x448d2e40, 0xc49cd8f6, 0x44dd9fe2, 0x43dd8930, 0xc49e2c0e, 0xc4330fa2, 0x00000000, 0xc437bf3e] },
+    Products { id: 8, cols: 96, hash: 0x11ad5d47a7764233, first: [0xc4506288, 0xc4b096d3, 0xc4d55dfd, 0xc507d692, 0xc4e0949a, 0x444dc63c, 0x00000000, 0x43e3aef0] },
+    Products { id: 8, cols: 1024, hash: 0xd2c6f82684804141, first: [0xc59bed64, 0xc680eb5c, 0xc5b1b0fe, 0xc5a8f7be, 0xc55758f9, 0x45ff0677, 0x00000000, 0xc638e7cc] },
+    Products { id: 39, cols: 32, hash: 0xdf7aecaaae3bf6d1, first: [0x33d4d2a4, 0x35912db3, 0x35aaf8c0, 0xb5b094d0, 0x3473e498, 0x367f0f14, 0x00000000, 0x36059e52] },
+    Products { id: 39, cols: 96, hash: 0x3375c86e03aefb58, first: [0x3aa1885c, 0xbb27d4a9, 0xbac04ed6, 0x3b36820a, 0xbb0c2382, 0x3a682508, 0x00000000, 0xba5efe62] },
+    Products { id: 39, cols: 1024, hash: 0x101a9275f89c3674, first: [0xbcca5a76, 0x3c93f0a8, 0xbcb411f9, 0xbd2adc8c, 0xbc97dff2, 0x3c553e88, 0x00000000, 0x3e2cb13d] },
+    Products { id: 12, cols: 256, hash: 0x1f7d2052947f893a, first: [0xc6aa4321, 0xc6241893, 0xc6017fa4, 0xc62860e3, 0x46238b29, 0xc5b5660a, 0x00000000, 0xc668757c] },
+    Products { id: 12, cols: 768, hash: 0x3e60483f123404a4, first: [0xc4d5428c, 0xc68fac30, 0x43679b30, 0xc61ffb11, 0xc62ade6c, 0x47416597, 0x00000000, 0x47361593] },
+    Products { id: 12, cols: 4096, hash: 0x02be4cd445239685, first: [0xc4a76106, 0xc78e0d43, 0xc7a2ea7c, 0xc6b170d7, 0xc59c1d2a, 0x472447be, 0x00000000, 0xc8094a8d] },
+]
+
+const GOLDEN_DECODED: [Products; 23] = [
+    Products { id: 0, cols: 3, hash: 0xba6ce7cd8fa311a7, first: [0xb47278c5, 0x3417b461, 0xb3f69de8, 0x33929367, 0x347c0a11, 0x332acf60, 0x00000000, 0xb4b30844] },
+    Products { id: 1, cols: 3, hash: 0xc85fbd10c01be22e, first: [0x40eac23f, 0xbeed90c0, 0x4099b080, 0x40bcf74a, 0xc06a1373, 0xc0269fcd, 0x00000000, 0x3fb954d5] },
+    Products { id: 2, cols: 96, hash: 0x0ee367e5c35f1668, first: [0x4331f3bc, 0xc2f8c83f, 0xc3069de3, 0x42aee44b, 0xc35565ce, 0xc2ffecc7, 0x00000000, 0x42d2de61] },
+    Products { id: 3, cols: 96, hash: 0x513593bea0b86d30, first: [0x4418d32e, 0xc2d42ed4, 0xc30c5425, 0xc2a621c3, 0x43e1bf6d, 0xc2ce8718, 0x00000000, 0xc3b0c5d0] },
+    Products { id: 6, cols: 96, hash: 0x2091cb1d68739b26, first: [0xc32a4869, 0x437728e4, 0x430c6122, 0x43ce388b, 0xc2a67a98, 0x41fda2a8, 0x00000000, 0xc3da1f39] },
+    Products { id: 7, cols: 96, hash: 0xce947db252d7f463, first: [0x43403dc4, 0x4475a2ca, 0x43924cf6, 0x43c14e41, 0xc455cf81, 0x43516210, 0x00000000, 0xc4254db9] },
+    Products { id: 8, cols: 96, hash: 0x84fcc6e7aacfd2bb, first: [0xc4df3bd4, 0xc5659bab, 0xc4e3aad3, 0x44da9d47, 0x45b7dd7c, 0xc40676c6, 0x00000000, 0xc4c8f443] },
+    Products { id: 10, cols: 768, hash: 0x79dbdbe9bf692e03, first: [0xc315eac0, 0xc3e1f517, 0xc48cc151, 0x441d195b, 0xc485892d, 0x43bf013f, 0x00000000, 0x4493caae] },
+    Products { id: 11, cols: 768, hash: 0x99166d6e2bbb0446, first: [0x449a7a0e, 0xc435f98b, 0x4495d9ca, 0x4496bae5, 0xc52df807, 0x4482fafe, 0x00000000, 0xc539ec2b] },
+    Products { id: 12, cols: 768, hash: 0xad433cd25eb3cca6, first: [0xc68127ae, 0x470040cf, 0x45ddaa33, 0x449bec23, 0x4643207c, 0xc3a91d67, 0x00000000, 0x46e1733d] },
+    Products { id: 13, cols: 768, hash: 0x1209c885ebaad7c3, first: [0x4782d1b0, 0x47f058a5, 0xc7a50479, 0x45d2cc28, 0x45f754d0, 0xc79d3288, 0x00000000, 0x48010968] },
+    Products { id: 14, cols: 768, hash: 0xd552195daa5575f7, first: [0x479f31df, 0x47c7cbb9, 0xc7c221b6, 0x46b1c60c, 0xc84528d6, 0xc7fe4ebc, 0x00000000, 0x48607461] },
+    Products { id: 16, cols: 768, hash: 0xebdf856fce855296, first: [0xc5562186, 0x45377c41, 0x44eb0d88, 0x45c251f8, 0x453a3251, 0xc56c5813, 0x00000000, 0xc527c1f4] },
+    Products { id: 17, cols: 768, hash: 0xc2abd11479471b5c, first: [0xc5a363c6, 0x43b41eb9, 0x456b4b86, 0x45285192, 0x45d546d8, 0x45ea8d4b, 0x00000000, 0x45036e01] },
+    Products { id: 18, cols: 768, hash: 0x6e32a218cd6f3df4, first: [0xc431ead6, 0x46a20127, 0xc5b5a9fd, 0x462d74a2, 0xc61de66a, 0x459e5eb6, 0x00000000, 0x4689be9b] },
+    Products { id: 19, cols: 768, hash: 0xfb577a185d1152d8, first: [0xc3d85cf2, 0x42ccb2b9, 0xc4766f8b, 0x443c9ca0, 0xc3a0413a, 0xc31dd4c1, 0x00000000, 0x4343f45c] },
+    Products { id: 20, cols: 96, hash: 0xc08b4bf0912b7455, first: [0x454c1558, 0x4480a85d, 0x43dcb5af, 0xc480ca2a, 0x44d3c436, 0xc51551c4, 0x00000000, 0x44573b72] },
+    Products { id: 21, cols: 768, hash: 0x6484891169524626, first: [0xc62b8c30, 0xc60cc0fc, 0xc61bc6e8, 0x45f4dca2, 0xc66dcbc9, 0x461dfe68, 0x00000000, 0xc618880e] },
+    Products { id: 22, cols: 768, hash: 0x5ec80a86ede06c80, first: [0x45170cec, 0xc58ee9e4, 0xc55d6770, 0x45429f10, 0x42799736, 0xc5eeaa4b, 0x00000000, 0xc44716a4] },
+    Products { id: 23, cols: 768, hash: 0xb263a9ad659313fe, first: [0x472d6147, 0xc77a8d4a, 0x47c9ec23, 0xc81340f4, 0x4712f9eb, 0xc6ad8544, 0x00000000, 0xc6016ff0] },
+    Products { id: 29, cols: 768, hash: 0xd38adb72d0e3b73e, first: [0xc2476d81, 0x4180ca92, 0x3f6f3836, 0x419df2bf, 0x404bf28a, 0xbeb72ec2, 0x00000000, 0x40eb2f92] },
+    Products { id: 30, cols: 3, hash: 0x88f5b97286439371, first: [0xb45bef0a, 0x329ec25f, 0xb453d456, 0x32760500, 0x34848b23, 0xb50b48b4, 0x00000000, 0x34e72b42] },
+    Products { id: 39, cols: 96, hash: 0xe0b67a74ab4e2c09, first: [0xbbfba247, 0x3ccb6eb6, 0x3c2cbf5a, 0x3d013b5f, 0xbbf852fd, 0x3cf25836, 0x00000000, 0x3cdc2e20] },
+]
+
+/// The bits of `dot_ff` and the hash of what `axpy` writes, for vectors of `n` values.
+@derive(Copy)
+struct Floats { n: u64, dot: u32, axpy: u64 }
+
+const GOLDEN_FLOATS: [Floats; 9] = [
+    Floats { n: 0, dot: 0x00000000, axpy: 0xcbf29ce484222325 },
+    Floats { n: 1, dot: 0x4307e80c, axpy: 0x2bca56e24c640f8d },
+    Floats { n: 7, dot: 0x44d17498, axpy: 0x2c23a2ddd5d3dffa },
+    Floats { n: 8, dot: 0x44cf1830, axpy: 0x27e7725f3f4c2b94 },
+    Floats { n: 9, dot: 0x451c9d9f, axpy: 0xd533931af2c3668e },
+    Floats { n: 31, dot: 0x4509768d, axpy: 0x9175b423e4adea49 },
+    Floats { n: 32, dot: 0x45124dee, axpy: 0xfb461243227719ee },
+    Floats { n: 33, dot: 0x452092d4, axpy: 0x9d552b5bd1d2c5c6 },
+    Floats { n: 1000, dot: 0xc676fedf, axpy: 0x02d4165940a98bf0 },
+]
+
+/// Hashes of the values, the scales and the sums.
+@derive(Copy, Eq, Show)
+struct Quantized { q: u64, d: u64, sum: u64 }
+
+const GOLDEN_Q8_RANDOM: Quantized = Quantized { q: 0x8a1eaad1cda4cd28, d: 0xc92c2c2c876d9d30, sum: 0x40ab546c4ac5f704 }
+const GOLDEN_Q8K_RANDOM: Quantized = Quantized { q: 0x7331b19a61470dfe, d: 0x7e8798b4fe38d5c9, sum: 0x88694902488464ea }
+const GOLDEN_Q8_TIES: Quantized = Quantized { q: 0x927e97acd10b1eb6, d: 0x371b2037ff6450ec, sum: 0x8f056559388d14ba }
+const GOLDEN_Q8K_TIES: Quantized = Quantized { q: 0x16d4fa2311314972, d: 0xdadc9fef3b66fe6a, sum: 0xda1eab999a1d0862 }
+
+/// What `quantize` makes of NaN, infinite and tiny numbers.
+const GOLDEN_ODD: [i8; 96] = [-29, 1, -22, 0, -8, 86, -56, -101, 17, 6, -31, 127, 116, 115, 18, 35, 62, -49, -111, -45, 110, 35, 80, 38, -53, -86, -94, 100, 87, -65, -101, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 127, 127, 127, -127, 127, 127, 0, 127, -127, -127, 127, -127, -127, -127, -127, 127, -127, 127, -127, -127, 127, 127, 127, 127, 127, 127, -127, 127, 127, 127, -127, 127]
+const GOLDEN_ODD_SCALES: [u32; 3] = [0x3e820d53, 0x7f800000, 0x0000070e]

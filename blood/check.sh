@@ -1,9 +1,12 @@
 #!/usr/bin/env bash
 # Runs every check of the Blood code, the same way in CI and by hand.
-# Tests and programs need Clang 16 or newer with lld. Blood finds it itself, or set BLOOD_CC.
+# Needs Clang with lld: 19 or newer on Linux (or set BLOOD_WINDOW_CC), 16 or newer elsewhere (or set BLOOD_CC).
+# The comparison with the engine needs Rust.
 set -euo pipefail
 cd "$(dirname "$0")"
 PATH="$(./setup.sh):$PATH"
+# On Linux ui.sh made a wrapper that knows where wgpu-native is.
+if [ -x build/cc/clang ]; then export BLOOD_CC="$PWD/build/cc/clang"; fi
 
 # Blood silently skips files outside the packages in `members`, unless they are named.
 for file in $(find . -path ./build -prune -o -name '*.blood' ! -name package.blood ! -name workspace.blood -print); do
@@ -13,8 +16,16 @@ done
 for manifest in $(find . -path ./build -prune -o -name package.blood -print); do
   grep -q '^    caps:' "$manifest" || { echo "blood/${manifest#./} has no caps" >&2; exit 1; }
 done
+# Raw memory stays in one package.
+if grep -rl --include='*.blood' --exclude-dir=build --exclude-dir=vulkan 'std\.Unsafe' .; then
+  echo "Only blood/vulkan may use std.Unsafe" >&2; exit 1
+fi
 blood check
-blood lint
+# Only our packages: ui is checked by its own project.
+ours=$(sed '/^ *\/\//d' workspace.blood | tr -d '\r\n' | sed 's/.*members: *\[\([^]]*\)\].*/\1/' | tr ',' '\n' | tr -d ' "' | grep -v '^build/deps/' | tr '\n' ' ')
+[ -n "$ours" ] || { echo "Cannot read our packages from workspace.blood" >&2; exit 1; }
+blood lint $ours
+kernels/avx512/build.sh
 
 # The device tests of blood/sound need a sound server. With `pulseaudio` installed they get
 # private, throwaway ones that no real speaker or microphone is part of.
@@ -64,9 +75,9 @@ if [ "$(uname -s)" = Linux ] && command -v pactl >/dev/null; then
 fi
 
 case "$sound" in
-  private) PULSE_SERVER="unix:$sound_dir/main/socket" BR_SOUND_REQUIRE=1 BR_SOUND_PRIVATE=1 blood test ;;
-  yours) BR_SOUND_REQUIRE=1 blood test ;;
-  skipped) blood test ;;
+  private) PULSE_SERVER="unix:$sound_dir/main/socket" BR_SOUND_REQUIRE=1 BR_SOUND_PRIVATE=1 blood test $ours ;;
+  yours) BR_SOUND_REQUIRE=1 blood test $ours ;;
+  skipped) blood test $ours ;;
 esac
 if [ "$sound" = private ]; then
   # One more server, for the tests that need it to themselves, the last of which kills it.
@@ -89,10 +100,56 @@ programs=$(blood map '*.main' --kind fn | tr -d '\r' | sed -n 's|^// .* ||p')
 [ -n "$programs" ] || { echo "No programs found in blood/" >&2; exit 1; }
 case "$(uname -s)" in MINGW* | MSYS*) exe=.exe ;; *) exe= ;; esac
 mkdir -p build/bin
+has() { local tool; for tool in "$@"; do command -v "$tool" >/dev/null || return 1; done; }
+
+# Ends a program that hangs, and what it started.
+limited() {
+  # macOS has no `timeout`.
+  if ! has timeout; then perl -e 'alarm 120; exec @ARGV' "$@"; return; fi
+  local code=0; timeout 120 "$@" || code=$?
+  [ "$code" != 124 ] || echo "Stopped after 120 seconds: $*" >&2
+  return "$code"
+}
+# Types, pastes and copies in the window like a person. Runs in its own X11 desktop.
+type_and_paste() {
+  "$1" --expect "abc مرحبا" & local window=$! id
+  id=$(xdotool search --sync --name '^BloodRunner$' | head -n 1)
+  xdotool windowfocus --sync "$id" type "abc "
+  printf مرحبا | xclip -selection clipboard
+  xdotool key ctrl+v ctrl+a ctrl+c
+  sleep 1
+  local copied; copied=$(xclip -o -selection clipboard)
+  [ "$copied" = "abc مرحبا" ] || { echo "Copying and pasting in the window gave: $copied" >&2; kill "$window"; return 1; }
+  xdotool key Return
+  wait "$window"
+}
+# Runs the window in its own X11 and its own Wayland desktop that nobody sees.
+on_both_desktops() {
+  echo "X11:"
+  WAYLAND_DISPLAY= limited xvfb-run -a -s "-screen 0 1280x800x24" "$1" --check
+  WAYLAND_DISPLAY= limited xvfb-run -a -s "-screen 0 1280x800x24" bash -euo pipefail -c "$(declare -f type_and_paste); type_and_paste \"\$1\"" bash "$1"
+  echo "Wayland:"
+  local run code=0; run=$(mktemp -d)
+  XDG_RUNTIME_DIR="$run" weston --backend=headless --socket=bloodrunner --idle-time=0 >"$run/log" 2>&1 & local weston=$!
+  for _ in $(seq 50); do [ -S "$run/bloodrunner" ] && break; sleep 0.1; done
+  DISPLAY= XDG_RUNTIME_DIR="$run" WAYLAND_DISPLAY=bloodrunner limited "$1" --check || { code=$?; cat "$run/log" >&2; }
+  kill "$weston" 2>/dev/null || true; wait "$weston" 2>/dev/null || true; rm -rf "$run"
+  return "$code"
+}
 for program in $programs; do
-  blood build "$program.main" -o "build/bin/$program$exe"
-  "build/bin/$program$exe" </dev/null
+  out="build/bin/$program$exe"
+  blood build "$program.main" -o "$out"
+  if [ "$program" != window ]; then limited "$out" </dev/null
+  elif has xvfb-run weston xdotool xclip; then on_both_desktops "$out"
+  elif [ "$(uname -s)" = Linux ] && [ -n "${CI:-}" -o -z "${DISPLAY:-}${WAYLAND_DISPLAY:-}" ]; then echo "Cannot test the window: install xvfb, weston, xdotool and xclip, or run this on a desktop" >&2; exit 1
+  else limited "$out" --check; fi
 done
+# The same program must start on a CPU without AVX-512. `qemu-user` can pretend to be one.
+if [ "$(uname -s)" = Linux ]; then
+  if command -v qemu-x86_64 >/dev/null; then qemu-x86_64 -cpu Haswell build/bin/kernels.bench
+  else echo "Skipped the run without AVX-512, because qemu-x86_64 is not installed"; fi
+fi
+./compare-files.sh
 
 rust="${BLOOD_RUST_ENGINE:-$PWD/../engine/target/debug/blood-engine$exe}"
 if [ -n "${BLOOD_RUST_ENGINE:-}" ] || [ -f "$rust" ]; then

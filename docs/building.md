@@ -125,11 +125,22 @@ Install this first:
 
 | System | What you need |
 |---|---|
-| Linux x64 | A CPU with AVX2, `curl`, and Clang 16 or newer with lld. Ubuntu 24.04: `sudo apt install curl clang lld` |
-| macOS 15 or newer, Apple Silicon | Apple's command line tools (`xcode-select --install`) with Clang 16 or newer |
+| Linux x64 | A CPU with AVX2, `git`, `curl`, `unzip`, Clang 19 or newer with lld, a Vulkan driver, and the packages below |
+| macOS 15 or newer, Apple Silicon | Apple's command line tools (`xcode-select --install`), version 16.3 or newer |
 | Windows x64, experimental | A CPU with AVX2, [Git for Windows](https://git-scm.com/downloads/win), [LLVM](https://github.com/llvm/llvm-project/releases) 16 or newer, and the [Visual Studio Build Tools](https://visualstudio.microsoft.com/downloads/) with the C++ desktop workload and a Windows SDK |
 
-Blood finds Clang itself. To use another one, set `BLOOD_CC` to its path. On Windows, run all commands of this section in Git Bash, and keep the path of your clone short: some files of the compiler have long paths.
+On Linux, the window needs these packages. The names for Arch were checked on CachyOS:
+
+| Distribution | Command |
+|---|---|
+| Ubuntu 24.04 | `sudo apt install git curl unzip pkg-config clang-19 lld-19 mesa-vulkan-drivers libwayland-dev libxcb1-dev libxcb-randr0-dev libxcb-imdkit-dev libxkbcommon-dev libfreetype-dev libharfbuzz-dev libfontconfig-dev libfribidi-dev` |
+| Arch, CachyOS | `sudo pacman -S --needed git curl unzip pkgconf clang lld wayland libxcb xcb-imdkit libxkbcommon freetype2 harfbuzz fontconfig fribidi`, and the Vulkan driver for your card |
+
+If one of the development packages is missing, the scripts print the command and stop. Only `xcb-imdkit` may be missing: then the window has no input methods on X11. Only in CI (`CI=true`) do they install packages themselves. To see all languages and emoji you also need fonts, on Ubuntu `fonts-noto-core`, `fonts-noto-cjk` and `fonts-noto-color-emoji`.
+
+You also need the [Rust](https://rustup.rs/) toolchain, because the checks compare the Blood code with the Rust engine.
+
+Blood finds Clang itself. To use another one, set `BLOOD_CC` to its path. On Linux, set `BLOOD_WINDOW_CC` instead, because `blood/check.sh` sets `BLOOD_CC` itself. On Windows, run all commands of this section in Git Bash, and keep the path of your clone short: some files of the compiler have long paths.
 
 Run all checks, the same ones as in CI:
 
@@ -137,22 +148,27 @@ Run all checks, the same ones as in CI:
 blood/check.sh
 ```
 
-The first run downloads the compiler to `blood/build/` and checks its SHA-256. Blood also keeps a cache outside the repository, in `~/.cache/blood` or on Windows in `%LOCALAPPDATA%\blood\cache`.
+It also opens the [window](window.md), types and sends a text, and closes it. On Linux with `xvfb`, `weston`, `xdotool` and `xclip` installed, this happens on two hidden desktops, X11 and Wayland, and the script also types, copies and pastes in the window. Otherwise the window shows up on your desktop for a moment.
+
+The first run downloads the compiler and, for the comparison, about 30 MB of vocabulary files of real models to `blood/build/`, and checks their SHA-256. It also downloads Blood's window library `ui` at a fixed commit and applies our [patch](window.md#the-patch), and on Linux the library `wgpu-native`, with a checksum. Blood also keeps a cache outside the repository, in `~/.cache/blood` or on Windows in `%LOCALAPPDATA%\blood\cache`.
 
 To call `blood` yourself, add it to the `PATH` of your terminal and go to the `blood/` folder:
 
 ```sh
 export PATH="$(blood/setup.sh):$PATH"
 cd blood
-blood check
-blood test
-blood test -k "adds up"
+export BLOOD_CC="$PWD/build/cc/clang"   # only on Linux
+blood check engine
+blood test engine
+blood test engine -k "adds up"
 blood run cli.main
 ```
 
+On Linux, `blood/setup.sh` writes `build/cc/clang`. It calls Clang and tells it where `wgpu-native` is. Name the packages you work on, as above. Without names, Blood also looks at `ui`.
+
 `-k` runs only the tests with this text in their name. `blood test --list` shows all names, and `blood guide` explains the language.
 
-### Compare with the Rust engine
+### Compare the messages with the Rust engine
 
 The Blood engine must answer the app like the Rust engine does. `engine.compare` in `blood/engine/compare.blood` checks two things:
 
@@ -172,6 +188,18 @@ The Blood engine is stricter with input that the app never sends, and the compar
 
 When the Blood engine learns a message, move it from `questions` to `cases` in `compare.blood`. Leave it in `questions` if the answer changes from run to run, such as the free memory.
 
+### Compare how files and texts are read
+
+`blood/compare-files.sh`, which `blood/check.sh` also runs, gives the same files to the Rust code of the engine and to the Blood code. Both must print the same. `blood/compare_files/reference/main.rs` includes the original Rust files and writes the test files, thousands of damaged ones among them. `blood/compare_files` is the Blood side. The texts for the tokenizers are in `blood/compare_files/reference/texts.rs`.
+
+To compare something new, add a command with the same output to both programs, and call it at the end of `blood/compare-files.sh`.
+
+`characters` tests every Unicode character. That needs the same version of Unicode on both sides, so the script skips it with a message if your Rust has another one. When Blood moves to a new version of Unicode, write `blood/tokenizer/letter_cases.blood` again: use a Rust with the same version, and run this in the folder `blood/` after `compare-files.sh` has built the program:
+
+```sh
+build/bin/reference cases > tokenizer/letter_cases.blood
+```
+
 ### Start the app with the Blood engine
 
 `blood/check.sh` builds the engine to `blood/build/bin/engine`, on Windows `engine.exe`. Set `BLOOD_ENGINE` to its full path before you start the app or `bloodrunner`:
@@ -188,13 +216,52 @@ BLOOD_ENGINE="$PWD/blood/build/bin/engine" BLOOD_PROFILE=/tmp/bloodrunner-dev bl
 |---|---|---|
 | `blood/engine` | The engine. Speaks the messages of the app, but cannot run a model yet. Has an example that calls C | `[.Env, .Process, .Stdio]` |
 | `blood/cli` | The command | `[.Stdio]` |
-| `blood/window` | The window | `[]` |
+| `blood/window` | The window, a [test](window.md) so far | `[.Env, .Stdio]` |
+| `blood/quant` | The number formats of the models | `[]` |
+| `blood/kernels` | The math on the CPU | `[]` |
+| `blood/kernels/bench` | Tests and speed measurements for it | `[.Stdio, .Scheduler, .Env, .Fs]` |
+| `blood/vulkan` | Graphics cards: memory, shaders and commands. The only package that may use raw memory (`std.Unsafe`); `blood/check.sh` refuses it elsewhere | `[]` |
+| `blood/compare` | Runs shaders in Blood and compares the output with the Rust engine | `[.Env, .Fs, .Stdio]` |
+| `blood/gguf` | Reads GGUF model files | `[.Fs]` |
+| `blood/tokenizer` | Turns text into the tokens of a model and back | `[.Fs, .Random]` |
+| `blood/compare_files` | Prints what the Blood code reads, for the comparison with the engine | `[.Fs, .Stdio, .Env, .Random]` |
 
-`caps` in `package.blood` lists what a package may access, such as files (`.Fs`), the network (`.Net`) or the terminal (`.Stdio`). `[]` means nothing. `caps` does not limit C code, or access that a caller passes in. Every package must state its own `caps`: without the line it may access everything, and `blood/check.sh` fails.
+`caps` in `package.blood` lists what a package may access, such as files (`.Fs`), the network (`.Net`), the arguments of the program (`.Env`) or the terminal (`.Stdio`). `[]` means nothing. `caps` does not limit C code, or access that a caller passes in. Every package must state its own `caps`: without the line it may access everything, and `blood/check.sh` fails.
+
+The window takes `ui` from `blood/build/deps/`, where `blood/ui.sh` puts it. `allow_ffi: true` in its `package.blood` allows the C code in `ui`.
 
 Add each new package to `members` in `blood/workspace.blood`. Otherwise `blood check` and `blood test` skip it without a message. `blood/check.sh` fails in that case, and also for a Blood file outside any package.
 
 To call C, declare the functions in an `extern service`, and list the C files and the allowed function names under `ffi` in `package.blood`. `blood/engine` shows how, and `blood guide ffi` has the details.
+
+### CPU math
+
+On Linux, `blood/kernels` is compiled twice: as part of the program for CPUs with AVX2, and as a library for CPUs with AVX-512 and VNNI. The program picks one when it runs. `blood/kernels/avx512/build.sh` makes the library. Run it before you build or test something that uses the kernels, and again after a change in `blood/kernels/core`. On Windows and Mac there is no second library.
+
+`blood/golden` is a small Rust program that writes the tables and the expected test results from the code in `engine/`. Run it after you change it:
+
+```sh
+cargo run --release --locked --manifest-path blood/golden/Cargo.toml
+```
+
+`blood/kernels/bench/run.sh` compares the speed with the Rust engine. This takes some minutes.
+
+### Compare the shaders with the Rust engine
+
+`blood/compare.sh` runs five shaders of the engine twice: with the engine's own Rust code and with `blood/vulkan`. Both use the same compiled shaders and the same input. The output must be the same, bit by bit. CI runs this, too, with llvmpipe, a Vulkan driver that computes on the processor.
+
+You need what `blood/check.sh` needs, and also:
+
+- [Rust](https://rustup.rs/)
+- a Vulkan driver. For llvmpipe on Ubuntu: `sudo apt install libvulkan1 mesa-vulkan-drivers`
+- [glslang 16.6.0](https://github.com/KhronosGroup/glslang/releases/tag/16.6.0), and its full path in `BLOOD_GLSLANG`
+
+```sh
+export BLOOD_GLSLANG=/full/path/to/glslang
+blood/compare.sh
+```
+
+The script fails if there is no Vulkan driver. We have run it only on Linux so far. To add a shader, give it the same sizes in `blood/compare/reference/src/main.rs` and `blood/compare/cases.blood`.
 
 ### Move to a new Blood release
 
@@ -203,8 +270,16 @@ The version is pinned because new releases come often and can break our code. Bl
 Do these steps on Linux or macOS, because `blood rewrite --to` does not work on Windows. The example moves from 0.0.25 to 0.0.26.
 
 1. Set `toolchain` in `blood/workspace.blood` to the new version. Replace the three checksums in `blood/setup.sh` with the ones from `SHA256SUMS.txt` in the [release](https://github.com/anomalyco/blood/releases).
-2. Commit this. `blood rewrite --apply` needs a clean Git tree.
-3. Install the new version and preview the changes to our code. If `blood/package.lock` exists, run `blood pkg update` before `blood rewrite` and commit the result:
+2. Set `commit` in `blood/ui.sh` to the commit of the same release. This command prints it:
+
+   ```sh
+   git ls-remote https://github.com/anomalyco/blood refs/tags/v0.0.26
+   ```
+
+   If the README of `ui` names another version of `wgpu-native`, change `wgpu` and `wgpu_sha256` too.
+3. Run `blood/setup.sh`. If it says that `ui.patch` does not fit, repair the patch (see below).
+4. Commit this. `blood rewrite --apply` needs a clean Git tree.
+5. Install the new version and preview the changes to our code. If `blood/package.lock` exists, run `blood pkg update` before `blood rewrite` and commit the result:
 
    ```sh
    export PATH="$(blood/setup.sh):$PATH"
@@ -213,14 +288,31 @@ Do these steps on Linux or macOS, because `blood rewrite --to` does not work on 
    ```
 
    Always pass the old version with `--from`. The pin already names the new one, so without `--from` the command finds nothing to change and reports no error.
-4. Write the changes:
+6. Write the changes:
 
    ```sh
    blood rewrite --to 0.0.26 --from 0.0.25 --apply
    ```
 
-5. Read `blood/build/0.0.26/share/migrations/UPGRADE.md`. `blood rewrite` cannot make every change, so do the rest by hand.
-6. Run `blood/check.sh` from the root of the repository and commit.
+7. Read `blood/build/0.0.26/share/migrations/UPGRADE.md`. `blood rewrite` cannot make every change, so do the rest by hand.
+8. Run `blood/check.sh` from the root of the repository and commit.
+
+When the patch does not fit, the new source of `ui` stays in `blood/build/ui-src`. Apply what still fits:
+
+```sh
+cd blood/build/ui-src
+git apply --reject --directory=pkg/ui ../../ui-patch/ui.patch
+```
+
+The parts that failed are in files ending in `.rej`. Make these changes by hand, then write the new patch and try again:
+
+```sh
+git diff --relative=pkg/ui > ../../ui-patch/ui.patch
+cd ../../..
+blood/check.sh
+```
+
+Do not run `blood/setup.sh` before the new patch is written. It deletes `blood/build/ui-src`.
 
 ## Script options
 

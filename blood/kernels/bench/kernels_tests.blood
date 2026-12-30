@@ -1,0 +1,297 @@
+namespace kernels.bench
+
+const ROWS: u64 = 8
+const VECTORS: u64 = 8
+
+/// Like `vectors` in blood/golden: the one before the last is all zeros.
+fn vectors(cols: u64) -> Vec<f32> {
+    let x = values(cols, cols * VECTORS)
+    for i in cols * (VECTORS - 2)..cols * (VECTORS - 1) { x[i] = 0.0 }
+    x
+}
+
+fn compare(what: str, want: Products, got: [f32]) needs { std.test.Asserts } {
+    let first = [0u32; 8]
+    for t in 0..VECTORS { first[t] = got[t].to_bits() }
+    std.test.assert_eq("$what: first results of type ${want.id} with ${want.cols} values", first, want.first)
+    std.test.assert_eq("$what: hash of type ${want.id} with ${want.cols} values", hash(got), want.hash)
+}
+
+test "dot_k and dot_k_multi return the bits of Rust" {
+    provide { kernels.Avx512 } {
+        for want in GOLDEN_K {
+            assert kernels.k_path(want.id, want.cols, false)
+            let m = matrix(want.id, want.id.to_u64(), want.cols, ROWS, true)
+            let size = m.len() / ROWS
+            let q = kernels.quantize_k(vectors(want.cols))
+            for wide in paths() {
+                q.wide = wide
+                let one: Vec<f32> = []
+                for r in 0..ROWS {
+                    let row = m[r * size..][..size]
+                    for t in 0..VECTORS { one.push(kernels.dot_k(want.id, row, q, t)) }
+                    for n in 1..VECTORS + 1 {
+                        let out = Vec.filled<f32>(n, 0.0)
+                        // From the last vector to the first, so that the order in `at` counts.
+                        kernels.dot_k_multi(want.id, row, q, [VECTORS - 1 - t for t in 0..n], mut out)
+                        for t in 0..n { assert out[t] == one[r * VECTORS + VECTORS - 1 - t] }
+                    }
+                }
+                compare("dot_k, AVX-512 $wide", want, one)
+            }
+        }
+    }
+}
+
+test "dot_row and dot_rows_multi return the bits of Rust" {
+    provide { kernels.Avx512 } {
+        let scratch: Vec<f32> = []
+        for i in 0..GOLDEN_ROW.len() {
+            let (id, cols) = (GOLDEN_ROW[i].id, GOLDEN_ROW[i].cols)
+            let m = matrix(id, id.to_u64() + 1, cols, ROWS, true)
+            let size = m.len() / ROWS
+            let x = vectors(cols)
+            for wide in paths() {
+                let q: Option<kernels.Q8> = .None
+                if kernels.needs_q8(id, false) {
+                    let v = kernels.quantize(x)
+                    v.wide = wide
+                    q = .Some(v)
+                }
+                let one: Vec<f32> = []
+                let several: Vec<f32> = []
+                for r in 0..ROWS {
+                    let row = m[r * size..][..size]
+                    for t in 0..VECTORS { one.push(kernels.dot_row(id, row, x[t * cols..][..cols], q, t, mut scratch)) }
+                    for less in 0..VECTORS {
+                        let out = Vec.filled<f32>(VECTORS - less, 0.0)
+                        kernels.dot_rows_multi(id, row, cols, x, q, [t for t in 0..VECTORS - less], mut out, mut scratch)
+                        for v in out { several.push(v) }
+                    }
+                }
+                compare("dot_row, AVX-512 $wide", GOLDEN_ROW[i], one)
+                compare("dot_rows_multi, AVX-512 $wide", GOLDEN_ROWS_MULTI[i], several)
+            }
+        }
+    }
+}
+
+test "without a quantized vector, dot_row decodes every type like Rust" {
+    provide { kernels.Avx512 } {
+        let scratch: Vec<f32> = []
+        for want in GOLDEN_DECODED {
+            let m = matrix(want.id, want.id.to_u64() + 2, want.cols, ROWS, true)
+            let size = m.len() / ROWS
+            let x = vectors(want.cols)
+            let out: Vec<f32> = []
+            for r in 0..ROWS {
+                for t in 0..VECTORS { out.push(kernels.dot_row(want.id, m[r * size..][..size], x[t * want.cols..][..want.cols], .None, 0, mut scratch)) }
+            }
+            compare("decoded", want, out)
+        }
+    }
+}
+
+test "mv_rows gives the bits of dot_row, on one thread and on all" {
+    provide { kernels.Avx512, std.tasks.PoolTasks } {
+        let scratch: Vec<f32> = []
+        // Without a kernel, without a quantized vector, with one, and one that is too small for more than one thread.
+        for (id, cols, n) in [(1u32, 256u64, 2050u64), (0, 1000, 531), (2, 256, 2051), (12, 256, 2053), (12, 256, 3)] {
+            let m = matrix(id, 9, cols, n, true)
+            let size = m.len() / n
+            let x = values(10, cols)
+            for wide in paths() {
+                let q = kernels.quantize(x)
+                q.wide = wide
+                let q: Option<kernels.Q8> = .Some(q)
+                let want = [kernels.dot_row(id, m[r * size..][..size], x, q, 0, mut scratch).to_bits() for r in 0..n]
+                for parallel in [false, true] {
+                    let out = Vec.filled<f32>(n, 0.0)
+                    kernels.mv_rows(id, m, x, q, parallel, mut out)
+                    assert [v.to_bits() for v in out] == want
+                }
+            }
+        }
+    }
+}
+
+@target(os: "linux")
+test "AVX-512 is used where Linux finds it" {
+    provide { std.sys.SystemFs } {
+        assert kernels.has_avx512() == std.sys.Fs.read_text("/proc/cpuinfo")?.contains(" avx512_vnni ")
+    }
+}
+
+/// Counts the questions for the number of threads. `mv_rows` asks once to split the rows,
+/// and `par_for_chunks_mut` asks once more before it wakes the threads.
+layer Counting(asked: std.sync.Atomic<u64>): std.tasks.Tasks needs { std.tasks.Tasks } {
+    fn width() -> u64 {
+        let _ = asked.fetch_add(1, .AcqRel)
+        std.tasks.Tasks.width()
+    }
+    ..
+}
+
+fn questions(asked: std.sync.Atomic<u64>, id: u32, n: u64, q: Option<kernels.Q8>, parallel: bool) -> u64 needs { kernels.Avx512, std.tasks.Tasks } {
+    let out = Vec.filled<f32>(n, 0.0)
+    asked.store(0, .Release)
+    provide { Counting(asked) } { kernels.mv_rows(id, matrix(id, 9, COLS, n, false), values(10, COLS), q, parallel, mut out) }
+    asked.load(.Acquire)
+}
+
+test "mv_rows wakes the threads only for large matrices" {
+    let q: Option<kernels.Q8> = .Some(kernels.quantize(values(10, COLS)))
+    let asked = std.sync.Atomic.new(0u64)
+    provide { kernels.Avx512, std.tasks.PoolTasks } {
+        assert questions(asked, 12, 128, q, true) == 2
+        assert questions(asked, 12, 127, q, true) == 0
+        assert questions(asked, 12, 128, q, false) == 0
+        assert questions(asked, 0, 128, .None, true) == 2
+        assert questions(asked, 0, 127, .None, true) == 0
+        // These are decoded: Q6_K always, Q4_K without a quantized vector.
+        assert questions(asked, 14, 16, q, true) == 2
+        assert questions(asked, 14, 15, q, true) == 0
+        assert questions(asked, 12, 16, .None, true) == 2
+    }
+}
+
+test "the parts of a product run on several threads" {
+    provide { std.tasks.PoolTasks } {
+        // Every part waits until as many run at the same time as there are threads. More than 64 never do.
+        let cpus = std.num.min(std.tasks.Tasks.width(), 64)
+        let running = std.sync.Atomic.new(0u64)
+        let out = Vec.filled<u8>(cpus, 0)
+        std.tasks.par_for_chunks_mut(mut out, 1) { _, mut part =>
+            let _ = running.fetch_add(1, .AcqRel)
+            let start = std.perf.now_ns()
+            while running.load(.Acquire) < cpus && std.perf.now_ns() - start < 10_000_000_000 {}
+            part[0] = if running.load(.Acquire) == cpus { 1 } else { 0 }
+        }
+        assert out == Vec.filled<u8>(cpus, 1)
+    }
+}
+
+@target(os: "linux", os: "macos")
+test "wrong sizes and unknown types stop the program" {
+    provide { kernels.Avx512, std.test.TrapChild } {
+        let x = values(1, 1024)
+        let (q, k) = (kernels.quantize(x), kernels.quantize_k(x))
+        // The library for AVX-512 would stop too, so only the other kernels show that the checks are there.
+        q.wide = false
+        k.wide = false
+        let q: Option<kernels.Q8> = .Some(q)
+        let row = matrix(12, 1, 1024, 1, false)
+        let two = [0.0f32; 2]
+        let scratch: Vec<f32> = []
+        // First the right sizes, so that nothing else is wrong below.
+        kernels.dot_k_multi(12, row, k, [0], mut two[..1])
+        kernels.dot_rows_multi(12, row, 1024, x, q, [0], mut two[..1], mut scratch)
+        // Not a whole number of blocks.
+        stops { => let _ = kernels.dot_k(12, row[..200], k, 0) }
+        stops { => let _ = kernels.dot_row(12, row[..200], x, q, 0, mut scratch) }
+        // More values than the vectors have.
+        stops { => let _ = kernels.dot_k(12, row, k, 1) }
+        stops { => let _ = kernels.dot_row(12, row, x, q, 1, mut scratch) }
+        // More results than vectors.
+        stops { => let out = [0.0f32; 2]; kernels.dot_k_multi(12, row, k, [0], mut out) }
+        stops { => let out = [0.0f32; 2]; kernels.dot_rows_multi(12, row, 1024, x, q, [0], mut out, mut scratch) }
+        // 952 bytes are whole blocks of IQ1_M, whose kernel must not run for type 200.
+        stops { => let _ = kernels.dot_k(200, matrix(29, 1, 17 * 256, 1, false), kernels.quantize_k(values(1, 56 * 256)), 0) }
+        // A type that cannot be decoded.
+        stops { => let _ = kernels.dot_row(200, row, x, .None, 0, mut scratch) }
+    }
+    provide { kernels.Avx512, std.test.TrapChild, std.tasks.PoolTasks } {
+        // Rows that are not all of one size.
+        stops { => let out = [0.0f32; 2]; kernels.mv_rows(0, matrix(0, 1, 5, 1, false)[..19], values(1, 2), .None, false, mut out) }
+    }
+}
+
+fn stops(run: () -> ()) needs { std.test.TrapChild, std.test.Asserts } { std.test.expect_trap_kind(.AssertionFailed, run) }
+
+test "dot_ff and axpy return the bits of Rust for every tail" {
+    for want in GOLDEN_FLOATS {
+        let (x, y) = (values(1, want.n), values(2, want.n))
+        assert kernels.dot_ff(x, y).to_bits() == want.dot
+        kernels.axpy(0.7, x, mut y)
+        assert hash(y) == want.axpy
+    }
+}
+
+test "only the listed types have kernels, and exact turns them off" {
+    let k = [id for id in 0..256u32 if kernels.k_path(id, 256, false)]
+    let known = [want.id for want in GOLDEN_K if want.cols == 256]
+    assert k == known
+    assert [id for id in 0..256u32 if kernels.needs_q8(id, false)] == [2, 8, 12, 39]
+    for id in 0..256u32 {
+        assert !kernels.k_path(id, 255, false)
+        assert !kernels.k_path(id, 256, true)
+        assert !kernels.needs_q8(id, true)
+    }
+}
+
+test "both quantizers round halves like Rust" {
+    assert blocks(values(3, 4096)) == GOLDEN_Q8_RANDOM
+    assert blocks(ties()) == GOLDEN_Q8_TIES
+    assert superblocks(values(3, 4096)) == GOLDEN_Q8K_RANDOM
+    assert superblocks(ties()) == GOLDEN_Q8K_TIES
+}
+
+test "NaN, infinite and tiny numbers" {
+    let x = values(4, 96)
+    for i in [3u64, 31, 42] { x[i] = 0.0 / 0.0 }
+    x[40] = 1.0 / 0.0
+    x[41] = -1.0 / 0.0
+    for i in 64..96u64 { x[i] = x[i] * 1e-41 }
+    x[70] = 0.0
+    let q = Vec.filled<u8>(96, 0)
+    let d = [0.0f32; 3]
+    let sum = [0i32; 3]
+    kernels.core.quantize_blocks(x, mut q, mut d, mut sum)
+    assert [v.to_i8() for v in q] == [v for v in GOLDEN_ODD]
+    assert [v.to_bits() for v in d] == [v for v in GOLDEN_ODD_SCALES]
+    // Here Rust itself has other results on x86-64 than on ARM. A 0 changes no product.
+    let y = values(5, 256)
+    let without = Vec.filled<u8>(256, 0)
+    let (scale, sums) = ([0.0f32], [0i16; 8])
+    y[9] = 0.0
+    kernels.core.quantize_superblocks(y, mut without, mut scale, mut sums)
+    let q = Vec.filled<u8>(256, 0)
+    y[9] = 0.0 / 0.0
+    kernels.core.quantize_superblocks(y, mut q, mut scale, mut sums)
+    assert q[9] == 0
+}
+
+fn blocks(x: [f32]) -> Quantized {
+    let n = x.len() / 32
+    let q = Vec.filled<u8>(32 * n, 0)
+    let d = Vec.filled<f32>(n, 0.0)
+    let sum = Vec.filled<i32>(n, 0)
+    kernels.core.quantize_blocks(x, mut q, mut d, mut sum)
+    let (hq, hs) = (FNV, FNV)
+    for v in q { hq = fnv(hq, v.to_u32()) }
+    for v in sum { hs = fnv(hs, v.to_u32()) }
+    Quantized { q: hq, d: hash(d), sum: hs }
+}
+
+fn superblocks(x: [f32]) -> Quantized {
+    let n = x.len() / 256
+    let q = Vec.filled<u8>(256 * n, 0)
+    let d = Vec.filled<f32>(n, 0.0)
+    let sum = Vec.filled<i16>(8 * n, 0)
+    kernels.core.quantize_superblocks(x, mut q, mut d, mut sum)
+    let (hq, hs) = (FNV, FNV)
+    for v in q { hq = fnv(hq, v.to_u32()) }
+    for v in sum { hs = fnv(hs, v.to_i32().to_u32()) }
+    Quantized { q: hq, d: hash(d), sum: hs }
+}
+
+/// Halves, and the numbers right below and above them. The 127 in each block makes the scale 1.
+fn ties() -> Vec<f32> {
+    let x: Vec<f32> = []
+    for i in 0..768u64 {
+        let half = (i / 6).to_f32() + 0.5
+        let v = match i % 6 / 2 { 0 => half, 1 => std.f32.from_bits(half.to_bits() - 1), _ => std.f32.from_bits(half.to_bits() + 1) }
+        x.push(if i % 32 == 31 { 127.0 } else if i % 2 == 0 { v } else { -v })
+    }
+    x
+}

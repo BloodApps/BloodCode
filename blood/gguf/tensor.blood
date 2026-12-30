@@ -1,0 +1,19 @@
+namespace gguf
+
+/// An entry of the tensor table. [[File.tensor_bytes]] lends its data.
+pub struct Tensor {
+    pub name: str
+    pub dims: Vec<u64>
+    pub ggml_type: u32
+    /// Counted from the `data_offset` of the file.
+    pub offset: u64
+    pub n_elements: u64
+    pub n_bytes: u64
+}
+
+pub fn Tensor.type_name(t: Tensor) -> str {
+    match quant.type_info(t.ggml_type) {
+        .Some(info) => info.name,
+        .None => "?",
+    }
+}

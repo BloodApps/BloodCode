@@ -1,0 +1,48 @@
+namespace vulkan
+
+priv fn made_up(index: u64, kind: CardKind, gigabytes: u64) -> Card {
+    Card { index, name: "card $index", kind, memory: gigabytes << 30, version: 0 }
+}
+
+test "discrete cards come first, then more memory, then Vulkan's order" {
+    let cards: Vec<Card> = [made_up(0, .Integrated, 64), made_up(1, .Discrete, 8), made_up(2, .Cpu, 64), made_up(3, .Discrete, 24)]
+    rank(mut cards)
+    assert [it.index for it in cards] == [3, 1, 0, 2]
+
+    let none: Vec<Card> = []
+    rank(mut none)
+    assert none.is_empty()
+}
+
+test "a queue family that only computes is preferred" {
+    let transfer: u32 = 4
+    assert compute_family([QUEUE_GRAPHICS | QUEUE_COMPUTE, transfer, QUEUE_COMPUTE | transfer, QUEUE_COMPUTE]) == .Some(2)
+    assert compute_family([QUEUE_GRAPHICS, QUEUE_GRAPHICS | QUEUE_COMPUTE]) == .Some(1)
+    assert compute_family([QUEUE_GRAPHICS, transfer]).is_none()
+    assert compute_family([]).is_none()
+}
+
+test "each kind of buffer gets its memory type" {
+    let coherent = HOST_VISIBLE | HOST_COHERENT
+    let all = std.u32.MAX
+    // Like a card whose whole memory the processor can reach.
+    let types: [u32; 5] = [0, DEVICE_LOCAL | coherent, DEVICE_LOCAL, coherent, coherent | HOST_CACHED]
+    assert memory_type(types, all, .Device) == .Some(2)
+    assert memory_type(types, all, .Upload) == .Some(3)
+    assert memory_type(types, all, .Readback) == .Some(4)
+
+    // Bit i of `allowed` is type i.
+    assert memory_type(types, 0b01111, .Readback) == .Some(3)
+    assert memory_type(types, 0b10111, .Upload) == .Some(4)
+}
+
+test "flags to avoid do not count if nothing else is left" {
+    let coherent = HOST_VISIBLE | HOST_COHERENT
+    let types: [u32; 2] = [DEVICE_LOCAL | coherent, DEVICE_LOCAL | coherent | HOST_CACHED]
+    let all = std.u32.MAX
+    assert memory_type(types, all, .Device) == .Some(0)
+    assert memory_type(types, all, .Upload) == .Some(0)
+    assert memory_type(types, all, .Readback) == .Some(1)
+    assert memory_type([DEVICE_LOCAL], all, .Upload).is_none()
+    assert memory_type(types, 0, .Device).is_none()
+}

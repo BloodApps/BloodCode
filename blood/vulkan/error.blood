@@ -1,0 +1,105 @@
+namespace vulkan
+
+/// Why something with the graphics card failed. `"$error"` is a sentence for people.
+pub enum Error {
+    /// No Vulkan library on this computer.
+    NoLoader
+    /// The Vulkan library lacks calls that we need.
+    IncompleteLoader { missing: i32 }
+    /// A Vulkan call failed. `about` says what it was for, or is empty.
+    Call { name: str, code: i32, about: str }
+    NoCard { index: u64, count: u64 }
+    NoComputeQueue { card: str }
+    /// The card cannot give shaders the address of a buffer.
+    NoBufferAddress { card: str }
+    NoMemoryType { kind: MemoryKind }
+    /// The bytes from `at` on do not fit into the buffer.
+    OutOfRange { at: u64, size: u64, buffer_size: u64 }
+    /// A fill has to start and end at a multiple of 4 bytes.
+    Misaligned { at: u64, size: u64 }
+    /// A copy inside one buffer whose two ranges share bytes.
+    Overlap
+    /// The buffer was made by another `Gpu`.
+    ForeignBuffer
+    /// Only upload and readback buffers can be read and written directly.
+    NotMapped
+    /// The bytes for a pipeline are not a compiled shader.
+    NotSpirv { shader: str }
+    /// The pipeline was made by another `Gpu`.
+    ForeignPipeline
+    PushTooLong { shader: str, size: u64 }
+    TooManyGroups { shader: str, x: u32, y: u32, most_x: u32, most_y: u32 }
+}
+
+impl std.Show for Error {
+    fn show(error: Error, mut s: str) {
+        s.push(match error {
+            .NoLoader => if std.os.target() is .MacOs {
+                "Vulkan was not found. Reinstall BloodRunner, or run: brew install molten-vk"
+            } else {
+                "Vulkan was not found. Install or update the driver of your graphics card"
+            }
+            .IncompleteLoader { missing } => "The Vulkan library is too old, it lacks $missing calls. Update the driver of your graphics card",
+            .Call { name, code, about } => {
+                let text = "$name failed: ${result_name(code)} ($code)"
+                if about.is_empty() { text } else { "$text, $about" }
+            }
+            .NoCard { index, count } => "There is no graphics card $index, Vulkan found $count",
+            .NoComputeQueue { card } => "$card cannot run compute shaders",
+            .NoBufferAddress { card } => "$card or its driver does not support buffer device addresses (Vulkan 1.2). Update the driver of your graphics card",
+            .NoMemoryType { kind } => "The graphics card has no memory for ${kind_text(kind)}",
+            .OutOfRange { at, size, buffer_size } => "$size bytes from byte $at on do not fit into a buffer of $buffer_size bytes",
+            .Misaligned { at, size } => "A fill has to start and end at a multiple of 4 bytes, not at byte $at with $size bytes",
+            .Overlap => "The two ranges of a copy inside one buffer overlap",
+            .ForeignBuffer => "The buffer belongs to another graphics card or was made before this one was opened",
+            .NotMapped => "Only upload and readback buffers can be read and written directly",
+            .NotSpirv { shader } => "The shader $shader is not in the format SPIR-V, or its file is damaged",
+            .ForeignPipeline => "The pipeline belongs to another graphics card or was made before this one was opened",
+            .PushTooLong { shader, size } => "The push constants for the shader $shader have $size bytes, at most $PUSH_SIZE are possible",
+            .TooManyGroups { shader, x, y, most_x, most_y } => "$x x $y groups for the shader $shader are too many, the graphics card can do $most_x x $most_y"
+        })
+    }
+}
+
+priv fn kind_text(kind: MemoryKind) -> str {
+    match kind {
+        .Device => "device buffers",
+        .Upload => "upload buffers",
+        .Readback => "readback buffers",
+    }
+}
+
+/// `1.3.275` for the packed number that Vulkan uses.
+pub fn version_text(version: u32) -> str {
+    "${(version >> 22) & 127}.${(version >> 12) & 1023}.${version & 4095}"
+}
+
+/// The names of all results that calls of Vulkan without extensions can return.
+priv fn result_name(code: i32) -> str {
+    match code {
+        1 => "VK_NOT_READY",
+        2 => "VK_TIMEOUT",
+        3 => "VK_EVENT_SET",
+        4 => "VK_EVENT_RESET",
+        5 => "VK_INCOMPLETE",
+        -1 => "VK_ERROR_OUT_OF_HOST_MEMORY",
+        -2 => "VK_ERROR_OUT_OF_DEVICE_MEMORY",
+        -3 => "VK_ERROR_INITIALIZATION_FAILED",
+        -4 => "VK_ERROR_DEVICE_LOST",
+        -5 => "VK_ERROR_MEMORY_MAP_FAILED",
+        -6 => "VK_ERROR_LAYER_NOT_PRESENT",
+        -7 => "VK_ERROR_EXTENSION_NOT_PRESENT",
+        -8 => "VK_ERROR_FEATURE_NOT_PRESENT",
+        -9 => "VK_ERROR_INCOMPATIBLE_DRIVER",
+        -10 => "VK_ERROR_TOO_MANY_OBJECTS",
+        -11 => "VK_ERROR_FORMAT_NOT_SUPPORTED",
+        -12 => "VK_ERROR_FRAGMENTED_POOL",
+        -13 => "VK_ERROR_UNKNOWN",
+        -1000069000 => "VK_ERROR_OUT_OF_POOL_MEMORY",
+        -1000072003 => "VK_ERROR_INVALID_EXTERNAL_HANDLE",
+        -1000161000 => "VK_ERROR_FRAGMENTATION",
+        -1000257000 => "VK_ERROR_INVALID_OPAQUE_CAPTURE_ADDRESS",
+        1000297000 => "VK_PIPELINE_COMPILE_REQUIRED",
+        _ => "unknown result",
+    }
+}
