@@ -34,8 +34,8 @@ The permissions menu is under the message box.
 
 | Mode | What it means |
 |---|---|
-| **Bypass** (default) | The AI acts without asking. Only uploading a file to a web page still asks. |
-| **Ask first** | The AI asks before it edits files, runs commands, reads files outside the chat's folder, or clicks and types in web pages. |
+| **Ask first** (default) | The AI asks before it edits files, runs commands, reads files outside the chat's folder, or clicks and types in web pages. |
+| **Bypass** | The AI acts without asking. Only uploading a file to a web page still asks. |
 
 The chat's folder is where the AI works. It is **not a sandbox**. In Bypass mode the AI can reach every file that your user account can reach. Use Ask first when you are not sure, and keep backups.
 
@@ -102,7 +102,7 @@ A pulse is a task that comes back like a heartbeat. Give BloodRunner a prompt an
 | Every 2 hours | Turn new CSV files into an HTML report with charts |
 | Once, Friday at 9:00 | Draft next week's blog post from my outline |
 
-Each pulse has its own permission mode. A pulse in Bypass mode works without anyone watching, so choose its folder and task with care.
+Each pulse has its own permission mode. A new pulse gets the mode of your chats, which is Ask first unless you chose Bypass. A pulse in Ask first mode waits for your approval. A pulse in Bypass mode works without anyone watching, so choose its folder and task with care.
 
 ## Blood seal and privacy
 

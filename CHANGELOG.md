@@ -19,6 +19,7 @@ The first BloodRunner release will be 0.4.0. It is based on LocalMaxxer 0.3.0.
 
 ### Changed
 
+- The default permission mode is now **Ask first**: the AI asks before it edits files or runs commands. If you have chosen a mode before, it stays.
 - **Breaking:** the project is now called BloodRunner. It has its own folders, app ID, icon and red theme, and can be installed next to LocalMaxxer. Settings, chats and models of LocalMaxxer are not picked up by themselves. To keep your models, choose the old folder in Settings.
 - **Breaking:** the features have [new names](docs/vocabulary.md): Turbo is Adrenaline, jobs are Pulse, the app lock is the blood seal, and more. The setting `deepTurbo` is now `adrenaline`, environment variables start with `BLOOD_` and the engine program is `blood-engine`.
 - `bloodrunner` opens the app, and with words behind it, such as `bloodrunner launch`, it is the terminal command.

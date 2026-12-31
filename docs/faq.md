@@ -88,7 +88,7 @@ Your chats, files and pulses stay on your computer. The app goes online only for
 
 ### Can the AI damage my files?
 
-With Tools on, it can. The default permission mode is Bypass, which does not ask before it edits files or runs commands. Choose **Ask first** to approve each action. See [Permissions](features.md#permissions).
+With Tools on, it can. The default permission mode is **Ask first**: you approve each action. If you choose Bypass, the AI edits files and runs commands without asking. PC Runner acts without asking in every mode. See [Permissions](features.md#permissions).
 
 ### Does PC Runner take screenshots?
 
