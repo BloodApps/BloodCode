@@ -180,7 +180,7 @@ fix(app): keep the API setting when the port is busy
 - Add a line to the changelog, see below.
 - Do not add model files, build output, secrets or private data.
 
-CI must pass and all review comments must be resolved. **Only the maintainer merges**, always as a squash merge.
+CI must pass and all review comments must be resolved. A pull request is merged only after the maintainer's OK, even when every check is green. After that OK, the maintainer or the agent may squash-merge, once CI is green.
 
 ### AI-assisted contributions
 
