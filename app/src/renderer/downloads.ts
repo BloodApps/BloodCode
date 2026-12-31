@@ -165,7 +165,7 @@ export function downloadPanel(model: string | null, opts: { removable?: boolean;
         button,
       ),
       ...(showBar ? [bar.el] : []),
-      ...(active && s.total >= 2e9 ? [h('div', { class: 'dl-keep' }, 'You can close BloodRunner. The download keeps going on its own.')] : []),
+      ...(active && s.total >= 2e9 ? [h('div', { class: 'dl-keep' }, 'You can close BloodCode. The download keeps going on its own.')] : []),
     );
   };
   watch(el, render);

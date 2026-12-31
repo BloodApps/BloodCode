@@ -115,7 +115,7 @@ type_and_paste() {
   "$1" --expect "abc مرحبا" & local window=$! id
   # Only a window that is on the screen can take the focus: without --onlyvisible, xdotool may
   # find it a moment earlier and windowfocus fails with BadMatch.
-  id=$(xdotool search --sync --onlyvisible --name '^BloodRunner$' | head -n 1)
+  id=$(xdotool search --sync --onlyvisible --name '^BloodCode$' | head -n 1)
   xdotool windowfocus --sync "$id" type "abc "
   printf مرحبا | xclip -selection clipboard
   xdotool key ctrl+v ctrl+a ctrl+c
@@ -132,9 +132,9 @@ on_both_desktops() {
   WAYLAND_DISPLAY= limited xvfb-run -a -s "-screen 0 1280x800x24" bash -euo pipefail -c "$(declare -f type_and_paste); type_and_paste \"\$1\"" bash "$1"
   echo "Wayland:"
   local run code=0; run=$(mktemp -d)
-  XDG_RUNTIME_DIR="$run" weston --backend=headless --socket=bloodrunner --idle-time=0 >"$run/log" 2>&1 & local weston=$!
-  for _ in $(seq 50); do [ -S "$run/bloodrunner" ] && break; sleep 0.1; done
-  DISPLAY= XDG_RUNTIME_DIR="$run" WAYLAND_DISPLAY=bloodrunner limited "$1" --check || { code=$?; cat "$run/log" >&2; }
+  XDG_RUNTIME_DIR="$run" weston --backend=headless --socket=bloodcode --idle-time=0 >"$run/log" 2>&1 & local weston=$!
+  for _ in $(seq 50); do [ -S "$run/bloodcode" ] && break; sleep 0.1; done
+  DISPLAY= XDG_RUNTIME_DIR="$run" WAYLAND_DISPLAY=bloodcode limited "$1" --check || { code=$?; cat "$run/log" >&2; }
   kill "$weston" 2>/dev/null || true; wait "$weston" 2>/dev/null || true; rm -rf "$run"
   return "$code"
 }

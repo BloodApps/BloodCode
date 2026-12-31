@@ -22,7 +22,7 @@ const add = (context, ids = [QWEN, LFM, DEEP]) => {
   assert.equal(r.ok, true, r.message);
   return r.changed;
 };
-const limits = () => Object.values(read().provider.bloodrunner.models).map((m) => [m.limit.context, m.limit.output]);
+const limits = () => Object.values(read().provider.bloodcode.models).map((m) => [m.limit.context, m.limit.output]);
 
 test('the usual context is written when none is given', () => {
   assert.equal(add(), true);
@@ -41,19 +41,30 @@ test('the context of the running API is written, as far as the model allows', ()
 test('another context changes only that number', () => {
   add(undefined, [QWEN]);
   const mine = read();
-  Object.assign(mine.provider.bloodrunner.models[QWEN], { name: 'My Qwen', limit: { context: 32768, output: 1000 } });
+  Object.assign(mine.provider.bloodcode.models[QWEN], { name: 'My Qwen', limit: { context: 32768, output: 1000 } });
   mine.theme = 'x';
   fs.writeFileSync(file(), JSON.stringify(mine, null, 4));
   assert.equal(add(undefined, [QWEN]), false);
   assert.equal(add(65536, [QWEN]), true);
-  mine.provider.bloodrunner.models[QWEN].limit.context = 65536;
+  mine.provider.bloodcode.models[QWEN].limit.context = 65536;
   assert.equal(fs.readFileSync(file(), 'utf8'), JSON.stringify(mine, null, 4));
   assert.equal(add(65536, [QWEN]), false);
 });
 
 test('the providers form is updated too', () => {
-  fs.writeFileSync(file(), JSON.stringify({ providers: { bloodrunner: { settings: { baseURL: URL }, models: { [QWEN]: { limit: { context: 32768, output: 1 } }, [LFM]: { name: 'no limit' } } } } }));
+  fs.writeFileSync(file(), JSON.stringify({ providers: { bloodcode: { settings: { baseURL: URL }, models: { [QWEN]: { limit: { context: 32768, output: 1 } }, [LFM]: { name: 'no limit' } } } } }));
   add(65536);
-  const { models } = read().providers.bloodrunner;
+  const { models } = read().providers.bloodcode;
   assert.deepEqual([models[QWEN], models[LFM], models[DEEP].limit], [{ limit: { context: 65536, output: 1 } }, { name: 'no limit' }, { context: 16384, output: 8192 }]);
+});
+
+test('an entry from BloodRunner keeps its id, which opencode settings refer to, and gets the new name', () => {
+  fs.writeFileSync(file(), JSON.stringify({ model: `bloodrunner/${QWEN}`, provider: { bloodrunner: { name: 'BloodRunner', options: { baseURL: 'http://127.0.0.1:9000/v1' }, models: {} } } }));
+  add();
+  const got = read();
+  assert.deepEqual(Object.keys(got.provider), ['bloodrunner']);
+  assert.equal(got.provider.bloodrunner.name, 'BloodCode');
+  assert.equal(got.provider.bloodrunner.options.baseURL, URL);
+  assert.equal(got.model, `bloodrunner/${QWEN}`);
+  assert.equal(add(), false);
 });

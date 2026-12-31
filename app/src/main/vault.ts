@@ -2,6 +2,7 @@ import * as crypto from 'node:crypto';
 import * as fs from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
+import { NAME, OLD_NAME, wipeMarker } from './migrate';
 
 interface LockFile {
   v: 1;
@@ -13,15 +14,16 @@ interface LockFile {
 export type UnlockResult = { ok: true; data: Record<string, unknown> } | { ok: false; left: number; wipe: boolean; unsaved?: boolean };
 
 const MAX_FAILS = 3;
-const MARKER = process.platform === 'linux' ? path.join(process.env.XDG_CONFIG_HOME || path.join(os.homedir(), '.config'), 'bloodrunner-panic.json') : process.platform === 'darwin' ? path.join(os.homedir(), 'Library', 'Application Support', 'bloodrunner-panic.json') : path.join(os.tmpdir(), 'bloodrunner-panic.json');
 const MAX_WIPES = 3;
+// Part of every stored PIN check, so it keeps the old name of the app.
+const PIN_CHECK = 'bloodrunner-pin-check-v1';
 
 function derive(pin: string, salt: Buffer): Buffer {
   return crypto.scryptSync(pin, salt, 32, { N: 1 << 15, r: 8, p: 1, maxmem: 96 * 1024 * 1024 });
 }
 
 function checkOf(key: Buffer): string {
-  return crypto.createHmac('sha256', key).update('bloodrunner-pin-check-v1').digest('hex');
+  return crypto.createHmac('sha256', key).update(PIN_CHECK).digest('hex');
 }
 
 function writeAtomic(file: string, data: Buffer | string): void {
@@ -71,7 +73,7 @@ export class Vault {
   }
 
   private decrypt(buf: Buffer, key: Buffer): Record<string, unknown> {
-    if (buf.subarray(0, 5).toString() !== 'BLDV1') throw new Error('not a BloodRunner vault');
+    if (buf.subarray(0, 5).toString() !== 'BLDV1') throw new Error('not a BloodCode vault');
     const iv = buf.subarray(5, 17);
     const tag = buf.subarray(17, 33);
     const d = crypto.createDecipheriv('aes-256-gcm', key, iv);
@@ -180,12 +182,12 @@ function ownTree(t: string): boolean {
   const holds = (p: string) => p === dir || p.startsWith(dir.endsWith(path.sep) ? dir : dir + path.sep);
   if (holds(home) || holds(path.resolve(os.tmpdir())) || holds(process.execPath)) return false;
   if (process.env.BLOOD_PROFILE && path.resolve(process.env.BLOOD_PROFILE) === dir) return true;
-  return dir.split(path.sep).some((x) => x.toLowerCase() === 'bloodrunner');
+  return dir.split(path.sep).some((x) => [NAME, OLD_NAME].some((n) => x.toLowerCase() === n.toLowerCase()));
 }
 
 function readWipe(): (WipeJob & { tries: number }) | null {
   try {
-    const m = JSON.parse(fs.readFileSync(MARKER, 'utf8')) as Partial<WipeJob> & { v?: number; tries?: number };
+    const m = JSON.parse(fs.readFileSync(wipeMarker(), 'utf8')) as Partial<WipeJob> & { v?: number; tries?: number };
     if (m.v !== 2) return null;
     const list = (x: unknown) => (Array.isArray(x) ? x.filter((p): p is string => typeof p === 'string' && path.isAbsolute(p)) : []);
     return { trees: list(m.trees), files: list(m.files), empty: list(m.empty), keep: list(m.keep), tries: Number(m.tries) || 0 };
@@ -195,8 +197,8 @@ function readWipe(): (WipeJob & { tries: number }) | null {
 }
 
 function writeWipe(job: WipeJob, tries: number): void {
-  fs.mkdirSync(path.dirname(MARKER), { recursive: true });
-  fs.writeFileSync(MARKER, JSON.stringify({ v: 2, ...job, tries }), { mode: 0o600 });
+  fs.mkdirSync(path.dirname(wipeMarker()), { recursive: true });
+  fs.writeFileSync(wipeMarker(), JSON.stringify({ v: 2, ...job, tries }), { mode: 0o600 });
 }
 
 function erase(job: WipeJob): WipeJob {
@@ -249,7 +251,7 @@ export function runPendingWipe(): void {
         return;
       }
     }
-    fs.rmSync(MARKER, { force: true });
+    fs.rmSync(wipeMarker(), { force: true });
   } catch {
   }
 }

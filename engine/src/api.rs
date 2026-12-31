@@ -311,7 +311,7 @@ fn models_json() -> String {
                 .set("id", m.id)
                 .set("object", "model")
                 .set("created", 0u64)
-                .set("owned_by", "bloodrunner")
+                .set("owned_by", "bloodcode")
                 .set("downloaded", runtime::find_model_file(m.id).is_some())
                 .set("max_context", m.max_context)
         })

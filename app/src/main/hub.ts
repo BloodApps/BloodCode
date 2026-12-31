@@ -4,7 +4,7 @@ import type { FileSpec, VariantSpec } from './downloads';
 const HUB = 'https://huggingface.co';
 
 async function getJson<T>(url: string): Promise<T> {
-  const r = await net.fetch(url, { headers: { 'User-Agent': 'BloodRunner', Accept: 'application/json' }, credentials: 'omit' });
+  const r = await net.fetch(url, { headers: { 'User-Agent': 'BloodCode', Accept: 'application/json' }, credentials: 'omit' });
   if (!r.ok) throw new Error(`Hugging Face answered ${r.status} for ${url.replace(HUB, '')}`);
   return (await r.json()) as T;
 }
@@ -197,7 +197,7 @@ function parseHeader(b: Buffer): GgufProbe | 'more' {
 export async function probeGguf(repo: string, revision: string, path: string): Promise<GgufProbe> {
   const url = `${HUB}/${repo}/resolve/${revision}/${path.split('/').map(encodeURIComponent).join('/')}`;
   for (const n of [1 << 20, 4 << 20, 16 << 20]) {
-    const r = await net.fetch(url, { headers: { 'User-Agent': 'BloodRunner', Range: `bytes=0-${n - 1}` }, credentials: 'omit' });
+    const r = await net.fetch(url, { headers: { 'User-Agent': 'BloodCode', Range: `bytes=0-${n - 1}` }, credentials: 'omit' });
     if (!r.ok && r.status !== 206) throw new Error(`Could not read the model header (${r.status})`);
     const b = Buffer.from(await r.arrayBuffer());
     const p = parseHeader(b);

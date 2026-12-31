@@ -142,7 +142,7 @@ pub fn perf_hold() -> PerfHold {
         return PerfHold(None);
     }
     let child = Command::new("powerprofilesctl")
-        .args(["launch", "--profile", "performance", "--reason", "Generating a reply", "--appid", "BloodRunner", "cat"])
+        .args(["launch", "--profile", "performance", "--reason", "Generating a reply", "--appid", "BloodCode", "cat"])
         .stdin(Stdio::piped())
         .stdout(Stdio::null())
         .stderr(Stdio::null())

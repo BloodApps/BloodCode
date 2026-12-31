@@ -1,14 +1,14 @@
 {
-  "name": "bloodrunner",
-  "productName": "BloodRunner",
+  "name": "bloodcode",
+  "productName": "BloodCode",
   "version": "0.3.0",
   "updateRepo": "BloodApps/BloodRunner",
   "private": true,
   "description": "Fast local Mixture-of-Experts AI for everyday GPUs",
-  "author": "BloodRunner contributors",
+  "author": "BloodCode contributors",
   "license": "MIT",
   "main": "dist/main/main.js",
-  "desktopName": "bloodrunner.desktop",
+  "desktopName": "bloodcode.desktop",
   "scripts": {
     "build": "tsc -p tsconfig.main.json && tsc -p tsconfig.renderer.json",
     "typecheck": "tsc -p tsconfig.main.json --noEmit && tsc -p tsconfig.renderer.json --noEmit",

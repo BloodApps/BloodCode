@@ -138,6 +138,7 @@ export interface BloodBridge {
   lsRestore(): Promise<Record<string, string> | null>;
   version(): Promise<string | null>;
   bookLoad(): Promise<string | null>;
+  moves(): [string, string][];
   bookSave(text: string): Promise<boolean>;
   bookSaveNow(text: string): boolean;
   lockDisable(pin: string): Promise<UnlockResult>;

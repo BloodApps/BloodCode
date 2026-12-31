@@ -8,7 +8,7 @@ fn opened(chat: Chat) -> ui.Scene<Msg> {
 }
 
 test "the title is the name of the app" {
-    assert title() == "BloodRunner"
+    assert title() == "BloodCode"
 }
 
 test "typed text is sent with Enter and the field is empty again" {

@@ -655,9 +655,16 @@ fn handle(msg: Json, state: &Shared) {
 fn default_workspace() -> std::path::PathBuf {
     let home = std::env::var_os("USERPROFILE").or_else(|| std::env::var_os("HOME")).map(std::path::PathBuf::from).unwrap_or_else(|| std::path::PathBuf::from("."));
     let docs = home.join("Documents");
-    let ws = if docs.is_dir() { docs.join("BloodRunner") } else { home.join("BloodRunner") };
+    let ws = workspace_in(if docs.is_dir() { &docs } else { &home });
     let _ = std::fs::create_dir_all(&ws);
     ws
+}
+
+/// The folder in `base`. What BloodRunner, the old name of the app, made there is used where it is.
+fn workspace_in(base: &std::path::Path) -> std::path::PathBuf {
+    let used = |p: &std::path::Path| std::fs::read_dir(p).is_ok_and(|mut d| d.next().is_some());
+    let (now, old) = (base.join("BloodCode"), base.join("BloodRunner"));
+    if used(&now) || !old.is_dir() { now } else { old }
 }
 
 fn spawn_idle_watch(state: Shared) {
@@ -1615,4 +1622,20 @@ fn dq_cmp_cli(a: &str, b: &str, name: &str, nrows: usize) -> Result<(), String> 
     let rb: f64 = y.iter().map(|v| (*v as f64).powi(2)).sum::<f64>().sqrt();
     println!("{name}: {ta} vs {tb} · {take} rows · mean cos {:.4} · worst {:.4} · norm ratio {:.3}", sum / take as f64, worst, rb / ra.max(1e-30));
     Ok(())
+}
+#[cfg(test)]
+mod workspace_tests {
+    use super::workspace_in;
+
+    #[test]
+    fn the_old_folder_is_used_until_the_new_one_has_files() {
+        let base = std::env::temp_dir().join(format!("blood-ws-{}", std::process::id()));
+        std::fs::create_dir_all(&base).unwrap();
+        assert_eq!(workspace_in(&base), base.join("BloodCode"));
+        std::fs::create_dir_all(base.join("BloodRunner")).unwrap();
+        assert_eq!(workspace_in(&base), base.join("BloodRunner"));
+        std::fs::create_dir_all(base.join("BloodCode").join("made")).unwrap();
+        assert_eq!(workspace_in(&base), base.join("BloodCode"));
+        std::fs::remove_dir_all(&base).unwrap();
+    }
 }

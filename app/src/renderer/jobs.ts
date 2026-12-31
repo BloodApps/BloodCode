@@ -468,7 +468,7 @@ export function jobPage(job: Job, deps: JobPageDeps, rerender: () => void): HTML
             ),
     ),
     h('section', { class: 'card jb-card jb-plan' },
-      h('div', { class: 'jb-card-title' }, 'Schedule', h('span', { class: 'jb-info', title: `Pulses run while BloodRunner is open, one at a time. If your ${PC} was asleep, a missed run starts when it wakes, up to 6 hours late.` }, icon('info', 14))),
+      h('div', { class: 'jb-card-title' }, 'Schedule', h('span', { class: 'jb-info', title: `Pulses run while BloodCode is open, one at a time. If your ${PC} was asleep, a missed run starts when it wakes, up to 6 hours late.` }, icon('info', 14))),
       seg,
       detail,
       h('div', { class: `jb-next ${next !== null ? 'set' : ''}` },

@@ -35,7 +35,7 @@ impl std.Show for Error {
     fn show(error: Error, mut s: str) {
         s.push(match error {
             .NoLoader => if std.os.target() is .MacOs {
-                "Vulkan was not found. Reinstall BloodRunner, or run: brew install molten-vk"
+                "Vulkan was not found. Reinstall BloodCode, or run: brew install molten-vk"
             } else {
                 "Vulkan was not found. Install or update the driver of your graphics card"
             }

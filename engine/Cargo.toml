@@ -3,8 +3,8 @@ name = "blood-engine"
 version = "0.3.0"
 edition = "2021"
 publish = false
-authors = ["BloodRunner contributors"]
-description = "BloodRunner inference engine"
+authors = ["BloodCode contributors"]
+description = "BloodCode inference engine"
 
 [dependencies]
 ash = { version = "=0.38.0", default-features = false, features = ["std"] }

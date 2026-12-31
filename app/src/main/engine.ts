@@ -69,7 +69,7 @@ export class EngineProcess extends EventEmitter {
     const runner = this.plain ? null : userSystemd();
     let child: ChildProcessWithoutNullStreams;
     if (runner) {
-      const unit = `bloodrunner-engine-${process.pid}-${Date.now()}`;
+      const unit = `bloodcode-engine-${process.pid}-${Date.now()}`;
       const pass = Object.entries(env)
         .filter((e): e is [string, string] => typeof e[1] === 'string' && /^[A-Za-z_][A-Za-z0-9_]*$/.test(e[0]) && !/[\n\0]/.test(e[1]))
         .map(([k, v]) => `--setenv=${k}=${v}`);
