@@ -32,7 +32,7 @@ jobs:
       - name: Upload to the release
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release upload "$TAG" release/BloodRunner-linux-x64.tar.gz release/BloodRunner-linux-x64.tar.gz.sha256 release/BloodRunner-linux-x64.run --clobber
+        run: gh release upload "$TAG" release/BloodCode-linux-x64.tar.gz release/BloodCode-linux-x64.tar.gz.sha256 release/BloodCode-linux-x64.run --clobber
 
   macos-arm64:
     runs-on: macos-15
@@ -61,4 +61,4 @@ jobs:
       - name: Upload to the release
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release upload "$TAG" release/BloodRunner-macos-arm64.dmg release/BloodRunner-macos-arm64.dmg.sha256 --clobber
+        run: gh release upload "$TAG" release/BloodCode-macos-arm64.dmg release/BloodCode-macos-arm64.dmg.sha256 --clobber

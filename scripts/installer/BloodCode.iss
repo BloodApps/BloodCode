@@ -16,20 +16,20 @@
 
 [Setup]
 AppId={{F20E0013-5B09-4427-AFCA-EECE2B633554}
-AppName=BloodRunner
+AppName=BloodCode
 AppVersion={#AppVersion}
-AppVerName=BloodRunner {#AppVersion}
-AppPublisher=BloodRunner contributors
+AppVerName=BloodCode {#AppVersion}
+AppPublisher=BloodCode contributors
 AppPublisherURL=https://github.com/BloodApps/BloodRunner
 AppSupportURL=https://github.com/BloodApps/BloodRunner/issues
 AppUpdatesURL=https://github.com/BloodApps/BloodRunner/releases
 VersionInfoVersion={#AppVersion}
-VersionInfoCompany=BloodRunner contributors
-VersionInfoDescription=BloodRunner Setup
-VersionInfoProductName=BloodRunner
+VersionInfoCompany=BloodCode contributors
+VersionInfoDescription=BloodCode Setup
+VersionInfoProductName=BloodCode
 VersionInfoProductVersion={#AppVersion}
-DefaultDirName={autopf}\BloodRunner
-DefaultGroupName=BloodRunner
+DefaultDirName={autopf}\BloodCode
+DefaultGroupName=BloodCode
 DisableProgramGroupPage=yes
 DisableWelcomePage=no
 DisableDirPage=no
@@ -42,10 +42,10 @@ ArchitecturesInstallIn64BitMode=x64compatible
 MinVersion=10.0
 WizardStyle=classic
 SetupIconFile={#IconFile}
-UninstallDisplayIcon={app}\BloodRunner.exe
-UninstallDisplayName=BloodRunner
+UninstallDisplayIcon={app}\BloodCode.exe
+UninstallDisplayName=BloodCode
 OutputDir={#OutDir}
-OutputBaseFilename=BloodRunner-Win64-Setup
+OutputBaseFilename=BloodCode-Win64-Setup
 Compression=lzma2/ultra64
 SolidCompression=yes
 LZMAUseSeparateProcess=yes
@@ -63,17 +63,22 @@ Name: "desktopicon"; Description: "Create a &desktop shortcut"; GroupDescription
 
 [InstallDelete]
 Type: filesandordirs; Name: "{app}\resources\app"
+; The app was called BloodRunner. The same AppId updates that install, these are its old names.
+Type: files; Name: "{app}\BloodRunner.exe"
+Type: files; Name: "{app}\bin\bloodrunner.cmd"
+Type: files; Name: "{autoprograms}\BloodRunner.lnk"
+Type: files; Name: "{autodesktop}\BloodRunner.lnk"
 
 [Files]
 Source: "{#Stage}\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
 
 [Icons]
-Name: "{autoprograms}\BloodRunner"; Filename: "{app}\BloodRunner.exe"; IconFilename: "{app}\resources\app\assets\icon.ico"; Tasks: startmenu
-Name: "{autodesktop}\BloodRunner"; Filename: "{app}\BloodRunner.exe"; IconFilename: "{app}\resources\app\assets\icon.ico"; Tasks: desktopicon
+Name: "{autoprograms}\BloodCode"; Filename: "{app}\BloodCode.exe"; IconFilename: "{app}\resources\app\assets\icon.ico"; Tasks: startmenu
+Name: "{autodesktop}\BloodCode"; Filename: "{app}\BloodCode.exe"; IconFilename: "{app}\resources\app\assets\icon.ico"; Tasks: desktopicon
 
 [Run]
-Filename: "{win}\explorer.exe"; Parameters: """{app}\BloodRunner.exe"""; Description: "Launch BloodRunner"; Flags: nowait postinstall skipifsilent
-Filename: "{win}\explorer.exe"; Parameters: """{app}\BloodRunner.exe"""; Flags: nowait; Check: IsUpdate
+Filename: "{win}\explorer.exe"; Parameters: """{app}\BloodCode.exe"""; Description: "Launch BloodCode"; Flags: nowait postinstall skipifsilent
+Filename: "{win}\explorer.exe"; Parameters: """{app}\BloodCode.exe"""; Flags: nowait; Check: IsUpdate
 
 [UninstallDelete]
 Type: filesandordirs; Name: "{app}\resources"
@@ -84,10 +89,10 @@ begin
   Result := ExpandConstant('{param:UPDATE|0}') = '1';
 end;
 
-procedure SetPath(Add: Boolean);
+procedure SetPath(Add: Boolean; Dir: String);
 var
   Root, P: Integer;
-  Key, Old, Rest, Item, Dir, Kept: String;
+  Key, Old, Rest, Item, Kept: String;
   First, Found: Boolean;
 begin
   if IsAdminInstallMode then
@@ -103,7 +108,6 @@ begin
   Old := '';
   if not RegQueryStringValue(Root, Key, 'Path', Old) and RegValueExists(Root, Key, 'Path') then
     exit;
-  Dir := ExpandConstant('{app}\bin');
   Rest := Old;
   Kept := '';
   First := True;
@@ -146,10 +150,34 @@ begin
   RegWriteExpandStringValue(Root, Key, 'Path', Kept);
 end;
 
+{ install.ps1 of BloodRunner installed without an uninstaller of its own, so this setup would not update it. }
+procedure RemoveZipInstall;
+var
+  Old: String;
+begin
+  Old := ExpandConstant('{localappdata}\Programs\BloodRunner');
+  if (CompareText(Old, ExpandConstant('{app}')) = 0) or FileExists(Old + '\unins000.exe') then
+    exit;
+  if not FileExists(Old + '\BloodRunner.exe') or not DirExists(Old + '\resources\app') then
+    exit;
+  if DirExists(Old + '\models') then
+  begin
+    DelTree(Old + '\resources', True, True, True);
+    DeleteFile(Old + '\BloodRunner.exe');
+  end
+  else
+    DelTree(Old, True, True, True);
+  RegDeleteKeyIncludingSubkeys(HKEY_CURRENT_USER, 'Software\Microsoft\Windows\CurrentVersion\Uninstall\BloodRunner');
+  SetPath(False, Old + '\bin');
+end;
+
 procedure CurStepChanged(CurStep: TSetupStep);
 begin
   if CurStep = ssPostInstall then
-    SetPath(True);
+  begin
+    RemoveZipInstall;
+    SetPath(True, ExpandConstant('{app}\bin'));
+  end;
 end;
 
 { An API that the terminal command started outlives the app and keeps the engine file open. Only this install's engine is stopped. }
@@ -165,21 +193,26 @@ end;
 
 procedure CurUninstallStepChanged(CurUninstallStep: TUninstallStep);
 var
-  Data, Models: String;
+  Data, Models, OldData, OldModels: String;
 begin
   if CurUninstallStep = usUninstall then
     StopEngine;
   if CurUninstallStep = usPostUninstall then
-    SetPath(False);
+    SetPath(False, ExpandConstant('{app}\bin'));
   if CurUninstallStep = usPostUninstall then
   begin
-    Data := ExpandConstant('{userappdata}\BloodRunner');
-    Models := ExpandConstant('{localappdata}\BloodRunner');
-    if (not UninstallSilent) and (DirExists(Data) or DirExists(Models)) then
-      if MsgBox('Do you also want to delete your downloaded AI models, chats and settings?' + #13#10#13#10 + 'They are kept by default, so installing BloodRunner again picks them up. Deleting them cannot be undone.', mbConfirmation, MB_YESNO or MB_DEFBUTTON2) = IDYES then
+    { BloodRunner is the old name of the app. }
+    Data := ExpandConstant('{userappdata}\BloodCode');
+    Models := ExpandConstant('{localappdata}\BloodCode');
+    OldData := ExpandConstant('{userappdata}\BloodRunner');
+    OldModels := ExpandConstant('{localappdata}\BloodRunner');
+    if (not UninstallSilent) and (DirExists(Data) or DirExists(Models) or DirExists(OldData) or DirExists(OldModels)) then
+      if MsgBox('Do you also want to delete your downloaded AI models, chats and settings?' + #13#10#13#10 + 'They are kept by default, so installing BloodCode again picks them up. Deleting them cannot be undone.', mbConfirmation, MB_YESNO or MB_DEFBUTTON2) = IDYES then
       begin
         DelTree(Data, True, True, True);
         DelTree(Models, True, True, True);
+        DelTree(OldData, True, True, True);
+        DelTree(OldModels, True, True, True);
       end;
   end;
 end;

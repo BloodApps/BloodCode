@@ -1,4 +1,4 @@
-param([Parameter(Mandatory)][string]$Exe, [Parameter(Mandatory)][string]$Version, [string]$Name = 'BloodRunner')
+param([Parameter(Mandatory)][string]$Exe, [Parameter(Mandatory)][string]$Version, [string]$Name = 'BloodCode')
 $ErrorActionPreference = 'Stop'
 Add-Type @"
 using System;

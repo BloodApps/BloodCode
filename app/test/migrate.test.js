@@ -170,3 +170,20 @@ test('paths stored in chats and in the window follow the moved folders', async (
   const data = { thumb: '/c/BloodRunner/image-thumbs/a.jpg', folder: '/c/BloodRunner', win: 'C:\\u\\BloodRunner\\saved\\b.png', other: '/c/BloodRunner-notes/x' };
   assert.deepEqual(JSON.parse(relocate(JSON.stringify(data), moves)), { thumb: '/c/BloodCode/image-thumbs/a.jpg', folder: '/c/BloodCode', win: 'C:\\u\\BloodCode\\saved\\b.png', other: '/c/BloodRunner-notes/x' });
 });
+
+test('a download job from before the move is written again for the new folder', linux, async () => {
+  const { Downloads } = require('../dist/main/downloads.js');
+  const home = path.join(root, 'downloader');
+  const models = path.join(root, 'new-models');
+  const engine = path.join(root, 'engine');
+  fs.writeFileSync(engine, '#!/bin/sh\n', { mode: 0o755 });
+  const downloads = new Downloads(() => models, () => path.join(root, 'catalog.json'), { home: () => home, engine: () => engine, app: () => '' });
+  downloads.register({ model: 'tiny', id: 'v1', label: 'Tiny', note: '', repo: 'a/b', revision: 'main', dir: 'v1', files: [{ path: 'm.gguf', bytes: 4, sha256: '0'.repeat(64) }] });
+  const job = path.join(home, 'tiny__v1.json');
+  put(job, JSON.stringify({ dir: '/gone/BloodRunner/models/tiny/v1' }));
+  const long = new Date(Date.now() - 3600_000);
+  fs.utimesSync(job, long, long);
+  await downloads.resume();
+  downloads.release();
+  assert.equal(JSON.parse(read(job)).dir, path.join(models, 'tiny', 'v1'));
+});

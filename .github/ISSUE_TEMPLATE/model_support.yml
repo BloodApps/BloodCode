@@ -60,7 +60,7 @@ body:
     id: why
     attributes:
       label: Why is it useful?
-      description: What does it do better than the models BloodRunner has now, and on which hardware should it run?
+      description: What does it do better than the models BloodCode has now, and on which hardware should it run?
     validations:
       required: true
   - type: checkboxes
