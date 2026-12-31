@@ -1,7 +1,7 @@
 name: Model support
 description: Ask for a new model or a new version of a model
 type: Story
-labels: ["enhancement", "area: engine"]
+labels: ["enhancement"]
 body:
   - type: markdown
     attributes:
