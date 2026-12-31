@@ -4,7 +4,7 @@ updates:
     directory: /app
     schedule:
       interval: monthly
-    labels: ["dependencies", "area: app"]
+    labels: ["dependencies"]
     commit-message:
       prefix: "build(app)"
     groups:
@@ -15,7 +15,7 @@ updates:
     directory: /engine
     schedule:
       interval: monthly
-    labels: ["dependencies", "area: engine"]
+    labels: ["dependencies"]
     commit-message:
       prefix: "build(engine)"
     groups:

@@ -63,14 +63,13 @@ Every issue has a type and a status, which GitHub shows next to the text:
 - **Subtask:** one step of a story, task or bug
 - **Idea:** recorded, but not decided
 
-What an issue waits for is under "Relationships" as "Blocked by". The priority and the expected effort are fields of the issue.
+What an issue waits for is under "Relationships" as "Blocked by". The area, the priority and the expected effort are fields of the issue.
 
 The maintainer sets all of these and the labels. The full list is in [.github/labels.yml](.github/labels.yml). Most of them are the same in every BloodApps repository.
 
 | Group | Labels | Meaning |
 |---|---|---|
 | Type | `bug`, `enhancement`, `documentation`, `question`, `idea` | What it is. An `idea` is recorded, but not decided |
-| Area | `area: app`, `area: engine`, `area: cli`, `area: api`, `area: installer`, `area: website`, `area: tools` | Which part it is about |
 | Platform | `platform: windows`, `platform: macos`, `platform: linux` | Only happens on this system |
 | Topic | `security`, `accessibility`, `breaking change`, `dependencies` | What to watch out for |
 | Help | `good first issue`, `help wanted` | Contributors are welcome |

@@ -2,7 +2,8 @@
 # Labels without "only here" are the same in every BloodApps repository. The original list is in
 # https://github.com/BloodApps/BloodApps.github.io/blob/main/.github/labels.yml
 # Changing this file does not change the labels on GitHub by itself.
-# Priority and status are no labels: GitHub has the field Priority and the issue status for them.
+# Priority, status and area are no labels: GitHub has the issue status and the fields Priority and Area
+# for them.
 
 # Type
 - name: "bug"
@@ -20,29 +21,6 @@
 - name: "idea"
   color: "F2CD78"
   description: "Recorded, not decided and not started"
-
-# Area, only here except tools
-- name: "area: app"
-  color: "C5DEF5"
-  description: "Desktop app: window, chat, settings, pulses"
-- name: "area: engine"
-  color: "C5DEF5"
-  description: "Engine, shaders, model support, speed"
-- name: "area: cli"
-  color: "C5DEF5"
-  description: "The bloodrunner terminal command"
-- name: "area: api"
-  color: "C5DEF5"
-  description: "Local OpenAI-compatible API and opencode"
-- name: "area: installer"
-  color: "C5DEF5"
-  description: "Install, uninstall, packaging, updates"
-- name: "area: website"
-  color: "C5DEF5"
-  description: "Project website in site/"
-- name: "area: tools"
-  color: "C5DEF5"
-  description: "Build scripts, tests, CI and Git hooks"
 
 # Platform, only here
 - name: "platform: windows"
