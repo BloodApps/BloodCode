@@ -117,7 +117,7 @@ BLOOD_DMG="$PWD/release/BloodRunner-macos-arm64.dmg" sh install.sh
 2. Download that model. The smallest one is 5.2 GB.
 3. Write a message. The first answer takes longer, because the model has to load.
 
-Agent tools are off until you turn them on. **When they are on, the default permission mode is Bypass: the AI edits files and runs commands without asking.** Choose **Ask first** in the permissions menu under the message box if you want to approve each action. Read more in [Agent tools](docs/features.md#agent-tools).
+Agent tools are off until you turn them on. When they are on, the default permission mode is **Ask first**: you approve each action. Choose **Bypass** in the permissions menu under the message box if the AI may edit files and run commands without asking. Read more in [Agent tools](docs/features.md#agent-tools).
 
 ### The local API
 
