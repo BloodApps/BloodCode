@@ -4,11 +4,11 @@ This page is for contributors. It explains how the parts fit together and which 
 
 ## Overview
 
-BloodRunner has two programs and one command:
+BloodCode has two programs and one command:
 
 - **The app** (`app/`): an Electron app in TypeScript. It has the window, the chats, settings, downloads, pulses (`jobs` in the code) and the agent's browser.
 - **The engine** (`engine/`): `blood-engine`, a Rust program that loads the models and computes the answers on the GPU and CPU.
-- **`bloodrunner`**: a command line that runs the app's code without a window.
+- **`bloodcode`**: a command line that runs the app's code without a window.
 
 ```
  window (renderer) <-- IPC --> app (main process) <-- frames on stdin/stdout --> blood-engine serve
@@ -18,17 +18,17 @@ BloodRunner has two programs and one command:
                                       |
                                 control socket
                                       |
-                                  bloodrunner  (without the app, it does the work and starts the engine itself)
+                                  bloodcode  (without the app, it does the work and starts the engine itself)
 ```
 
 ## Folders
 
 | Path | What is in it |
 |---|---|
-| `app/src/main/` | Electron main process and `bloodrunner` |
+| `app/src/main/` | Electron main process and `bloodcode` |
 | `app/src/renderer/` | The window: chat, settings, pulses, images, video |
 | `app/ui/` | HTML, CSS and the logo |
-| `app/test/` | Tests for `bloodrunner`, the control socket, the opencode config and parts of the window |
+| `app/test/` | Tests for `bloodcode`, the control socket, the opencode config and parts of the window |
 | `engine/src/` | The engine |
 | `engine/shaders/` | Vulkan compute shaders, compiled by `engine/build.rs` |
 | `scripts/` | Packaging for each system, the 3D models of the website (`site-3d/`) and the progress of the rewrite that the website shows |
@@ -51,9 +51,10 @@ BloodRunner has two programs and one command:
 | `localModels.ts`, `gguf.ts` | Import of GGUF files |
 | `engine.ts` | The engine process for the chat |
 | `apiServer.ts` | The engine process for the local API |
-| `cli.ts`, `cli*.ts` | `bloodrunner` |
+| `cli.ts`, `cli*.ts` | `bloodcode` |
 | `opencode.ts` | Changes the opencode config |
 | `vault.ts` | PIN and encryption |
+| `migrate.ts` | Takes over the folders of BloodRunner, the old name of the app |
 | `agentBrowser.ts` | The browser the AI uses |
 | `pcOverlay.ts` | The floating window of PC Runner |
 | `renderer/cells.ts` | The 3D blood cells of the loading bars. They must not use WebGL, because the model needs the graphics card |
@@ -82,7 +83,7 @@ The app starts `blood-engine serve` and exchanges JSON messages with it over std
 
 ### Local API
 
-The API is a second engine process, `blood-engine api`, with its own copy of the model. It listens on `127.0.0.1` only. If the app starts it, it ends with the app. If `bloodrunner` starts it, it runs on its own, and `api.json` in the settings folder records it so that the app and later `bloodrunner` calls find it.
+The API is a second engine process, `blood-engine api`, with its own copy of the model. It listens on `127.0.0.1` only. If the app starts it, it ends with the app. If `bloodcode` starts it, it runs on its own, and `api.json` in the settings folder records it so that the app and later `bloodcode` calls find it.
 
 ### Downloads
 
@@ -90,10 +91,10 @@ Each download is its own process, `blood-engine download`, with a job file in th
 
 ### App and terminal command
 
-`bloodrunner` connects to the control socket: `control.sock` in the settings folder, or a named pipe on Windows. Messages are JSON, one per line.
+`bloodcode` connects to the control socket: `control.sock` in the settings folder, or a named pipe on Windows. Messages are JSON, one per line.
 
 - **The app is running:** it answers, and does the work itself.
-- **The app is not running:** `bloodrunner` does the work with the same code. It holds the socket only while it changes something.
+- **The app is not running:** `bloodcode` does the work with the same code. It holds the socket only while it changes something.
 
 Both sides build the same objects with `createCore()` and run the same operations in the class `Control`.
 
@@ -102,17 +103,18 @@ Both sides build the same objects with `createCore()` and run the same operation
 These rules prevent lost settings, broken downloads and security problems. A pull request that breaks one of them will not be merged.
 
 1. **One writer.** `settings.json`, `catalog.json`, `local-models.json` and the download jobs have exactly one writer: the process that holds the control socket in `control.ts`. Do not write these files from anywhere else. Add an operation to `Control` instead.
-2. **`bloodrunner` must not change the agent's permission mode or its folder.** Any program can run `bloodrunner`, so it must not be able to give the AI more rights. That is why `agentWorkspace` is read-only in `settings.ts` and the permission mode is not a setting there.
+2. **`bloodcode` must not change the agent's permission mode or its folder.** Any program can run `bloodcode`, so it must not be able to give the AI more rights. That is why `agentWorkspace` is read-only in `settings.ts` and the permission mode is not a setting there.
 3. **The API stays local.** It listens on `127.0.0.1` and refuses requests from web pages. The engine never runs the tool calls that it returns.
 4. **The control socket stays private.** Only the user's own account may open it. See `readyFolder` and `mustBePrivate` in `control.ts`.
 5. **Built-in downloads are pinned.** Each file has an exact revision, its size and its SHA-256.
-6. **Names.** After the first release, `bloodrunner`, `blood-engine` and the `BLOOD_*` environment variables keep their names, because scripts of users depend on them. New features follow the [blood vocabulary](vocabulary.md).
+6. **Old names that stay.** The app was called BloodRunner. The control socket greeting and pipe name, the PIN check value, the note of a pending wipe, the macOS bundle id and an existing opencode entry keep that name, because stored data or a running old app depend on them. `migrate.ts` moves the old folders.
+7. **Names.** After the first release, `bloodcode`, `blood-engine` and the `BLOOD_*` environment variables keep their names, because scripts of users depend on them. New features follow the [blood vocabulary](vocabulary.md).
 
 ## Adding things
 
-**A setting:** add it to `SPECS` in `settings.ts` with a type, limits, a default and a help text. `bloodrunner settings` then shows it. Add the control in the window and a row in [cli.md](cli.md#settings).
+**A setting:** add it to `SPECS` in `settings.ts` with a type, limits, a default and a help text. `bloodcode settings` then shows it. Add the control in the window and a row in [cli.md](cli.md#settings).
 
-**An operation for `bloodrunner`:** add it to `Ops` in `controlTypes.ts`, to `SHAPES` and `Control` in `control.ts`, then call it in `cli.ts`. Add a test in `app/test/`.
+**An operation for `bloodcode`:** add it to `Ops` in `controlTypes.ts`, to `SHAPES` and `Control` in `control.ts`, then call it in `cli.ts`. Add a test in `app/test/`.
 
 **A download of a supported model:** add the version to `downloads.ts` or `knownBuilds.ts` with its revision, sizes and checksums, and to the table in [models.md](models.md).
 
@@ -122,7 +124,7 @@ These rules prevent lost settings, broken downloads and security problems. A pul
 
 | Command | Folder | What it covers |
 |---|---|---|
-| `npm test` | `app/` | Type check, build, `bloodrunner`, control socket, opencode config |
+| `npm test` | `app/` | Type check, build, `bloodcode`, control socket, opencode config |
 | `cargo test --locked` | `engine/` | API, GGUF import, number formats and more |
 
 They run without a model. They do not show whether a real model gives good answers, so say in your pull request what you tried on real hardware. [Building](building.md#development-setup) explains the setup.

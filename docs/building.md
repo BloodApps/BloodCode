@@ -1,6 +1,6 @@
 # Building from source
 
-There is no release yet, so building is the only way to get BloodRunner. The builds run on the system they are for: Linux builds on Linux, Windows builds on Windows, Mac builds on a Mac.
+There is no release yet, so building is the only way to get BloodCode. The builds run on the system they are for: Linux builds on Linux, Windows builds on Windows, Mac builds on a Mac.
 
 | System | You get | How well tested |
 |---|---|---|
@@ -39,7 +39,7 @@ BLOOD_FROM_SOURCE=1 BLOOD_SRC="$PWD" sh install.sh
 
 The script installs Rust with rustup if `cargo` is missing. If Node.js 18 or newer or glslang are missing, it downloads them for this build only. On systems that block app sandboxes through AppArmor, it asks before it adds a rule with `sudo`.
 
-The app goes to `~/.local/share/BloodRunner/app`, and the command `bloodrunner` goes to `~/.local/bin`.
+The app goes to `~/.local/share/BloodCode/app`, and the command `bloodcode` goes to `~/.local/bin`.
 
 To build the installer files without installing, you need Rust, Node.js and glslang 16.6.0:
 
@@ -47,7 +47,7 @@ To build the installer files without installing, you need Rust, Node.js and glsl
 BLOOD_GLSLANG=/path/to/glslang bash scripts/package-linux.sh
 ```
 
-They land in `release/`: `BloodRunner-linux-x64.run`, `BloodRunner-linux-x64.tar.gz` and a checksum.
+They land in `release/`: `BloodCode-linux-x64.run`, `BloodCode-linux-x64.tar.gz` and a checksum.
 
 ## Windows
 
@@ -59,16 +59,16 @@ They land in `release/`: `BloodRunner-linux-x64.run`, `BloodRunner-linux-x64.tar
 powershell -ep bypass -file scripts\package-windows.ps1
 ```
 
-The files land in `release\`: `BloodRunner-windows-x64.zip`, with Inno Setup also `BloodRunner-Win64-Setup.exe`, and a checksum for each.
+The files land in `release\`: `BloodCode-windows-x64.zip`, with Inno Setup also `BloodCode-Win64-Setup.exe`, and a checksum for each.
 
 Run the setup file, or install the zip like this:
 
 ```powershell
-$env:BLOOD_ZIP = "$PWD\release\BloodRunner-windows-x64.zip"
+$env:BLOOD_ZIP = "$PWD\release\BloodCode-windows-x64.zip"
 powershell -ep bypass -file install.ps1
 ```
 
-The app goes to `%LOCALAPPDATA%\Programs\BloodRunner`. No administrator rights are needed.
+The app goes to `%LOCALAPPDATA%\Programs\BloodCode`. No administrator rights are needed.
 
 ## macOS
 
@@ -76,10 +76,10 @@ You need a Mac with Apple Silicon, macOS 13 or newer, Rust, Node.js, Apple's com
 
 ```sh
 BLOOD_GLSLANG=/path/to/glslang bash scripts/package-macos.sh
-BLOOD_DMG="$PWD/release/BloodRunner-macos-arm64.dmg" sh install.sh
+BLOOD_DMG="$PWD/release/BloodCode-macos-arm64.dmg" sh install.sh
 ```
 
-The first command builds `release/BloodRunner-macos-arm64.dmg`, the second one installs it to `/Applications` and adds `bloodrunner`. Without a certificate the app gets an ad hoc signature.
+The first command builds `release/BloodCode-macos-arm64.dmg`, the second one installs it to `/Applications` and adds `bloodcode`. Without a certificate the app gets an ad hoc signature.
 
 ## glslang
 
@@ -105,21 +105,21 @@ cargo build --release --locked
 cargo test --locked
 ```
 
-`npm test` builds the app and tests the control socket, `bloodrunner` and the opencode config. The tests need no model and no graphics card.
+`npm test` builds the app and tests the control socket, `bloodcode` and the opencode config. The tests need no model and no graphics card.
 
-You can run `bloodrunner` straight from the checkout after `npm run build`. Set `BLOOD_PROFILE` to a scratch folder so that it does not touch your real settings:
+You can run `bloodcode` straight from the checkout after `npm run build`. Set `BLOOD_PROFILE` to a scratch folder so that it does not touch your real settings:
 
 ```sh
-BLOOD_PROFILE=/tmp/bloodrunner-dev node app/dist/main/cli.js status
+BLOOD_PROFILE=/tmp/bloodcode-dev node app/dist/main/cli.js status
 ```
 
-In a checkout, `bloodrunner` uses the engine in `engine/target/release/` and the models in `models/`, unless you set `BLOOD_ENGINE` or `BLOOD_MODELS`.
+In a checkout, `bloodcode` uses the engine in `engine/target/release/` and the models in `models/`, unless you set `BLOOD_ENGINE` or `BLOOD_MODELS`.
 
 Electron is not an npm dependency. The packaging scripts download a pinned version and check its checksum. To see a change in the real app, build a package and install it.
 
 ## Blood code
 
-BloodRunner will be rewritten step by step in [Blood](https://blood-lang.org/) ([source](https://github.com/anomalyco/blood)). The folder `blood/` is the start of that. The released app does not use it yet, and you do not need it to build BloodRunner. Another language is also called Blood (`jkindrix/blood`), and its documentation does not apply here.
+BloodCode will be rewritten step by step in [Blood](https://blood-lang.org/) ([source](https://github.com/anomalyco/blood)). The folder `blood/` is the start of that. The released app does not use it yet, and you do not need it to build BloodCode. Another language is also called Blood (`jkindrix/blood`), and its documentation does not apply here.
 
 Install this first:
 
@@ -215,10 +215,10 @@ build/bin/reference cases > tokenizer/letter_cases.blood
 
 ### Start the app with the Blood engine
 
-`blood/check.sh` builds the engine to `blood/build/bin/engine`, on Windows `engine.exe`. Set `BLOOD_ENGINE` to its full path before you start the app or `bloodrunner`:
+`blood/check.sh` builds the engine to `blood/build/bin/engine`, on Windows `engine.exe`. Set `BLOOD_ENGINE` to its full path before you start the app or `bloodcode`:
 
 ```sh
-BLOOD_ENGINE="$PWD/blood/build/bin/engine" BLOOD_PROFILE=/tmp/bloodrunner-dev bloodrunner
+BLOOD_ENGINE="$PWD/blood/build/bin/engine" BLOOD_PROFILE=/tmp/bloodcode-dev bloodcode
 ```
 
 `BLOOD_PROFILE` keeps your real settings out of it. The Blood engine can only greet the app and set the idle time so far. It answers requests for anything else with an error. The first start measures your PC, which it cannot do, so finish the first start once without `BLOOD_ENGINE` and with the same `BLOOD_PROFILE`.
@@ -350,8 +350,8 @@ These environment variables change what the scripts do:
 
 | System | How |
 |---|---|
-| Linux | `sh ~/.local/share/BloodRunner/app/uninstall.sh` |
-| macOS | `bash /Applications/BloodRunner.app/Contents/Resources/uninstall.sh` |
-| Windows | Windows Settings > Apps > BloodRunner > **Uninstall** |
+| Linux | `sh ~/.local/share/BloodCode/app/uninstall.sh` |
+| macOS | `bash /Applications/BloodCode.app/Contents/Resources/uninstall.sh` |
+| Windows | Windows Settings > Apps > BloodCode > **Uninstall** |
 
 It asks before it deletes your models, chats and settings, and keeps them by default. If you share a models folder with LocalMaxxer, keep them.

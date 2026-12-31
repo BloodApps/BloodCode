@@ -2,7 +2,7 @@
 
 The names are explained in the [blood vocabulary](vocabulary.md).
 
-Most of these features come from LocalMaxxer 0.3.0. The [local API](local-api.md), [`bloodrunner`](cli.md) and [model import](models.md#your-own-gguf-files) are new in BloodRunner.
+Most of these features come from LocalMaxxer 0.3.0. The [local API](local-api.md), [`bloodcode`](cli.md) and [model import](models.md#your-own-gguf-files) are new in BloodCode.
 
 ## Chat
 
@@ -63,13 +63,13 @@ Tell Qwen 4 what you want, and it opens apps, clicks, types and fills things in 
 
 **What it needs.** One of the Qwen 4 downloads, on Windows 10 or 11, Linux or macOS. It does not work with imported model files.
 
-- On a Mac, allow BloodRunner under **Accessibility**, and under **Microphone** for voice. The app shows you where. **Input Monitoring** is optional and lets the Esc key stop it.
+- On a Mac, allow BloodCode under **Accessibility**, and under **Microphone** for voice. The app shows you where. **Input Monitoring** is optional and lets the Esc key stop it.
 - On Linux it uses the accessibility bus that GNOME and KDE already run.
 - The voice version needs a microphone and a Whisper model (**Settings > Voice**).
 
 ## Video
 
-![You ask for a video, Qwen 4 writes it as code, BloodRunner draws every frame and saves an MP4 with voice and music](../assets/video-code.png)
+![You ask for a video, Qwen 4 writes it as code, BloodCode draws every frame and saves an MP4 with voice and music](../assets/video-code.png)
 
 Qwen 4 writes the video as a program, and the app renders it. Open the **Video** tab, describe what you want, and change it by asking, for example "make it 7 seconds" or "slow motion on the jump".
 
@@ -93,7 +93,7 @@ Open the **Image** tab, describe a picture and click **Make image**. Qwen-Image-
 
 ## Pulse
 
-A pulse is a task that comes back like a heartbeat. Give BloodRunner a prompt and a schedule, and it does the work on time while the app is running. A pulse can research and write, make a video or make a picture.
+A pulse is a task that comes back like a heartbeat. Give BloodCode a prompt and a schedule, and it does the work on time while the app is running. A pulse can research and write, make a video or make a picture.
 
 | When | Example |
 |---|---|
