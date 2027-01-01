@@ -78,7 +78,7 @@ pub fn Tokenizer.from_gguf(f: gguf.File) -> Tokenizer needs { std.sys.Random } f
             add_first(mut ranks, bytes.view_range(start, bytes.len()), id)
         } else if is_gemma && kind == NORMAL {
             add_first(mut ranks, text, id)
-            // Blood 0.0.26 takes the result of `replace` on a view for a view, too.
+            // Blood 0.0.30 takes the result of `replace` on a view for a view, too.
             let own = text.to_owned()
             bytes.push_str(own.replace(SPACE, " "))
         } else if is_gemma && kind == BYTE && byte_token(text) is .Some(b) {
