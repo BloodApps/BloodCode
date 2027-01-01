@@ -8,7 +8,7 @@ import { readFile, writeFile } from 'node:fs/promises';
 
 const PLAN = 21;
 const PAGE = new URL('../site/index.html', import.meta.url);
-const { GITHUB_API_URL: api = 'https://api.github.com', GITHUB_REPOSITORY: repo = 'BloodApps/BloodRunner', GITHUB_TOKEN: token } = process.env;
+const { GITHUB_API_URL: api = 'https://api.github.com', GITHUB_REPOSITORY: repo = 'BloodApps/BloodCode', GITHUB_TOKEN: token } = process.env;
 
 async function get(path) {
   for (let tries = 1; ; tries++) {
@@ -40,7 +40,7 @@ function block({ done, all }) {
         <h3 id="rewrite-title">How much of the rewrite is done</h3>
         <p class="share">${percent}</p>
         <div class="tube" role="progressbar" aria-labelledby="rewrite-title" aria-valuemin="0" aria-valuemax="${all}" aria-valuenow="${done}" aria-valuetext="${percent}, ${done} of ${all} tasks" style="--done: ${percent}; --all: ${all}"><i></i></div>
-        <p>${done} of ${all} tasks ${done === 1 ? 'is' : 'are'} done. The number follows <a href="https://github.com/BloodApps/BloodRunner/issues/${PLAN}">the plan on GitHub</a>.</p>
+        <p>${done} of ${all} tasks ${done === 1 ? 'is' : 'are'} done. The number follows <a href="https://github.com/BloodApps/BloodCode/issues/${PLAN}">the plan on GitHub</a>.</p>
       </div>
       <!-- /rewrite -->`,
   };

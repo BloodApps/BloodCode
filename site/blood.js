@@ -2,7 +2,7 @@
 // next page starts in the same color and lets it drain. Back and forward do that too, but only on arrival, because a
 // browser gives a page no time to do something before it goes there.
 //
-// This file is the same on bloodapps.org and bloodrunner.bloodapps.org, so change it in both. It needs liquid.js and the
+// This file is the same on bloodapps.org and bloodcode.bloodapps.org, so change it in both. It needs liquid.js and the
 // lines about blood in the head of the page, which cover it before the first paint. Without them, links are plain links.
 //
 // history.state remembers for each step of the history: `blood`, if someone came or left through blood here, and `away`,
@@ -10,7 +10,7 @@
 
 import { liquid } from './liquid.js';
 
-const PAGES = ['https://bloodapps.org/', 'https://bloodrunner.bloodapps.org/'];
+const PAGES = ['https://bloodapps.org/', 'https://bloodcode.bloodapps.org/'];
 const FULL = '#a80a20'; // The color of the full window, also in the head of each page
 const FILL = 1500; // Milliseconds
 const DRAIN = 2100;

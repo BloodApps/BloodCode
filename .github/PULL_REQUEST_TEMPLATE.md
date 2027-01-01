@@ -1,6 +1,6 @@
 <!--
 Title: like a commit message, for example "fix(app): keep the API setting when the port is busy".
-Rules: https://github.com/BloodApps/BloodRunner/blob/main/CONTRIBUTING.md
+Rules: https://github.com/BloodApps/BloodCode/blob/main/CONTRIBUTING.md
 -->
 
 Closes #

@@ -1,7 +1,7 @@
 // The blood in the buttons in 3D: a glass body with a liquid that has weight. It sloshes when someone points, presses or
 // scrolls, and the button leans a little towards the pointer. buttons.css is the base and stays when WebGL2 is missing.
 //
-// This file is the same on bloodapps.org and bloodrunner.bloodapps.org, so change it in both. One WebGL picture draws all
+// This file is the same on bloodapps.org and bloodcode.bloodapps.org, so change it in both. One WebGL picture draws all
 // buttons one after the other, because a page may have only a few of them. How high the blood stands comes from --rise.
 
 const STEP = 5; // Pixels between two points of the surface

@@ -6,7 +6,7 @@
 <title>BloodCode: run large AI models on your own PC</title>
 <meta name="description" content="BloodCode is an open source desktop app that runs large Mixture-of-Experts models such as Qwen 4 and DeepSeek on ordinary PCs.">
 <meta name="theme-color" content="#f2cd78">
-<link rel="canonical" href="https://bloodrunner.bloodapps.org/">
+<link rel="canonical" href="https://bloodcode.bloodapps.org/">
 <link rel="icon" href="favicon-96.png" type="image/png" sizes="96x96">
 <link rel="icon" href="favicon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="img/touch-icon.png">
@@ -29,8 +29,8 @@
 <meta property="og:site_name" content="BloodCode">
 <meta property="og:title" content="BloodCode: run large AI models on your own PC">
 <meta property="og:description" content="An open source desktop app for large Mixture-of-Experts models, with a local API and a command line.">
-<meta property="og:url" content="https://bloodrunner.bloodapps.org/">
-<meta property="og:image" content="https://bloodrunner.bloodapps.org/img/og.jpg">
+<meta property="og:url" content="https://bloodcode.bloodapps.org/">
+<meta property="og:image" content="https://bloodcode.bloodapps.org/img/og.jpg">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="A drop made of thousands of red blood cells next to the words: Run large AI models on the PC you have.">
@@ -62,7 +62,7 @@
       <p class="next"><a href="#blood">Next, we rewrite it in Blood</a>, the programming language. <span data-rewrite>5%</span> is done.</p>
       <p>It grew out of <a href="https://github.com/LocalMaxxer/LocalMaxxer">LocalMaxxer</a>. <a href="#origin">More about its origin</a></p>
       <div class="actions">
-        <a class="btn btn-dark" href="https://github.com/BloodApps/BloodRunner">View on GitHub</a>
+        <a class="btn btn-dark" href="https://github.com/BloodApps/BloodCode">View on GitHub</a>
         <a class="btn btn-line" href="#contribute">Contribute</a>
       </div>
       <p class="status">There is no release yet. For now, you <a href="#build">build it from source</a>.</p>
@@ -88,7 +88,7 @@
       </ul>
       <p class="note">How many experts go where is an example. It depends on the model and on your memory.</p>
       <p>The engine is written in Rust and Vulkan. It needs no CUDA, no ROCm and no Python.</p>
-      <p><a href="https://github.com/BloodApps/BloodRunner/blob/main/docs/how-it-works.md">Read how it works in detail</a></p>
+      <p><a href="https://github.com/BloodApps/BloodCode/blob/main/docs/how-it-works.md">Read how it works in detail</a></p>
     </div>
   </section>
 
@@ -147,7 +147,7 @@
       <div><dt>Voice typing</dt><dd>Speak instead of typing. Whisper turns your voice into text on your computer.</dd></div>
       <div><dt>Your own model files</dt><dd>Import a Qwen 4 GGUF file that is already on your disk. This is new and not fully tested yet.</dd></div>
     </dl>
-    <p><a href="https://github.com/BloodApps/BloodRunner/blob/main/docs/features.md">See all features</a></p>
+    <p><a href="https://github.com/BloodApps/BloodCode/blob/main/docs/features.md">See all features</a></p>
   </section>
 
   <section id="pc" aria-labelledby="models-title">
@@ -214,7 +214,7 @@
         </table>
         <p class="note">LFM2.5 writes 150 tokens per second on an 8 GB graphics card. LocalMaxxer gives no number for other hardware.</p>
       </details>
-      <p><a href="https://github.com/BloodApps/BloodRunner/blob/main/docs/models.md">Read more about the models</a><br><a href="https://github.com/BloodApps/BloodRunner/blob/main/docs/how-it-works.md#how-to-make-it-faster">How to make it faster</a></p>
+      <p><a href="https://github.com/BloodApps/BloodCode/blob/main/docs/models.md">Read more about the models</a><br><a href="https://github.com/BloodApps/BloodCode/blob/main/docs/how-it-works.md#how-to-make-it-faster">How to make it faster</a></p>
     </div>
   </section>
 
@@ -264,7 +264,7 @@ ui.kit.button(<i>mut</i> v, <q>"publish"</q>, label, btn, .Dark, .Publish)</code
         <h3 id="rewrite-title">How much of the rewrite is done</h3>
         <p class="share">5%</p>
         <div class="tube" role="progressbar" aria-labelledby="rewrite-title" aria-valuemin="0" aria-valuemax="40" aria-valuenow="2" aria-valuetext="5%, 2 of 40 tasks" style="--done: 5%; --all: 40"><i></i></div>
-        <p>2 of 40 tasks are done. The number follows <a href="https://github.com/BloodApps/BloodRunner/issues/21">the plan on GitHub</a>.</p>
+        <p>2 of 40 tasks are done. The number follows <a href="https://github.com/BloodApps/BloodCode/issues/21">the plan on GitHub</a>.</p>
       </div>
       <!-- /rewrite -->
       <div class="scroll"><table class="plan">
@@ -290,8 +290,8 @@ ui.kit.button(<i>mut</i> v, <q>"publish"</q>, label, btn, .Dark, .Publish)</code
         <p>Start it in Settings, or with <code>bloodcode</code>, the command line of BloodCode. If the model is not downloaded yet, <code>bloodcode</code> asks first.</p>
         <p>The API listens on your own computer only and has no password. It loads its own copy of the model.</p>
         <ul class="links">
-          <li><a href="https://github.com/BloodApps/BloodRunner/blob/main/docs/local-api.md">Local API guide</a></li>
-          <li><a href="https://github.com/BloodApps/BloodRunner/blob/main/docs/cli.md">bloodcode command reference</a></li>
+          <li><a href="https://github.com/BloodApps/BloodCode/blob/main/docs/local-api.md">Local API guide</a></li>
+          <li><a href="https://github.com/BloodApps/BloodCode/blob/main/docs/cli.md">bloodcode command reference</a></li>
         </ul>
       </div>
       <div class="codes">
@@ -340,9 +340,9 @@ ui.kit.button(<i>mut</i> v, <q>"publish"</q>, label, btn, .Dark, .Publish)</code
   <section class="wrap" id="build" aria-labelledby="build-title">
     <h2 id="build-title">Build from source</h2>
     <p class="lead">On Linux, one command downloads the source, builds the app and installs it.</p>
-    <pre tabindex="0" aria-label="Linux build command"><code>curl -fsSL https://github.com/BloodApps/BloodRunner/raw/main/install.sh | BLOOD_FROM_SOURCE=1 sh</code></pre>
+    <pre tabindex="0" aria-label="Linux build command"><code>curl -fsSL https://github.com/BloodApps/BloodCode/raw/main/install.sh | BLOOD_FROM_SOURCE=1 sh</code></pre>
     <p>You need <code>unzip</code> and a C compiler. The script also gets Rust, Node.js and glslang if they are missing.</p>
-    <p><a href="https://github.com/BloodApps/BloodRunner/blob/main/docs/building.md">Build guide for all systems</a></p>
+    <p><a href="https://github.com/BloodApps/BloodCode/blob/main/docs/building.md">Build guide for all systems</a></p>
   </section>
 
   <section class="wrap" id="questions" aria-labelledby="questions-title">
@@ -359,7 +359,7 @@ ui.kit.button(<i>mut</i> v, <q>"publish"</q>, label, btn, .Dark, .Publish)</code
       <details><summary>Is BloodCode written in Blood?</summary><p>Not yet. The app is TypeScript and the engine is Rust. A rewrite <a href="#blood">in the language Blood</a> is planned, as for all apps of BloodApps.</p></details>
       <details><summary>Is it the same as LocalMaxxer?</summary><p>No. It is an independent project that is <a href="#origin">based on LocalMaxxer 0.3.0</a>. You can install both next to each other.</p></details>
     </div>
-    <p><a href="https://github.com/BloodApps/BloodRunner/blob/main/docs/faq.md">More questions and answers</a></p>
+    <p><a href="https://github.com/BloodApps/BloodCode/blob/main/docs/faq.md">More questions and answers</a></p>
   </section>
 
   <section class="wrap" id="origin" aria-labelledby="origin-title">
@@ -373,9 +373,9 @@ ui.kit.button(<i>mut</i> v, <q>"publish"</q>, label, btn, .Dark, .Publish)</code
     <h2 id="contribute-title">Contribute</h2>
     <p class="lead">BloodCode is the first app of <a href="https://bloodapps.org/">BloodApps</a>, and everyone can help. You do not need to write code to start.</p>
     <ul class="ways">
-      <li><a href="https://github.com/BloodApps/BloodRunner/issues">Report a bug or suggest a feature</a><span>Tell us your graphics card, RAM and system.</span></li>
-      <li><a href="https://github.com/BloodApps/BloodRunner/blob/main/CONTRIBUTING.md">Read the contribution guide</a><span>It covers setup, commit messages and pull requests.</span></li>
-      <li><a href="https://github.com/BloodApps/BloodRunner/blob/main/docs/architecture.md">Learn the architecture</a><span>The app is TypeScript and Electron. The engine is Rust and Vulkan.</span></li>
+      <li><a href="https://github.com/BloodApps/BloodCode/issues">Report a bug or suggest a feature</a><span>Tell us your graphics card, RAM and system.</span></li>
+      <li><a href="https://github.com/BloodApps/BloodCode/blob/main/CONTRIBUTING.md">Read the contribution guide</a><span>It covers setup, commit messages and pull requests.</span></li>
+      <li><a href="https://github.com/BloodApps/BloodCode/blob/main/docs/architecture.md">Learn the architecture</a><span>The app is TypeScript and Electron. The engine is Rust and Vulkan.</span></li>
     </ul>
     </div>
   </section>
@@ -385,7 +385,7 @@ ui.kit.button(<i>mut</i> v, <q>"publish"</q>, label, btn, .Dark, .Publish)</code
 <footer>
   <div class="wrap">
     <p>BloodCode is an independent project, based on <a href="https://github.com/LocalMaxxer/LocalMaxxer">LocalMaxxer</a> 0.3.0. Thank you to its author.</p>
-    <p><a href="https://bloodapps.org/">Back to BloodApps</a> <a href="https://github.com/BloodApps/BloodRunner">GitHub</a> <a href="https://github.com/BloodApps/BloodRunner/blob/main/docs/faq.md">FAQ</a> <a href="https://github.com/BloodApps/BloodRunner/blob/main/LICENSE">MIT license</a></p>
+    <p><a href="https://bloodapps.org/">Back to BloodApps</a> <a href="https://github.com/BloodApps/BloodCode">GitHub</a> <a href="https://github.com/BloodApps/BloodCode/blob/main/docs/faq.md">FAQ</a> <a href="https://github.com/BloodApps/BloodCode/blob/main/LICENSE">MIT license</a></p>
   </div>
 </footer>
 <script src="copy.js" defer></script>

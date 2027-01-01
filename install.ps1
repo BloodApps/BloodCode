@@ -41,7 +41,7 @@ function Remove-BloodRunner([string]$dir, $shell) {
 function Install-BloodCode {
   $ErrorActionPreference = 'Stop'
   $ProgressPreference = 'SilentlyContinue'
-  $repo = if ($env:BLOOD_REPO) { $env:BLOOD_REPO } else { 'BloodApps/BloodRunner' }
+  $repo = if ($env:BLOOD_REPO) { $env:BLOOD_REPO } else { 'BloodApps/BloodCode' }
   $dir = if ($env:BLOOD_INSTALL_DIR) { $env:BLOOD_INSTALL_DIR } else { Join-Path $env:LOCALAPPDATA 'Programs\BloodCode' }
   $asset = 'BloodCode-windows-x64.zip'
   $ua = @{ 'User-Agent' = 'BloodCode-installer' }

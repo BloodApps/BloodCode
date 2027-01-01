@@ -2,7 +2,7 @@
   "name": "bloodcode",
   "productName": "BloodCode",
   "version": "0.3.0",
-  "updateRepo": "BloodApps/BloodRunner",
+  "updateRepo": "BloodApps/BloodCode",
   "private": true,
   "description": "Fast local Mixture-of-Experts AI for everyday GPUs",
   "author": "BloodCode contributors",
