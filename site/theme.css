@@ -1,0 +1,74 @@
+/* The theme Arterial, copied from stylesheet/themes.css in https://github.com/BloodApps/BloodTheme (3f9235f), without its fonts
+   and what this page does not use. Change a colour there first. Only --chosen is from this page.
+   The page follows the system. site.js sets data-mode when someone uses the switch. */
+:root {
+  --bg: #f6f3f4;
+  --side: #fbf8f8;
+  --side-text: #202225;
+  --side-quiet: #60646c;
+  --panel: #fffbfa;
+  --raised: #f2eff1;
+  --line: #edeaec;
+  --text: #202225;
+  --quiet: #60646c;
+  --accent: #d0112b;
+  --on-accent: #ffffff;
+  --accent-text: #a80a20;
+  --ok: #2c6128;
+  --warn: #7a4a00;
+  --space-xs: 4px;
+  --space-s: 8px;
+  --space-m: 12px;
+  --space-l: 16px;
+  --space-xl: 24px;
+  --radius-s: 6px;
+  --radius-m: 10px;
+  --radius-l: 14px;
+  --radius-round: 999px;
+  --line-width: 1px;
+  --press-time: 60ms;
+  --switch-time: 130ms;
+  --ease: cubic-bezier(0.20, 1.50, 0.40, 1.00);
+  --press-scale: 0.96;
+  color-scheme: light;
+  --chosen: var(--panel); /* the chosen button of the filter */
+}
+/* The dark values stand here twice, because CSS cannot share them between a media query and an attribute. */
+@media (prefers-color-scheme: dark) {
+  :root:not([data-mode="light"]) {
+    --bg: #1c1517;
+    --side: #211a1d;
+    --side-text: #f2f3f4;
+    --side-quiet: #a9adb3;
+    --panel: #261e21;
+    --raised: #2d2529;
+    --line: #30292d;
+    --text: #f2f3f4;
+    --quiet: #a9adb3;
+    --accent: #ff5264;
+    --on-accent: #1f0409;
+    --accent-text: #ff969c;
+    --ok: #8fd19a;
+    --warn: #f2cd78;
+    color-scheme: dark;
+    --chosen: #4a3f45;
+  }
+}
+:root[data-mode="dark"] {
+  --bg: #1c1517;
+  --side: #211a1d;
+  --side-text: #f2f3f4;
+  --side-quiet: #a9adb3;
+  --panel: #261e21;
+  --raised: #2d2529;
+  --line: #30292d;
+  --text: #f2f3f4;
+  --quiet: #a9adb3;
+  --accent: #ff5264;
+  --on-accent: #1f0409;
+  --accent-text: #ff969c;
+  --ok: #8fd19a;
+  --warn: #f2cd78;
+  color-scheme: dark;
+  --chosen: #4a3f45;
+}

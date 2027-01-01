@@ -1,5 +1,5 @@
 // "What your PC can run": builds the choice from the tables below it, so every number is in the page only once.
-// The page works without it. scene.js reads data-rate and lets that many cells pass in a second.
+// The page works without it. code.js reads data-rate and lets that many dots pass in a second.
 {
   const form = document.querySelector('.picker');
   const result = document.querySelector('.result');
@@ -71,13 +71,12 @@
     else right.append(line('', 'There is no published speed for this choice.'));
     result.replaceChildren(left, right);
     flow.dataset.rate = rate;
-    flowNote.hidden = !rate || !document.documentElement.classList.contains('has-3d');
+    flowNote.hidden = !rate;
     dispatchEvent(new Event('ratechange'));
   }
 
   form.addEventListener('input', update);
   form.addEventListener('submit', (event) => event.preventDefault());
-  addEventListener('scene', update);
   // Browsers restore the choice when you come back to the page, without an input event.
   addEventListener('pageshow', update);
   form.hidden = result.hidden = false;
