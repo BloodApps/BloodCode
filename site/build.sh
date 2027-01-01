@@ -2,7 +2,7 @@
 # Builds the website of BloodCode: its own texts and pictures, with the menu, footer, theme, fonts, Bloody and the blood
 # between the pages from BloodTheme (web/ there). Usage: site/build.sh [folder]
 set -eu
-BLOODTHEME=5b39fd13634c929bdac50d3cb80fbc5d3a691675
+BLOODTHEME=c2153f29e6632aa47d6455cf0e7c9317af4d0d34
 cd "$(dirname "$0")/.."
 template=$(mktemp -d)
 git init -q "$template"
