@@ -7,14 +7,18 @@
 <meta name="description" content="BloodCode is an open source desktop app that runs large Mixture-of-Experts models such as Qwen 4 and DeepSeek on ordinary PCs.">
 <meta name="theme-color" content="#f6f7f8" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#161718" media="(prefers-color-scheme: dark)">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'self' 'unsafe-inline'; script-src 'self'; font-src 'self'; img-src 'self' data:; connect-src __CONNECT__; base-uri 'none'; form-action 'none'">
 <link rel="canonical" href="https://bloodcode.bloodapps.org/">
-<link rel="icon" href="favicon-96.png" type="image/png" sizes="96x96">
-<link rel="icon" href="favicon.svg" type="image/svg+xml">
-<link rel="apple-touch-icon" href="img/touch-icon.png">
-<link rel="preload" href="fonts/anybody-wide.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="theme.css">
-<link rel="stylesheet" href="style.css">
-<link rel="stylesheet" href="code.css">
+<link rel="alternate" hreflang="en" href="https://bloodcode.bloodapps.org/">
+<link rel="alternate" hreflang="de" href="https://bloodcode.bloodapps.org/de/">
+<link rel="icon" href="/favicon-96.png" type="image/png" sizes="96x96">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="/img/touch-icon.png">
+<link rel="preload" href="/fonts/anybody-wide.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="/theme.css">
+<link rel="stylesheet" href="/shell.css">
+<link rel="stylesheet" href="/style.css">
+<link rel="stylesheet" href="/code.css">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="BloodCode">
 <meta property="og:title" content="BloodCode: run large AI models on your own PC">
@@ -25,44 +29,35 @@
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="Bloody, a round red drop of blood with a dark visor, next to the words: Run large AI models on the PC you have.">
 <meta name="twitter:card" content="summary_large_image">
-<style>.blood-in::after { content: ""; position: fixed; inset: 0; z-index: 99; background: #cf2440; animation: drained .3s 4s forwards; } @keyframes drained { to { opacity: 0; visibility: hidden; } }</style>
-<script>
-  // Who arrives from another page of BloodApps, also with back or forward, starts in blood. blood.js lets it gather in Bloody.
-  {
-    const { blood, away } = history.state ?? {}, arrived = location.hash === '#blood-in';
-    const back = performance.getEntriesByType('navigation')[0]?.type === 'back_forward';
-    if (arrived) history.replaceState({ blood: true }, '', location.pathname + location.search);
-    else if (away) history.replaceState({ blood }, '');
-    if ((arrived || (back && blood && !away)) && !matchMedia('(prefers-reduced-motion: reduce)').matches) document.documentElement.classList.add('blood-in');
-  }
-</script>
+<script src="/blood-in.js"></script>
+<script src="/shell.js" defer></script>
+<script src="/bloody/bloody.js" defer></script>
+<script src="/bloody/liquid.js" defer></script>
+<script src="/bloody/bloody-web.js" defer></script>
+<script src="/blood-logos.js" defer></script>
+<script src="/blood.js" type="module"></script>
+<script src="/page.js" defer></script>
+<script src="/copy.js" defer></script>
+<script src="/code.js" defer></script>
+<script src="/picker.js" defer></script>
+<script src="/checklist.js" defer></script>
 </head>
 <body>
-<a class="skip" href="#main">Skip to content</a>
+<!-- skip -->
 <div class="shell">
-  <header class="side">
-    <a class="brand" href="#top"><span data-blood-logo="BloodCode"><svg class="mark app" viewBox="0 0 1024 1024" aria-hidden="true"><rect width="1024" height="1024" rx="210" fill="#1c1517"/><path d="M200 300L440 512L200 724" fill="none" stroke="#e8213f" stroke-width="128" stroke-linecap="round" stroke-linejoin="round"/><path transform="translate(690 668) scale(0.4901) translate(-512 -628)" fill="#f4909f" d="M512 70C578 250 818 392 818 628A306 306 0 1 1 206 628C206 392 446 250 512 70Z"/></svg></span>BloodCode</a>
-    <nav aria-label="Main">
-      <a class=long href="#top" aria-current=true>Start</a>
+  <!-- menu -->
+  <div class="page">
+    <nav class="toc" aria-label="On this page">
+      <a class="long" href="#top" aria-current="true">Start</a>
       <a href="#how">How it works</a>
-      <a class=long href="#does">What it does</a>
+      <a class="long" href="#does">What it does</a>
       <a href="#pc">Your PC</a>
-      <a class=long href="#blood">Built in Blood</a>
-      <a class=long href="#api">Bloodline</a>
+      <a class="long" href="#blood">Built in Blood</a>
+      <a class="long" href="#api">Bloodline</a>
       <a href="#build">Build</a>
       <a href="#questions">Questions</a>
-      <a class=long href="#contribute">Contribute</a>
+      <a class="long" href="#contribute">Contribute</a>
     </nav>
-    <a class="home" href="https://bloodapps.org/" data-bloody-react="wink"><span data-blood-logo="BloodApps"><svg class="mark" aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024"><rect width="1024" height="1024" rx="210" fill="#1c1517"/><path fill="#e8213f" d="M512 70C546.9 165.2 630.6 249.9 701.6 343.4A34 34 0 0 1 698.6 388L536 550.5A34 34 0 0 1 488 550.5L325.4 388A34 34 0 0 1 322.4 343.4C393.4 249.9 477.1 165.2 512 70Z"/><path fill="#ff7486" d="M763.2 435.3C795.9 493.3 818 556.3 818 628A306 306 0 0 1 777.8 779.6A34 34 0 0 1 724.2 786.8L561.5 624A34 34 0 0 1 561.5 576L709.5 427.9A34 34 0 0 1 763.2 435.3ZM260.8 435.3C228.1 493.3 206 556.3 206 628A306 306 0 0 0 246.2 779.6A34 34 0 0 0 299.8 786.8L462.5 624A34 34 0 0 0 462.5 576L314.5 427.9A34 34 0 0 0 260.8 435.3Z"/><path fill="#a50f2b" d="M701.2 868.5A306 306 0 0 1 322.8 868.5A34 34 0 0 1 319.7 817.7L488 649.5A34 34 0 0 1 536 649.5L704.3 817.7A34 34 0 0 1 701.2 868.5Z"/></svg></span><span><small>An app of</small>BloodApps</span></a>
-    <div class="end">
-      <a href="https://github.com/BloodApps/BloodCode">GitHub</a>
-      <span class="modes" hidden>
-      <button class="mode" type="button" data-switch-mode aria-label="Switch between light and dark"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path fill="currentColor" d="M12 3a9 9 0 1 0 0 18zM12 1a11 11 0 1 1 0 22 11 11 0 0 1 0-22z"/></svg></button>
-      <button class="mode" type="button" data-bloody-pause aria-pressed="false" aria-label="Pause animations"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path class="bars" fill="currentColor" d="M7 5h3.5v14H7zM13.5 5H17v14h-3.5z"/><path class="play" fill="currentColor" d="M8 5l11 7-11 7z"/></svg></button>
-      </span>
-    </div>
-  </header>
-  <div class="page">
     <main id="main" tabindex="-1">
       <section class="hero col" id="top">
         <div>
@@ -88,8 +83,8 @@
 
       <section class="col" id="does">
         <div class="head"><div><h2>What it does</h2><p class="sub">Chat, pictures, videos and work on your files, all from one window.</p></div><div class="bloody b-join" data-bloody="does" data-mood="curious" aria-hidden="true"></div></div>
-        <a class="shot on-light" href="img/agent-light.webp"><img src="img/agent-light.webp" width="1920" height="1200" loading="lazy" alt="Design preview: BloodCode adds a flag to a small program. The chat shows the plan, a panel shows the changed lines, and Bloody says: I am writing the test now."></a>
-        <a class="shot on-dark" href="img/agent-dark.webp"><img src="img/agent-dark.webp" width="1920" height="1200" loading="lazy" alt="Design preview: BloodCode adds a flag to a small program. The chat shows the plan, a panel shows the changed lines, and Bloody says: I am writing the test now."></a>
+        <a class="shot on-light" href="/img/agent-light.webp"><img src="/img/agent-light.webp" width="1920" height="1200" loading="lazy" alt="Design preview: BloodCode adds a flag to a small program. The chat shows the plan, a panel shows the changed lines, and Bloody says: I am writing the test now."></a>
+        <a class="shot on-dark" href="/img/agent-dark.webp"><img src="/img/agent-dark.webp" width="1920" height="1200" loading="lazy" alt="Design preview: BloodCode adds a flag to a small program. The chat shows the plan, a panel shows the changed lines, and Bloody says: I am writing the test now."></a>
         <p class="note">A preview of the coming design, with sample content. The app you can build today still looks different.</p>
         <ul class="two features">
           <li class="panel feature"><svg class="art" viewBox="0 0 280 160" aria-hidden="true"><rect class="p" x="58" y="38" width="132" height="58" rx="18"/><path class="q" d="M84 67h56"/><path class="r j" d="M150 70l58 24-25 9-10 25z"/></svg><div><h3>PC Runner works in your apps</h3><p>Tell Qwen 4 what you want, by text or by voice. It opens apps, clicks and types while you watch.</p><p>It takes no screenshots. The engine reads the window as a list of buttons, fields and text, and Qwen 4 picks the next step from that list. Press Esc to stop it at any time.</p></div></li>
@@ -171,8 +166,8 @@
         <p class="note">LFM2.5 writes 150 tokens per second on an 8 GB graphics card. LocalMaxxer gives no number for other hardware.</p>
       </details>
         <p class="links"><a href="https://github.com/BloodApps/BloodCode/blob/main/docs/models.md">Read more about the models</a> <a href="https://github.com/BloodApps/BloodCode/blob/main/docs/how-it-works.md#how-to-make-it-faster">How to make it faster</a></p>
-        <a class="shot on-light" href="img/blood-bank-light.webp"><img src="img/blood-bank-light.webp" width="1920" height="1200" loading="lazy" alt="Design preview: the blood bank lists the models with their size. One is in use, and Bloody shows how far a download is."></a>
-        <a class="shot on-dark" href="img/blood-bank-dark.webp"><img src="img/blood-bank-dark.webp" width="1920" height="1200" loading="lazy" alt="Design preview: the blood bank lists the models with their size. One is in use, and Bloody shows how far a download is."></a>
+        <a class="shot on-light" href="/img/blood-bank-light.webp"><img src="/img/blood-bank-light.webp" width="1920" height="1200" loading="lazy" alt="Design preview: the blood bank lists the models with their size. One is in use, and Bloody shows how far a download is."></a>
+        <a class="shot on-dark" href="/img/blood-bank-dark.webp"><img src="/img/blood-bank-dark.webp" width="1920" height="1200" loading="lazy" alt="Design preview: the blood bank lists the models with their size. One is in use, and Bloody shows how far a download is."></a>
         <p class="note">The blood bank, where you will choose your models. Also a preview of the coming design.</p>
       </section>
 
@@ -192,7 +187,7 @@
             <p>It also has its own library for windows, buttons and text, drawn by the graphics card. The code here is part of <a href="https://github.com/anomalyco/blood/blob/dev/pkg/ui/examples/checklist.blood">an example from Blood</a>. The window is a copy for this page that works like the real one.<span class="try"></span></p>
             <p class="actions"><a class="btn main" href="https://blood-lang.org/" data-bloody-react="love">Website of Blood</a> <a class="btn" href="https://github.com/anomalyco/blood">Blood on GitHub</a></p>
           </div>
-          <div class="window" role="group" aria-labelledby="window-title" style="--ready: 0.75">
+          <div class="window" lang="en" role="group" aria-labelledby="window-title" style="--ready: 0.75">
             <div class="titlebar" aria-hidden="true">Release checklist<svg viewBox="0 0 60 12" width="60" height="12"><path d="M1 6h10M25.500 1.500h9v9h-9zM49.500 1.500l9 9m0-9l-9 9"/></svg></div>
             <div class="inside-window">
               <p class="count"><b id="window-title">Release checklist</b><output>3 of 4</output></p>
@@ -303,19 +298,10 @@
           <p>BloodCode adds a local API for other programs, a terminal command and support for your own model files. It is now an independent project and is not affiliated with LocalMaxxer.</p>
         </div>
       </section>
+      <div class="col end"><div class="bloody b-footer" data-bloody="footer" data-mood="asleep" aria-hidden="true"></div></div>
     </main>
-    <footer class="col"><div class="foot-text"><p>BloodCode is an independent project, based on <a href="https://github.com/LocalMaxxer/LocalMaxxer">LocalMaxxer</a> 0.3.0.</p><p class="links"><a href="https://bloodapps.org/">Back to BloodApps</a> <a href="https://github.com/BloodApps/BloodCode">GitHub</a> <a href="https://github.com/BloodApps/BloodCode/blob/main/docs/faq.md">FAQ</a> <a href="https://github.com/BloodApps/BloodCode/blob/main/LICENSE">MIT license</a></p></div><div class="bloody b-footer" data-bloody="footer" data-mood="asleep" aria-hidden="true"></div></footer>
+    <!-- footer -->
   </div>
 </div>
-<script src="copy.js" defer></script>
-<script src="code.js" defer></script>
-<script src="picker.js" defer></script>
-<script src="checklist.js" defer></script>
-<script type="module" src="site.js"></script>
-<script type="module" src="blood.js"></script>
-<script defer src="blood-logos.js"></script>
-<script defer src="bloody/bloody.js"></script>
-<script defer src="bloody/liquid.js"></script>
-<script defer src="bloody/bloody-web.js"></script>
 </body>
 </html>

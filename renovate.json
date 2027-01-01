@@ -2,5 +2,16 @@
   "$schema": "https://docs.renovatebot.com/renovate-schema.json",
   "extends": [
     "config:recommended"
+  ],
+  "customManagers": [
+    {
+      "customType": "regex",
+      "managerFilePatterns": ["/^site/build\\.sh$/"],
+      "matchStrings": ["BLOODTHEME=(?<currentDigest>[a-f0-9]{40})"],
+      "depNameTemplate": "BloodTheme",
+      "packageNameTemplate": "https://github.com/BloodApps/BloodTheme",
+      "currentValueTemplate": "main",
+      "datasourceTemplate": "git-refs"
+    }
   ]
 }
