@@ -2,7 +2,7 @@
 
 `blood/window` is a small chat window. It tests whether BloodCode's own window can be written in Blood, with Blood's window library `ui` ([issue #45](https://github.com/BloodApps/BloodCode/issues/45)). The app does not use it.
 
-**Result:** `ui` 0.0.26 can carry a chat window, on Linux only with our patch. The whole app needs much more, see [What `ui` lacks](#what-ui-lacks-for-the-whole-app).
+**Result:** `ui` 0.0.30 can carry a chat window, on Linux only with our patch. The whole app needs much more, see [What `ui` lacks](#what-ui-lacks-for-the-whole-app).
 
 How to build and check it: [Building from source](building.md#blood-code).
 
@@ -48,7 +48,7 @@ What `blood/check.sh` proves on each system, and what nobody checks automaticall
 
 ## The patch
 
-`blood/ui.sh` downloads `ui` at a fixed commit, applies `blood/ui-patch/ui.patch` and adds the files in `blood/ui-patch/files/`. Without the patch, `ui` on Linux draws Arabic and mixed text wrong, shows boxes for Chinese and most emoji, and has no working input method.
+`blood/ui.sh` downloads `ui` at a fixed commit, applies `blood/ui-patch/ui.patch` and adds the files in `blood/ui-patch/files/`. Without the patch, `ui` 0.0.30 on Linux draws Arabic, Hebrew and mixed text in the wrong order and shows boxes for Chinese, Japanese, Korean, Thai and Hindi (tested). It draws colour emoji by itself. We did not try its input methods without the patch.
 
 | Part | What it does |
 |---|---|
@@ -65,7 +65,7 @@ We chose a patch over a copy of `ui` (6.9 MB, 238 files) and over a fork (a seco
 
 ## What `ui` lacks for the whole app
 
-Mostly **read**, not tested. The Linux column is `ui` with our patch. "Part" means that something is there but not enough for the app.
+Mostly **read**, not tested, and read in `ui` 0.0.26. Only fractional scaling on Linux was checked again in 0.0.30. The Linux column is `ui` with our patch. "Part" means that something is there but not enough for the app.
 
 | Feature | Linux | macOS | Windows |
 |---|---|---|---|
@@ -88,7 +88,7 @@ Mostly **read**, not tested. The Linux column is `ui` with our patch. "Part" mea
 | Minimising and focusing the window from code | no | no | no |
 | Window icon while running | no | not checked | part |
 | Overlays for PC Runner | part | part | part |
-| Fractional scaling | no | yes | yes |
+| Fractional scaling | yes on Wayland, tested at 150 % in sway | yes | yes |
 | Embedded browser and page preview | no | no | no |
 | Playing video, creating video | no | no | no |
 | Microphone | no | no | no |
@@ -105,7 +105,7 @@ What we would do next. The sizes are rough guesses in lines of code:
 |---|---|---|---|
 | 1 | No late frames while scrolling | [#81](https://github.com/BloodApps/BloodCode/issues/81) | unknown |
 | 2 | Windows: colour emoji and right-to-left text | [#82](https://github.com/BloodApps/BloodCode/issues/82) | 300 to 600 |
-| 3 | Title bar on GNOME with Wayland. `ui` draws none and GNOME offers none (read). Until then, start the window with `WAYLAND_DISPLAY=` to use X11. Also fractional scaling and smooth scrolling on Linux | [#83](https://github.com/BloodApps/BloodCode/issues/83) | 700 to 1,400 |
+| 3 | Title bar on GNOME with Wayland. `ui` draws none and GNOME offers none (read). Until then, start the window with `WAYLAND_DISPLAY=` to use X11. Also check smooth scrolling on Linux, which `ui` has had since 0.0.28 | [#83](https://github.com/BloodApps/BloodCode/issues/83) | 700 to 1,400 |
 | 4 | Our own line breaking: Chinese rules, right alignment, bold and links, selecting across messages. Also COLRv1 emoji and marks that are cut off | [#84](https://github.com/BloodApps/BloodCode/issues/84) | 1,700 to 3,400 |
 | 5 | Screen readers on Linux | [#85](https://github.com/BloodApps/BloodCode/issues/85) | 1,500 to 2,500 |
 | 6 | Text field with several lines | [#46](https://github.com/BloodApps/BloodCode/issues/46) | 300 to 600 |
@@ -150,7 +150,7 @@ All drawing goes through the functions `ui_gpu_*` in `ui_linux.h`, so another re
 
 ## Speed
 
-Measured with 5,000 messages, half of them as long as an answer of a model, 1,200 frames of scrolling, a window of 900 × 640 and 4 CPU cores. Here the CPU did the drawing:
+Measured with `ui` 0.0.26, with 5,000 messages, half of them as long as an answer of a model, 1,200 frames of scrolling, a window of 900 × 640 and 4 CPU cores. Here the CPU did the drawing:
 
 | Desktop | Middle | Slowest 1% start at |
 |---|---|---|
