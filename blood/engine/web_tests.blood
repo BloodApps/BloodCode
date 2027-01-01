@@ -193,7 +193,9 @@ priv fn job_for(root: str, url: str, data: [u8]) -> str needs { std.sys.Fs } fai
     for b in std.crypto.sha256(data) { hex.push_hex(b.to_u64(), 2, std.enc.Case.Lower) }
     let sha = std.text.from_utf8_lossy(hex)
     let path = "$root/job.json"
-    std.sys.write_text(path, "{\"dir\":\"$root/models\",\"repo\":\"a/b\",\"revision\":\"r1\",\"files\":[{\"name\":\"model.bin\",\"url\":\"$url\",\"bytes\":${data.len},\"sha256\":\"$sha\"}]}")?
+    // Encoded, not written by hand: on Windows the folder holds backslashes.
+    let file = Wanted { name: "model.bin", url: url.clone(), bytes: data.len, sha256: sha }
+    std.sys.write_text(path, std.json.encode(JobFile { dir: "$root/models", repo: "a/b", revision: "r1", after: "", app: "", recheck: false, files: [move file] }))?
     path
 }
 
