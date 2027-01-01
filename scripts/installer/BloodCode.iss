@@ -89,13 +89,13 @@ begin
   Result := ExpandConstant('{param:UPDATE|0}') = '1';
 end;
 
-procedure SetPath(Add: Boolean; Dir: String);
+procedure SetPath(Add: Boolean; Dir: String; Machine: Boolean);
 var
   Root, P: Integer;
   Key, Old, Rest, Item, Kept: String;
   First, Found: Boolean;
 begin
-  if IsAdminInstallMode then
+  if Machine then
   begin
     Root := HKEY_LOCAL_MACHINE;
     Key := 'SYSTEM\CurrentControlSet\Control\Session Manager\Environment';
@@ -153,22 +153,29 @@ end;
 { install.ps1 of BloodRunner installed without an uninstaller of its own, so this setup would not update it. }
 procedure RemoveZipInstall;
 var
-  Old: String;
+  Old, Programs: String;
+  Code: Integer;
 begin
   Old := ExpandConstant('{localappdata}\Programs\BloodRunner');
   if (CompareText(Old, ExpandConstant('{app}')) = 0) or FileExists(Old + '\unins000.exe') then
     exit;
   if not FileExists(Old + '\BloodRunner.exe') or not DirExists(Old + '\resources\app') then
     exit;
+  { Its app and an API it left running keep their files open. The app is asked to close before it is stopped. }
+  Programs := Old + '\';
+  StringChangeEx(Programs, '''', '''''', True);
+  Exec(ExpandConstant('{sys}\WindowsPowerShell\v1.0\powershell.exe'), '-NoProfile -ExecutionPolicy Bypass -Command "$r = Get-Process BloodRunner, blood-engine -ErrorAction SilentlyContinue | Where-Object { $_.Path -and $_.Path.StartsWith(''' + Programs + ''', [StringComparison]::OrdinalIgnoreCase) }; if ($r) { $r | ForEach-Object { $_.CloseMainWindow() | Out-Null }; Start-Sleep -Seconds 3; $r | Where-Object { -not $_.HasExited } | Stop-Process -Force -ErrorAction SilentlyContinue; Start-Sleep -Seconds 1 }"', '', SW_HIDE, ewWaitUntilTerminated, Code);
   if DirExists(Old + '\models') then
   begin
     DelTree(Old + '\resources', True, True, True);
+    DelTree(Old + '\bin', True, True, True);
     DeleteFile(Old + '\BloodRunner.exe');
   end
   else
     DelTree(Old, True, True, True);
   RegDeleteKeyIncludingSubkeys(HKEY_CURRENT_USER, 'Software\Microsoft\Windows\CurrentVersion\Uninstall\BloodRunner');
-  SetPath(False, Old + '\bin');
+  { install.ps1 always added it to the PATH of the user, also if this setup runs for all users. }
+  SetPath(False, Old + '\bin', False);
 end;
 
 procedure CurStepChanged(CurStep: TSetupStep);
@@ -176,7 +183,7 @@ begin
   if CurStep = ssPostInstall then
   begin
     RemoveZipInstall;
-    SetPath(True, ExpandConstant('{app}\bin'));
+    SetPath(True, ExpandConstant('{app}\bin'), IsAdminInstallMode);
   end;
 end;
 
@@ -198,7 +205,7 @@ begin
   if CurUninstallStep = usUninstall then
     StopEngine;
   if CurUninstallStep = usPostUninstall then
-    SetPath(False, ExpandConstant('{app}\bin'));
+    SetPath(False, ExpandConstant('{app}\bin'), IsAdminInstallMode);
   if CurUninstallStep = usPostUninstall then
   begin
     { BloodRunner is the old name of the app. }

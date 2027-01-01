@@ -3,8 +3,14 @@ function Remove-BloodRunner([string]$dir, $shell) {
   $isOld = $old -ne $dir -and (Test-Path -LiteralPath (Join-Path $old 'BloodRunner.exe')) -and (Test-Path -LiteralPath (Join-Path $old 'resources\app'))
   $places = if ($isOld) { @($old, $dir) } else { @($dir) }
   if ($isOld) {
-    Get-Process BloodRunner, blood-engine -ErrorAction SilentlyContinue | Where-Object { $_.Path -and $_.Path.StartsWith("$old\", [StringComparison]::OrdinalIgnoreCase) } | Stop-Process -Force -ErrorAction SilentlyContinue
-    Start-Sleep -Seconds 1
+    $running = Get-Process BloodRunner, blood-engine -ErrorAction SilentlyContinue | Where-Object { $_.Path -and $_.Path.StartsWith("$old\", [StringComparison]::OrdinalIgnoreCase) }
+    if ($running) {
+      Write-Host '  Closing the running BloodRunner...'
+      $running | ForEach-Object { $_.CloseMainWindow() | Out-Null }
+      Start-Sleep -Seconds 3
+      $running | Where-Object { -not $_.HasExited } | Stop-Process -Force -ErrorAction SilentlyContinue
+      Start-Sleep -Seconds 1
+    }
     Get-ChildItem -LiteralPath $old -Force | Where-Object { $_.Name -ne 'models' } | Remove-Item -Recurse -Force -ErrorAction SilentlyContinue
     if (-not (Get-ChildItem -LiteralPath $old -Force)) { Remove-Item -LiteralPath $old -Force -ErrorAction SilentlyContinue }
   }
