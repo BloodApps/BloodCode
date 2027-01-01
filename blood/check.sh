@@ -8,6 +8,8 @@ PATH="$(./setup.sh):$PATH"
 # On Linux ui.sh made a wrapper that knows where wgpu-native is.
 if [ -x build/cc/clang ]; then export BLOOD_CC="$PWD/build/cc/clang"; fi
 
+# The workspace first: the checks of the single files below then reuse its results, which is much faster.
+blood check
 # Blood silently skips files outside the packages in `members`, unless they are named.
 for file in $(find . -path ./build -prune -o -name '*.blood' ! -name package.blood ! -name workspace.blood -print); do
   blood check "${file#./}" >/dev/null || { echo "blood/${file#./} has an error or is in no package of workspace.blood" >&2; exit 1; }
@@ -20,7 +22,6 @@ done
 if grep -rl --include='*.blood' --exclude-dir=build --exclude-dir=vulkan 'std\.Unsafe' .; then
   echo "Only blood/vulkan may use std.Unsafe" >&2; exit 1
 fi
-blood check
 # Only our packages: ui is checked by its own project.
 ours=$(sed '/^ *\/\//d' workspace.blood | tr -d '\r\n' | sed 's/.*members: *\[\([^]]*\)\].*/\1/' | tr ',' '\n' | tr -d ' "' | grep -v '^build/deps/' | tr '\n' ' ')
 [ -n "$ours" ] || { echo "Cannot read our packages from workspace.blood" >&2; exit 1; }

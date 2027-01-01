@@ -50,7 +50,23 @@ jobs:
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v7
+      # Everything the engine is built from is in engine/, apart from the compiler and glslang. With all
+      # of them unchanged, the engine that passed its tests before is used again. The cache is only
+      # written when the whole job succeeds.
+      - name: Versions for the cache key
+        id: versions
+        shell: bash
+        run: echo "rustc=$(rustc -vV | git hash-object --stdin)" >> "$GITHUB_OUTPUT"
+      - name: Cached engine
+        id: engine
+        uses: actions/cache@v6
+        with:
+          path: |
+            engine/target/debug/blood-engine
+            engine/target/debug/blood-engine.exe
+          key: engine-${{ matrix.os }}-${{ steps.versions.outputs.rustc }}-${{ matrix.sha256 }}-${{ hashFiles('engine/**') }}
       - name: glslang
+        if: steps.engine.outputs.cache-hit != 'true'
         shell: bash
         run: |
           file="$RUNNER_TEMP/${{ matrix.asset }}"
@@ -66,6 +82,7 @@ jobs:
           if [ "$RUNNER_OS" = Windows ]; then dir=$(cygpath -m "$dir"); fi
           echo "BLOOD_GLSLANG=$dir/${{ matrix.bin }}" >> "$GITHUB_ENV"
       - name: Build
+        if: steps.engine.outputs.cache-hit != 'true'
         working-directory: engine
         run: cargo build --locked
       - name: Keep the engine for the blood job
@@ -78,6 +95,7 @@ jobs:
           if-no-files-found: error
           retention-days: 1
       - name: Test
+        if: steps.engine.outputs.cache-hit != 'true'
         working-directory: engine
         run: cargo test --locked
 
