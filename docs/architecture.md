@@ -31,7 +31,7 @@ BloodCode has two programs and one command:
 | `app/test/` | Tests for `bloodcode`, the control socket, the opencode config and parts of the window |
 | `engine/src/` | The engine |
 | `engine/shaders/` | Vulkan compute shaders, compiled by `engine/build.rs` |
-| `scripts/` | Packaging for each system, the 3D models of the website (`site-3d/`) and the progress of the rewrite that the website shows |
+| `scripts/` | Packaging for each system and the progress of the rewrite that the website shows |
 | `install.*`, `uninstall*` | Installers and uninstallers |
 | `assets/` | Pictures for the README and the docs |
 | `site/` | The website, https://bloodcode.bloodapps.org/. Cloudflare puts it online with `wrangler.jsonc`. `theme.css`, `style.css`, `site.js`, `blood.js` and `bloody/` are the same as on bloodapps.org, so change them in both repositories |

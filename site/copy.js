@@ -5,8 +5,7 @@ if (navigator.clipboard) {
     box.className = 'code';
     const button = document.createElement('button');
     button.type = 'button';
-    button.className = 'bleeds';
-    const word = new Text('Copy'); // The button also holds the picture of its blood, see buttons.js.
+    const word = new Text('Copy');
     button.append(word);
     const label = pre.getAttribute('aria-label') || document.getElementById(pre.getAttribute('aria-labelledby'))?.textContent;
     const say = document.createElement('span');
