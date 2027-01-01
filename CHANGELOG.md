@@ -20,6 +20,7 @@ The first BloodCode release will be 0.4.0. It is based on LocalMaxxer 0.3.0.
 ### Changed
 
 - The website is at bloodcode.bloodapps.org. The old address forwards there.
+- The website is also in German, and it has the same menu and footer as the other websites of BloodApps.
 - The website has a new, calm look, light and dark, with Bloody, our mascot.
 - **Breaking:** BloodRunner is now called BloodCode, and the command `bloodrunner` is now `bloodcode`. Settings, chats and models of BloodRunner move to the new folders at the first start, and the installers replace the old app. `blood-engine` and the `BLOOD_*` variables keep their names.
 - The default permission mode is now **Ask first**: the AI asks before it edits files or runs commands. If you have chosen a mode before, it stays.

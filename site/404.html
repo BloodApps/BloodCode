@@ -5,19 +5,33 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Page not found | BloodCode</title>
 <meta name="robots" content="noindex">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'self' 'unsafe-inline'; script-src 'self'; font-src 'self'; img-src 'self' data:; connect-src __CONNECT__; base-uri 'none'; form-action 'none'">
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="/theme.css">
+<link rel="stylesheet" href="/shell.css">
 <link rel="stylesheet" href="/style.css">
+<script src="/blood-in.js"></script>
+<script src="/shell.js" defer></script>
+<script src="/bloody/bloody.js" defer></script>
+<script src="/bloody/liquid.js" defer></script>
+<script src="/bloody/bloody-web.js" defer></script>
+<script src="/blood-logos.js" defer></script>
+<script src="/blood.js" type="module"></script>
 </head>
 <body>
-<main class="col lost">
-  <div class="bloody" data-bloody="hero" data-mood="sad" data-bloody-still aria-hidden="true"></div>
-  <h1>Nothing here</h1>
-  <p>This page does not exist, or it has moved.</p>
-  <p class="actions"><a class="btn main" href="/">Go to BloodCode</a></p>
-</main>
-<script defer src="/bloody/bloody.js"></script>
-<script defer src="/bloody/liquid.js"></script>
-<script defer src="/bloody/bloody-web.js"></script>
+<!-- skip -->
+<div class="shell">
+  <!-- menu -->
+  <div class="page">
+    <main id="main" class="col lost" tabindex="-1">
+      <div class="bloody" data-bloody="hero" data-mood="sad" data-bloody-still aria-hidden="true"></div>
+      <h1>Nothing here</h1>
+      <p>This page does not exist, or it has moved.</p>
+      <p lang="de">Diese Seite gibt es nicht, oder sie ist umgezogen.</p>
+      <p class="actions"><a class="btn main" href="/">Go to BloodCode</a> <a class="btn" href="/de/" hreflang="de" lang="de">Zu BloodCode</a></p>
+    </main>
+    <!-- footer -->
+  </div>
+</div>
 </body>
 </html>

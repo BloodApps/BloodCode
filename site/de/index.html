@@ -1,0 +1,307 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>BloodCode: große KI-Modelle auf deinem eigenen PC</title>
+<meta name="description" content="BloodCode ist eine Open-Source-Desktop-App, die große Mixture-of-Experts-Modelle wie Qwen 4 und DeepSeek auf gewöhnlichen PCs ausführt.">
+<meta name="theme-color" content="#f6f7f8" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#161718" media="(prefers-color-scheme: dark)">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'self' 'unsafe-inline'; script-src 'self'; font-src 'self'; img-src 'self' data:; connect-src __CONNECT__; base-uri 'none'; form-action 'none'">
+<link rel="canonical" href="https://bloodcode.bloodapps.org/de/">
+<link rel="alternate" hreflang="en" href="https://bloodcode.bloodapps.org/">
+<link rel="alternate" hreflang="de" href="https://bloodcode.bloodapps.org/de/">
+<link rel="icon" href="/favicon-96.png" type="image/png" sizes="96x96">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="/img/touch-icon.png">
+<link rel="preload" href="/fonts/anybody-wide.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="/theme.css">
+<link rel="stylesheet" href="/shell.css">
+<link rel="stylesheet" href="/style.css">
+<link rel="stylesheet" href="/code.css">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="BloodCode">
+<meta property="og:title" content="BloodCode: große KI-Modelle auf deinem eigenen PC">
+<meta property="og:description" content="Eine Open-Source-Desktop-App für große Mixture-of-Experts-Modelle, mit lokaler API und Befehlszeile.">
+<meta property="og:url" content="https://bloodcode.bloodapps.org/de/">
+<meta property="og:image" content="https://bloodcode.bloodapps.org/img/og.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Bloody, ein runder roter Blutstropfen mit dunklem Visier, neben den englischen Worten: Run large AI models on the PC you have.">
+<meta name="twitter:card" content="summary_large_image">
+<script src="/blood-in.js"></script>
+<script src="/shell.js" defer></script>
+<script src="/bloody/bloody.js" defer></script>
+<script src="/bloody/liquid.js" defer></script>
+<script src="/bloody/bloody-web.js" defer></script>
+<script src="/blood-logos.js" defer></script>
+<script src="/blood.js" type="module"></script>
+<script src="/page.js" defer></script>
+<script src="/copy.js" defer></script>
+<script src="/code.js" defer></script>
+<script src="/picker.js" defer></script>
+<script src="/checklist.js" defer></script>
+</head>
+<body>
+<!-- skip -->
+<div class="shell">
+  <!-- menu -->
+  <div class="page">
+    <nav class="toc" aria-label="Auf dieser Seite">
+      <a class="long" href="#top" aria-current="true">Start</a>
+      <a href="#how">So geht es</a>
+      <a class="long" href="#does">Was es kann</a>
+      <a href="#pc">Dein PC</a>
+      <a class="long" href="#blood">In Blood gebaut</a>
+      <a class="long" href="#api">Bloodline</a>
+      <a href="#build">Bauen</a>
+      <a href="#questions">Fragen</a>
+      <a class="long" href="#contribute">Mitmachen</a>
+    </nav>
+    <main id="main" tabindex="-1">
+      <section class="hero col" id="top">
+        <div>
+          <h1><span class="l1">Große </span><span class="l2">KI-Modelle </span><span class="l3">auf deinem </span><span class="l4">eigenen PC</span></h1>
+          <p>BloodCode ist eine Open-Source-Desktop-App für Mixture-of-Experts-Modelle wie Qwen 4 und DeepSeek. Das Modell läuft auf deinem eigenen Rechner.</p>
+          <p class="actions"><a class="btn main" href="https://github.com/BloodApps/BloodCode" data-bloody-react="happy">Auf GitHub ansehen</a> <a class="btn" href="#contribute" data-bloody-react="love">Mitmachen</a></p>
+          <p class="status">Es gibt noch kein Release. Vorerst <a href="#build">baust du es aus dem Quelltext</a>.</p>
+        </div>
+        <div class="bloody b-hero" data-bloody="hero" data-mood="happy" aria-hidden="true"></div>
+      </section>
+      <a class="col panel strip" href="#blood" data-bloody-react="determined"><b>Als Nächstes schreiben wir es in Blood neu</b><span class="bar" aria-hidden="true"><i data-rewrite-bar style="width:5%"></i></span><span><span data-rewrite>5 %</span> sind fertig</span></a>
+
+      <section class="col" id="how">
+        <div class="head"><div><h2>35 Milliarden Parameter auf einer 8-GB-Karte</h2><p class="sub">Qwen 4 besteht aus 10.240 kleinen Teilen, den Experten. Jedes Token braucht nur wenige davon. BloodCode legt jeden Experten dorthin, wo dein PC ihn am besten rechnen kann.</p></div><div class="bloody b-apps" data-bloody="how" data-mood="think" aria-hidden="true"></div></div>
+        <div class="panel tiers">
+          <div><h3>Grafikkarte</h3><p>Hält die Experten, die dein Chat am häufigsten braucht. Die Auswahl passt sich jedem Gespräch an.</p><div class="experts" data-all="96" data-lit="5" aria-hidden="true"></div></div>
+          <div><h3>Prozessor und RAM</h3><p>Rechnen die anderen Experten, während die Grafikkarte arbeitet.</p><div class="experts" data-all="120" data-lit="3" aria-hidden="true"></div></div>
+          <div><h3>SSD</h3><p>Hält, was nicht in den Speicher passt. DeepSeek lädt beim Schreiben Experten von hier nach.</p><div class="experts" data-all="40" data-lit="0" aria-hidden="true"></div></div>
+        </div>
+        <p class="note dots-note" hidden>Die Punkte sind die 256 Experten einer Schicht. Qwen 4 hat 40 Schichten, und jedes Token nutzt in jeder davon 8 Experten. Wie viele Experten wo liegen, ist ein Beispiel. Es hängt vom Modell und von deinem Speicher ab.</p>
+        <p>Die Engine ist in Rust und Vulkan geschrieben. Sie braucht kein CUDA, kein ROCm und kein Python. <a href="https://github.com/BloodApps/BloodCode/blob/main/docs/how-it-works.md">So funktioniert es im Detail (Englisch)</a></p>
+      </section>
+
+      <section class="col" id="does">
+        <div class="head"><div><h2>Was es kann</h2><p class="sub">Chat, Bilder, Videos und Arbeit an deinen Dateien, alles aus einem Fenster.</p></div><div class="bloody b-join" data-bloody="does" data-mood="curious" aria-hidden="true"></div></div>
+        <a class="shot on-light" href="/img/agent-light.webp"><img src="/img/agent-light.webp" width="1920" height="1200" loading="lazy" alt="Entwurf: BloodCode ergänzt ein kleines Programm um eine Option. Der Chat zeigt den Plan, ein Feld die geänderten Zeilen, und Bloody sagt: Ich schreibe jetzt den Test."></a>
+        <a class="shot on-dark" href="/img/agent-dark.webp"><img src="/img/agent-dark.webp" width="1920" height="1200" loading="lazy" alt="Entwurf: BloodCode ergänzt ein kleines Programm um eine Option. Der Chat zeigt den Plan, ein Feld die geänderten Zeilen, und Bloody sagt: Ich schreibe jetzt den Test."></a>
+        <p class="note">Eine Vorschau auf das kommende Design mit Beispielinhalten. Die App, die du heute bauen kannst, sieht noch anders aus.</p>
+        <ul class="two features">
+          <li class="panel feature"><svg class="art" viewBox="0 0 280 160" aria-hidden="true"><rect class="p" x="58" y="38" width="132" height="58" rx="18"/><path class="q" d="M84 67h56"/><path class="r j" d="M150 70l58 24-25 9-10 25z"/></svg><div><h3>PC Runner arbeitet in deinen Apps</h3><p>Sag Qwen 4, was du möchtest, getippt oder gesprochen. Es öffnet Apps, klickt und tippt, während du zusiehst.</p><p>Es macht keine Bildschirmfotos. Die Engine liest das Fenster als Liste von Knöpfen, Feldern und Text, und Qwen 4 wählt daraus den nächsten Schritt. Mit Esc hältst du es jederzeit an.</p></div></li>
+          <li class="panel feature"><svg class="art" viewBox="0 0 280 160" aria-hidden="true"><path class="l" d="M118 46h98M118 80h98M118 114h60"/><g class="tick"><circle class="r" cx="80" cy="46" r="13"/><circle class="r" cx="80" cy="80" r="13"/><path d="M74 46l4 4 8-8M74 80l4 4 8-8"/></g><circle class="l dash" cx="80" cy="114" r="12"/></svg><div><h3>Ein Agent, der die Aufgabe fertig macht</h3><p>Schalte die Werkzeuge ein und wähle einen Ordner. Das Modell liest und schreibt Dateien, führt Befehle aus, sucht im Web und bedient einen Browser. Schlägt ein Test fehl, liest es den Fehler und versucht es noch einmal.</p><p>Standardmäßig fragt er nicht nach. Wähle Ask first, wenn du jede Änderung bestätigen willst.</p></div></li>
+          <li class="panel feature"><svg class="art" viewBox="0 0 280 160" aria-hidden="true"><path class="p" d="M76 26h128a18 18 0 0 1 18 18v64a18 18 0 0 1-18 18h-94l-22 18v-18H76a18 18 0 0 1-18-18V44a18 18 0 0 1 18-18z"/><circle class="r" cx="178" cy="56" r="11"/><path class="r" d="M70 112l40-50 24 28 14-16 62 38a10 10 0 0 1-8 4H78a10 10 0 0 1-8-4z"/></svg><div><h3>Bilder, mit denen du reden kannst</h3><p>Beschreibe ein Bild, und Qwen-Image-2.1 Turbo zeichnet es auf deiner Grafikkarte. Dann sag, was anders sein soll. BloodCode bleibt nah am letzten Bild oder fängt neu an, wenn du einen neuen Versuch willst.</p><p>Bilder können quadratisch, breit oder hoch sein.</p></div></li>
+          <li class="panel feature"><svg class="art" viewBox="0 0 280 160" aria-hidden="true"><path class="l" d="M92 32c-20 0-16 18-16 28s-4 16-14 20c10 4 14 10 14 20s-4 28 16 28M188 32c20 0 16 18 16 28s4 16 14 20c-10 4-14 10-14 20s4 28-16 28"/><path class="r j" d="M122 56l44 24-44 24z"/></svg><div><h3>Videos als Code</h3><p>Beschreibe ein Video von bis zu 5 Minuten. Qwen 4 schreibt es als Programm, und die App zeichnet jedes Einzelbild. Sie fügt Musik, Geräusche und eine Erzählstimme hinzu und speichert eine MP4-Datei.</p><p>Du änderst es, indem du darum bittest, zum Beispiel um Zeitlupe oder ein kürzeres Ende.</p></div></li>
+          <li class="panel pulse"><svg class="beat" viewBox="0 -14 900 130" preserveAspectRatio="xMinYMid slice" aria-hidden="true"><path class="l" pathLength="100" d="M0 70H170l16-14 16 14h20l10 12 22-74 24 96 14-34h22l20-18 22 18H560l16-14 16 14h20l10 12 22-74 24 96 14-34h22l20-18 22 18H900"/><path class="r" pathLength="100" d="M0 70H170l16-14 16 14h20l10 12 22-74 24 96 14-34h22l20-18 22 18H560l16-14 16 14h20l10 12 22-74 24 96 14-34h22l20-18 22 18H900"/></svg><div class="two"><div><h3>Ein Pulse erledigt deine Aufgaben pünktlich</h3><p>Gib BloodCode einen Auftrag und einen Zeitplan. Es recherchiert, schreibt oder erstellt ein Bild oder Video, solange die App läuft.</p></div><ul class="beats"><li><b>Werktags um 8:00</b> Fasse die neuen Dateien in meinem Download-Ordner zusammen</li><li><b>Jeden Tag um 18:00</b> Schreibe aus den Notizen von heute ein Änderungsprotokoll</li></ul></div></li>
+        </ul>
+        <div class="panel"><dl class="rules">
+          <div><dt>Chat</dt><dd>Häng Dokumente und Code an, bestimme, wie lange das Modell nachdenkt, und sieh bei jeder Antwort das Tempo.</dd></div>
+          <div><dt>Skills</dt><dd>Schreib in eine Textdatei, wie etwas gemacht werden soll, und schalte sie in den Chats ein, die sie brauchen.</dd></div>
+          <div><dt>Diktieren</dt><dd>Sprich, statt zu tippen. Whisper macht aus deiner Stimme Text, direkt auf deinem Rechner.</dd></div>
+          <div><dt>Eigene Modelldateien</dt><dd>Importiere eine Qwen-4-GGUF-Datei, die schon auf deiner Festplatte liegt. Das ist neu und noch nicht vollständig getestet.</dd></div>
+        </dl></div>
+        <p class="after"><a href="https://github.com/BloodApps/BloodCode/blob/main/docs/features.md">Alle Funktionen ansehen (Englisch)</a></p>
+      </section>
+
+      <section class="col" id="pc">
+        <div class="head"><div><h2>Was dein PC schafft</h2><p class="sub">Wähle, was du hast, und sieh, welches Modell und welches Tempo du erwarten kannst.</p></div><div class="bloody b-apps" data-bloody="pc" data-mood="determined" aria-hidden="true"></div></div>
+        <div class="panel pc">
+          <form class="picker" hidden>
+            <fieldset><legend>Arbeitsspeicher (RAM)</legend><div class="choices seg"></div></fieldset>
+            <label>Grafikkarte oder Mac <select id="card"></select></label>
+          </form>
+          <div class="result" aria-live="polite" hidden></div>
+          <canvas class="flow" aria-hidden="true" hidden></canvas>
+        </div>
+        <p class="note flow-note" hidden>Jeder Punkt ist ein Token. In einer Sekunde ziehen so viele Punkte vorbei, wie das Modell Token schreibt.</p>
+        <p>DeepSeek V4.1 Flash läuft unter Windows und Linux mit 16 GB RAM, einer Grafikkarte mit 8 GB und einem NVMe-Laufwerk mit 236 GB freiem Platz. LocalMaxxer hat 15 bis 20 Token pro Sekunde gemessen, in der Spitze 30.</p>
+        <p class="note">BloodCode baut auf LocalMaxxer 0.3.0 auf, und alle Geschwindigkeiten stammen aus diesem Projekt. Wir haben sie nicht neu gemessen. Getestet wurden nur die RTX 3060 und die RX 6600 mit 8 GB und der Mac mini M4 mit 16 GB.</p>
+        <details class="panel tables">
+        <summary>Alle Modelle und Geschwindigkeiten als Tabellen</summary>
+        <div class="scroll"><table class="by-memory">
+          <caption>Welches Modell zu deinem Speicher passt</caption>
+          <thead><tr><th scope="col">Speicher</th><th scope="col">Modell</th><th scope="col">Download</th></tr></thead>
+          <tbody>
+            <tr><th scope="row">8 GB</th><td>LFM2.5 8B-A1B</td><td>5,2 GB</td></tr>
+            <tr><th scope="row">16 GB</th><td>Qwen 4 Compact 2-bit</td><td>23,4 GB</td></tr>
+            <tr><th scope="row">24 GB</th><td>Qwen 4 Standard 4-bit</td><td>32,9 GB</td></tr>
+            <tr><th scope="row">32 GB</th><td>Qwen 4 Standard 4-bit oder High 5-bit</td><td>32,9 oder 42,4 GB</td></tr>
+            <tr><th scope="row">64 GB</th><td>Qwen 4, jede Version bis 8-bit</td><td>23,4 bis 49 GB</td></tr>
+          </tbody>
+        </table></div>
+        <div class="scroll"><table class="by-card" data-group="Windows und Linux">
+          <caption>Qwen 4 unter Windows und Linux</caption>
+          <thead><tr><th scope="col">Grafikkarte</th><th scope="col">Token pro Sekunde</th><th scope="col">Herkunft</th></tr></thead>
+          <tbody>
+            <tr><th scope="row">NVIDIA RTX 3060, 8 GB</th><td>100</td><td>Getestet</td></tr>
+            <tr><th scope="row">AMD RX 6600, 8 GB</th><td>100</td><td>Getestet</td></tr>
+            <tr><th scope="row">NVIDIA RTX 4060, 8 GB</th><td>115</td><td>Schätzung</td></tr>
+            <tr><th scope="row">AMD RX 7600, 8 GB</th><td>120</td><td>Schätzung</td></tr>
+            <tr><th scope="row">NVIDIA RTX 3060, 12 GB</th><td>150</td><td>Schätzung</td></tr>
+            <tr><th scope="row">NVIDIA RTX 5060 Ti, 16 GB</th><td>185</td><td>Schätzung</td></tr>
+            <tr><th scope="row">AMD RX 7800 XT, 16 GB</th><td>260</td><td>Schätzung</td></tr>
+            <tr><th scope="row">NVIDIA RTX 5070 Ti, 16 GB</th><td>375</td><td>Schätzung</td></tr>
+            <tr><th scope="row">NVIDIA RTX 3090, 24 GB</th><td>390</td><td>Schätzung</td></tr>
+            <tr><th scope="row">AMD RX 7900 XTX, 24 GB</th><td>400</td><td>Schätzung</td></tr>
+            <tr><th scope="row">NVIDIA RTX 4090, 24 GB</th><td>420</td><td>Schätzung</td></tr>
+            <tr><th scope="row">NVIDIA RTX 5090, 32 GB</th><td>745</td><td>Schätzung</td></tr>
+          </tbody>
+        </table></div>
+        <div class="scroll"><table class="by-card" data-group="Mac">
+          <caption>Qwen 4 auf einem Mac</caption>
+          <thead><tr><th scope="col">Chip</th><th scope="col">Token pro Sekunde</th><th scope="col">Herkunft</th></tr></thead>
+          <tbody>
+            <tr><th scope="row">M1</th><td>23</td><td>Schätzung</td></tr>
+            <tr><th scope="row">M2 oder M3</th><td>33</td><td>Schätzung</td></tr>
+            <tr data-memory="16 GB"><th scope="row">M4</th><td>40</td><td>Getestet</td></tr>
+            <tr><th scope="row">M5 oder M3 Pro</th><td>50</td><td>Schätzung</td></tr>
+            <tr><th scope="row">M1 Pro oder M2 Pro</th><td>65</td><td>Schätzung</td></tr>
+            <tr><th scope="row">M4 Pro</th><td>90</td><td>Schätzung</td></tr>
+            <tr><th scope="row">M5 Pro</th><td>100</td><td>Schätzung</td></tr>
+            <tr><th scope="row">M1 Max oder M2 Max</th><td>135</td><td>Schätzung</td></tr>
+            <tr><th scope="row">M4 Max</th><td>180</td><td>Schätzung</td></tr>
+            <tr><th scope="row">M5 Max</th><td>205</td><td>Schätzung</td></tr>
+            <tr><th scope="row">M1, M2 oder M3 Ultra</th><td>265</td><td>Schätzung</td></tr>
+          </tbody>
+        </table></div>
+        <p class="note">LFM2.5 schreibt auf einer Grafikkarte mit 8 GB 150 Token pro Sekunde. Für andere Hardware nennt LocalMaxxer keine Zahl.</p>
+      </details>
+        <p class="links"><a href="https://github.com/BloodApps/BloodCode/blob/main/docs/models.md">Mehr über die Modelle (Englisch)</a> <a href="https://github.com/BloodApps/BloodCode/blob/main/docs/how-it-works.md#how-to-make-it-faster">So wird es schneller (Englisch)</a></p>
+        <a class="shot on-light" href="/img/blood-bank-light.webp"><img src="/img/blood-bank-light.webp" width="1920" height="1200" loading="lazy" alt="Entwurf: Die Blutbank listet die Modelle mit ihrer Größe. Eines ist in Gebrauch, und Bloody zeigt, wie weit ein Download ist."></a>
+        <a class="shot on-dark" href="/img/blood-bank-dark.webp"><img src="/img/blood-bank-dark.webp" width="1920" height="1200" loading="lazy" alt="Entwurf: Die Blutbank listet die Modelle mit ihrer Größe. Eines ist in Gebrauch, und Bloody zeigt, wie weit ein Download ist."></a>
+        <p class="note">Die Blutbank, in der du deine Modelle wählen wirst. Auch eine Vorschau auf das kommende Design.</p>
+      </section>
+
+      <section class="col" id="blood">
+        <div class="head"><div><h2>Als Nächstes: BloodCode in Blood</h2><p class="sub">Alle Apps von BloodApps sollen in Blood geschrieben werden, einer Programmiersprache mit passendem Namen. BloodCode begann in TypeScript und Rust, deshalb wollen wir es Stück für Stück neu schreiben.</p></div><div class="bloody b-join" data-bloody="blood" data-mood="love" aria-hidden="true"></div></div>
+        <div class="panel pad done"><!-- rewrite: written by scripts/rewrite-progress.mjs -->
+      <div class="rewrite">
+        <h3 id="rewrite-title">Wie weit die Neufassung ist</h3>
+        <p class="share">5 %</p>
+        <div class="tube" role="progressbar" aria-labelledby="rewrite-title" aria-valuemin="0" aria-valuemax="40" aria-valuenow="2" aria-valuetext="5 %, 2 von 40 Aufgaben" style="--done: 5%; --all: 40"><i></i></div>
+        <p>2 von 40 Aufgaben sind erledigt. Die Zahl folgt <a href="https://github.com/BloodApps/BloodCode/issues/21">dem Plan auf GitHub</a>.</p>
+      </div>
+      <!-- /rewrite --></div>
+        <div class="two try-it">
+          <div>
+            <p>Blood wird zu Maschinencode übersetzt. Es prüft den Umgang mit dem Speicher, bevor das Programm läuft, und braucht keinen Garbage Collector. Jede Funktion führt auf, welche Dienste sie nutzt, etwa Dateien oder die Uhr, sodass ein Test sie ersetzen kann.</p>
+            <p>Außerdem hat es eine eigene Bibliothek für Fenster, Knöpfe und Text, gezeichnet von der Grafikkarte. Der Code hier ist ein Ausschnitt aus <a href="https://github.com/anomalyco/blood/blob/dev/pkg/ui/examples/checklist.blood">einem Beispiel von Blood</a>. Das Fenster ist ein Nachbau für diese Seite, der sich wie das echte verhält.<span class="try"></span></p>
+            <p class="actions"><a class="btn main" href="https://blood-lang.org/" data-bloody-react="love">Website von Blood</a> <a class="btn" href="https://github.com/anomalyco/blood">Blood auf GitHub</a></p>
+          </div>
+          <div class="window" lang="en" role="group" aria-labelledby="window-title" style="--ready: 0.75">
+            <div class="titlebar" aria-hidden="true">Release checklist<svg viewBox="0 0 60 12" width="60" height="12"><path d="M1 6h10M25.500 1.500h9v9h-9zM49.500 1.500l9 9m0-9l-9 9"/></svg></div>
+            <div class="inside-window">
+              <p class="count"><b id="window-title">Release checklist</b><output>3 of 4</output></p>
+              <div class="ready" aria-hidden="true"><i></i></div>
+              <ul>
+                <li><label>Tests pass<input type="checkbox" role="switch" checked disabled></label></li>
+                <li><label>Changelog written<input type="checkbox" role="switch" checked disabled></label></li>
+                <li><label>Version updated<input type="checkbox" role="switch" checked disabled></label></li>
+                <li><label>Docs reviewed<input type="checkbox" role="switch" disabled></label></li>
+              </ul>
+              <button type="button" disabled><span>Publish</span></button>
+            </div>
+          </div>
+        </div>
+        <div class="example wide"><pre class="excerpt"><code><span style="--i:0">v.row(<q>"head"</q>, ui.Box { align: .Center }) { <i>mut</i> v =&gt;
+</span><span style="--i:1">v.text(<q>"title"</q>, <q>"Release checklist"</q>, title)
+</span><span style="--i:1">v.space()
+</span><span style="--i:1">v.text(<q>"count"</q>, <q>"${done} of 4"</q>, muted)
+</span><span style="--i:0">}
+</span><span style="--i:0">ui.kit.progress_bar(<i>mut</i> v, <q>"bar"</q>, progress, 0.0, .Dark)
+</span><span style="--i:0">
+</span><span style="--i:0"><i>for</i> i <i>in</i> 0..4u64 {
+</span><span style="--i:1">ui.kit.switch(<i>mut</i> v, ITEMS[i], ITEMS[i], s.done[i], .Toggle(i), .Dark)
+</span><span style="--i:0">}
+</span><span style="--i:0">ui.kit.button(<i>mut</i> v, <q>"publish"</q>, label, btn, .Dark, .Publish)
+</span></code></pre></div>
+        <div class="panel plan-box"><div class="scroll"><table class="plan">
+        <caption class="sr">Sprachen von BloodCode heute und im Plan</caption>
+        <thead><tr><th scope="col">Teil</th><th scope="col">Heute</th><th scope="col">Geplant</th></tr></thead>
+        <tbody>
+          <tr><th scope="row">App</th><td>TypeScript</td><td>Blood</td></tr>
+          <tr><th scope="row">Engine</th><td>Rust</td><td>Blood</td></tr>
+          <tr><th scope="row">Programme für die Grafikkarte</th><td>GLSL</td><td>GLSL</td></tr>
+        </tbody>
+      </table></div></div>
+        <p class="after">Noch ist kein Teil der App in Blood geschrieben. Blood stammt von einem anderen Team und ist noch eine frühe Testversion. Es läuft unter Linux und auf Macs mit Apple Silicon, die Unterstützung für Windows ist experimentell. Die jetzige App bleibt, während wir an der neuen arbeiten.</p>
+      </section>
+
+      <section class="col" id="api">
+        <div class="head"><div><h2>Bloodline: die lokale API</h2><p class="sub">Die Bloodline verbindet andere Programme mit deinen Modellen. Sie nutzen sie über eine OpenAI-kompatible Adresse.</p></div><div class="bloody b-apps" data-bloody="api" data-mood="listen" aria-hidden="true"></div></div>
+        <div class="two api">
+          <div>
+            <p>Starte sie in den Einstellungen oder mit <code>bloodcode</code>, der Befehlszeile von BloodCode. Ist das Modell noch nicht heruntergeladen, fragt <code>bloodcode</code> vorher nach.</p>
+            <p>Die API ist nur auf deinem eigenen Rechner erreichbar und hat kein Passwort. Sie lädt ihre eigene Kopie des Modells.</p>
+            <p class="links"><a href="https://github.com/BloodApps/BloodCode/blob/main/docs/local-api.md">Anleitung zur lokalen API (Englisch)</a> <a href="https://github.com/BloodApps/BloodCode/blob/main/docs/cli.md">Alle bloodcode-Befehle (Englisch)</a></p>
+          </div>
+          <div class="example">
+            <h3 id="c1">API starten</h3>
+            <pre aria-labelledby="c1"><code><span style="--i:0">bloodcode launch --model qwen4-35b-a3b --context 32k</span></code></pre>
+            <h3 id="c2">Eine Nachricht senden</h3>
+            <pre aria-labelledby="c2"><code><span style="--i:0">curl http://127.0.0.1:8787/v1/chat/completions \
+</span><span style="--i:1">-H "Content-Type: application/json" \
+</span><span style="--i:1">-d '{
+</span><span style="--i:2">"model": "qwen4-35b-a3b",
+</span><span style="--i:2">"messages": [
+</span><span style="--i:3">{"role": "user", "content": "Hello"}
+</span><span style="--i:2">]
+</span><span style="--i:1">}'
+</span></code></pre>
+            <p class="note">8787 ist der Standardport. <code>bloodcode launch --status</code> zeigt die benutzte Adresse.</p>
+          </div>
+        </div>
+      </section>
+
+      <section class="col" id="private">
+        <h2>Deine Chats bleiben auf deinem PC</h2><p class="sub">Es gibt kein Konto, kein Abo und keine Cloud. Ist ein Modell heruntergeladen, kannst du ohne Internet chatten.</p>
+        <div class="two gap">
+          <div class="panel pad"><h3>Bleibt auf deinem Rechner</h3><ul><li>Deine Chats, Dateien und Pulses</li><li>Deine Stimme, die Whisper auf deinem PC in Text verwandelt</li><li>Deine PIN. Das Blutsiegel (App-Sperre) verschlüsselt Chats und Pulses mit AES-256-GCM</li></ul></div>
+          <div class="panel pad"><h3>Geht nur online für</h3><ul><li>Modell-Downloads und die Liste weiterer Versionen</li><li>Updates, wenn du auf den Knopf klickst</li><li>Web-Werkzeuge, die du eingeschaltet hast, und Seiten, die dir die KI baut und die etwas aus dem Netz laden</li></ul></div>
+        </div>
+        <p class="after">Das Blutsiegel ist aus, bis du eine PIN festlegst. Drei falsche PINs löschen alles, und eine vergessene PIN lässt sich nicht wiederherstellen.</p>
+      </section>
+
+      <section class="col" id="build">
+        <h2>Aus dem Quelltext bauen</h2><p class="sub">Unter Linux lädt ein Befehl den Quelltext, baut die App und installiert sie.</p>
+        <div class="example wide"><pre aria-label="Befehl zum Bauen unter Linux"><code><span style="--i:0">curl -fsSL https://github.com/BloodApps/BloodCode/raw/main/install.sh | BLOOD_FROM_SOURCE=1 sh</span></code></pre></div>
+        <p>Du brauchst <code>unzip</code> und einen C-Compiler. Das Skript holt auch Rust, Node.js und glslang, falls sie fehlen. <a href="https://github.com/BloodApps/BloodCode/blob/main/docs/building.md">Bauanleitung für alle Systeme (Englisch)</a></p>
+      </section>
+
+      <section class="col" id="questions">
+        <div class="head"><div><h2>Fragen</h2><p class="sub"><a href="https://github.com/BloodApps/BloodCode/blob/main/docs/faq.md">Mehr Fragen und Antworten (Englisch)</a></p></div><div class="bloody b-apps" data-bloody="questions" data-mood="peek" aria-hidden="true"></div></div>
+        <div class="panel questions">
+      <details><summary>Wo kann ich es herunterladen?</summary><p>Es gibt noch kein Release, du <a href="#build">baust es also aus dem Quelltext</a>. Das erste Release wird 0.4.0.</p></details>
+      <details><summary>Ist es kostenlos?</summary><p>Ja. BloodCode ist Open Source unter der MIT-Lizenz, ohne Abo und ohne Nutzungsgrenzen. Die Modelle haben eigene Lizenzen.</p></details>
+      <details><summary>Läuft es mit NVIDIA und AMD?</summary><p>Ja. Die Engine nutzt Vulkan. Du brauchst eine Karte mit mindestens 4 GB und einen Treiber mit Vulkan 1.3.</p></details>
+      <details><summary>Hilft eine größere Grafikkarte?</summary><p>Ja. BloodCode passt seinen Experten-Cache an deinen Grafikspeicher an. Mit mehr Speicher bleiben mehr Experten auf der Karte.</p></details>
+      <details><summary>Welche Macs funktionieren?</summary><p>Jeder Mac mit Apple Silicon und macOS 13 oder neuer. Intel-Macs gehen nicht, und DeepSeek läuft noch nicht auf dem Mac.</p></details>
+      <details><summary>Was ist Adrenaline?</summary><p>Ein Weg, schneller zu antworten. Ein kleines Modell rät einige Token voraus, und das große prüft sie in einem Durchgang. DeepSeek wird so viel schneller, aber weniger genau, deshalb kannst du es ausschalten.</p></details>
+      <details><summary>Was ist anders als bei Ollama und LM Studio?</summary><p>Diese Apps führen viele Modelle auf vielerlei Hardware aus. BloodCode unterstützt nur wenige und konzentriert sich auf Mixture-of-Experts-Modelle auf Grafikkarten mit wenig Speicher.</p></details>
+      <details><summary>Kann die KI meine Dateien beschädigen?</summary><p>Mit eingeschalteten Werkzeugen ja. Im Standardmodus fragt sie nicht, bevor sie Dateien ändert oder Befehle ausführt. Wähle unter dem Eingabefeld <b>Ask first</b>, um Änderungen, Befehle und Klicks auf Webseiten zu bestätigen.</p></details>
+      <details><summary>Ist BloodCode in Blood geschrieben?</summary><p>Noch nicht. Die App ist in TypeScript geschrieben, die Engine in Rust. Eine Neufassung <a href="#blood">in der Sprache Blood</a> ist geplant, wie für alle Apps von BloodApps.</p></details>
+      <details><summary>Ist es dasselbe wie LocalMaxxer?</summary><p>Nein. Es ist ein eigenständiges Projekt, das <a href="#origin">auf LocalMaxxer 0.3.0 aufbaut</a>. Du kannst beide nebeneinander installieren.</p></details>
+    </div>
+      </section>
+
+      <section class="col two">
+        <div class="panel door" id="contribute">
+          <h2>Mitmachen</h2><p>BloodCode ist die erste App von <a href="https://bloodapps.org/">BloodApps</a>, und jeder kann helfen. Zum Anfangen musst du keinen Code schreiben.</p>
+          <ul>
+            <li><a href="https://github.com/BloodApps/BloodCode/issues" data-bloody-react="surprised">Melde einen Fehler oder schlage etwas vor</a>. Nenn uns deine Grafikkarte, deinen RAM und dein System.</li>
+            <li><a href="https://github.com/BloodApps/BloodCode/blob/main/CONTRIBUTING.md" data-bloody-react="determined">Lies die Anleitung zum Mitmachen (Englisch)</a>. Sie erklärt Einrichtung, Commit-Nachrichten und Pull Requests.</li>
+            <li><a href="https://github.com/BloodApps/BloodCode/blob/main/docs/architecture.md" data-bloody-react="think">Lerne den Aufbau kennen (Englisch)</a>. Die App ist TypeScript und Electron, die Engine Rust und Vulkan.</li>
+          </ul>
+        </div>
+        <div class="panel door" id="origin">
+          <h2>Woher BloodCode kommt</h2>
+          <p>BloodCode begann als Kopie von <a href="https://github.com/LocalMaxxer/LocalMaxxer">LocalMaxxer</a> 0.3.0. Die Engine, die App und die meisten Funktionen stammen aus diesem Projekt. Danke an seinen Autor.</p>
+          <p>BloodCode ergänzt eine lokale API für andere Programme, einen Terminal-Befehl und die Unterstützung eigener Modelldateien. Es ist heute ein eigenständiges Projekt ohne Verbindung zu LocalMaxxer.</p>
+        </div>
+      </section>
+      <div class="col end"><div class="bloody b-footer" data-bloody="footer" data-mood="asleep" aria-hidden="true"></div></div>
+    </main>
+    <!-- footer -->
+  </div>
+</div>
+</body>
+</html>

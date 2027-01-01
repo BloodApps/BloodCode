@@ -17,4 +17,6 @@ for (const s of switches) {
 }
 publish.addEventListener('click', () => draw(true));
 draw();
-document.querySelector('.try').textContent = ' Turn on the last switch to try it.';
+document.querySelector('.try').textContent = document.documentElement.lang === 'de'
+  ? ' Leg den letzten Schalter um und probier es aus.'
+  : ' Turn on the last switch to try it.';

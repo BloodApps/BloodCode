@@ -17,6 +17,16 @@ env:
   GLSLANG: "16.6.0"
 
 jobs:
+  site:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+      - name: Build the website
+        run: sh site/build.sh _site
+
   app:
     runs-on: ubuntu-22.04
     steps:

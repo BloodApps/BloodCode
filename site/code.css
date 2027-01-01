@@ -1,11 +1,6 @@
-/* What only the page of BloodCode has. The rest is in style.css, which is the same as on bloodapps.org. */
+/* What only the page of BloodCode has. The rest is in style.css, and the menu and footer in shell.css from BloodTheme. */
 .l1 { font-stretch: 92%; } .l2 { font-stretch: 71.2%; } .l3 { font-stretch: 137.4%; } .l4 { font-stretch: 99.2%; }
-.mark.app { width: 34px; height: 34px; }
-.home { display: flex; align-items: center; gap: 0.6rem; margin-top: auto; padding: 0.55rem var(--space-m); border: 1px solid var(--line); border-radius: var(--radius-m); background: var(--panel); font-weight: 650; line-height: 1.2; text-decoration: none; }
-.home:hover { background: var(--raised); }
-.home .mark { width: 28px; height: 28px; }
-.home small { display: block; font-size: 0.8125rem; font-weight: 450; color: var(--side-quiet); }
-.side .end { margin-top: 0.75rem; }
+html[lang="de"] .l1 { font-stretch: 150%; } html[lang="de"] .l2 { font-stretch: 83.5%; } html[lang="de"] .l3 { font-stretch: 79%; } html[lang="de"] .l4 { font-stretch: 81%; }
 code { font: 0.9em ui-monospace, "SF Mono", Menlo, Consolas, monospace; overflow-wrap: anywhere; }
 pre code { font-size: 1em; }
 .note { font-size: 0.9375rem; color: var(--quiet); }
@@ -115,7 +110,6 @@ thead th { border: 0; font-size: 0.9375rem; font-weight: 550; color: var(--quiet
 .questions details { padding-inline: 1.75rem; border-top: 1px solid var(--line); } .questions details:first-child { border: 0; }
 .door li { padding-block: 0.8rem; border-top: 1px solid var(--line); } .door li a { font-weight: 650; }
 @media (max-width: 60rem) {
-  .home { order: 1; margin: 0 0 0 auto; padding: 0; border: 0; background: none; } .home small { display: none; } .home > span:last-child { font-size: 0.9375rem; } .home .mark { width: 24px; height: 24px; } .side .end { order: 2; }
   .tiers { grid-template-columns: minmax(0, 1fr); } .tiers > div { border-left: 0; border-top: 1px solid var(--line); } .experts { grid-template-columns: repeat(24, 1fr); }
   .tiers > div { display: block; }
 }
@@ -126,7 +120,6 @@ thead th { border: 0; font-size: 0.9375rem; font-weight: 550; color: var(--quiet
   .picker, .result { padding-inline: 1.25rem; } .tables, .questions details, .plan-box { padding-inline: 1.25rem; }
   .choices { display: flex; } .choices label { flex: 1; } .choices label span { padding: 0 0.3rem; font-size: 0.9375rem; white-space: nowrap; } fieldset, .picker > label, select { width: 100%; }
   .api, .try-it { gap: 1.5rem; } .art { height: 160px; }
-  .home > span:last-child { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); } .home { min-width: 44px; min-height: 44px; justify-content: center; } .home .mark { margin: 0; }
 }
 @media (prefers-reduced-motion: reduce) { .beat .r { animation: none; stroke-dasharray: none; } }
 @media (max-width: 23rem) { .choices label span { font-size: 0.8125rem; } .picker, .result { padding-inline: 1rem; } }

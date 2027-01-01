@@ -1,11 +1,13 @@
-// Puts the folder site/ online at https://bloodcode.bloodapps.org/. Every push to main does that through Workers Builds.
+// Puts the website online at https://bloodcode.bloodapps.org/. Every push to main does that through Workers Builds.
+// site/build.sh puts it together in _site/ from site/ and the shared parts in BloodTheme.
 // The Worker keeps its earlier name, because a new name would be a new Worker without the build.
 {
   "$schema": "https://unpkg.com/wrangler/config-schema.json",
   "name": "bloodrunner",
   "compatibility_date": "2026-12-17",
   "main": "worker.js",
-  "assets": { "directory": "./site", "binding": "ASSETS", "run_worker_first": true, "not_found_handling": "404-page" },
+  "build": { "command": "sh site/build.sh _site" },
+  "assets": { "directory": "./_site", "binding": "ASSETS", "run_worker_first": true, "not_found_handling": "404-page" },
   "previews": {},
   "routes": [
     { "pattern": "bloodcode.bloodapps.org", "custom_domain": true },
