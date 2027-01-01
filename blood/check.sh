@@ -5,6 +5,14 @@
 set -euo pipefail
 cd "$(dirname "$0")"
 PATH="$(./setup.sh):$PATH"
+# Blood unpacks the Windows build of AWS-LC, a zip file, with `tar`. In Git Bash that is GNU tar,
+# which reads no zip, so the tar of Windows itself comes first, and nothing else of its folder.
+case "$(uname -s)" in
+  MINGW* | MSYS*)
+    wintar=$(mktemp -d)
+    cp "$(cygpath -S)/tar.exe" "$wintar/"
+    PATH="$wintar:$PATH" ;;
+esac
 # On Linux ui.sh made a wrapper that knows where wgpu-native is.
 if [ -x build/cc/clang ]; then export BLOOD_CC="$PWD/build/cc/clang"; fi
 
