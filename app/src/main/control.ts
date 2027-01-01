@@ -4,11 +4,14 @@ import * as net from 'node:net';
 import * as os from 'node:os';
 import * as path from 'node:path';
 import { ApiOptions, ApiServer, isFree, taken, urlOf } from './apiServer';
+import { controlPath } from './migrate';
 import type { ApiState, ControlLink, LaunchOptions, ModelRow, OpName, Ops, Progress, SettingInfo, StatusInfo } from './controlTypes';
 import { DlState, Downloads, VARIANTS, VariantSpec } from './downloads';
 import { KNOWN_BUILDS } from './knownBuilds';
 import { LocalModel, LocalModels, officialBuilds } from './localModels';
 import { SettingSpec, Settings, SettingsStore, appVersion, defaultModelsDir, defaultWorkspace, enginePath, fixedPort, isPackaged, parseSetting, specOf, userDataDir } from './settings';
+
+export { controlPath };
 
 export interface Core {
   dir: () => string;
@@ -528,18 +531,6 @@ const MAX_CLIENTS = 32;
 const MAX_OPEN = 16;
 const HELLO_MS = 3000;
 const sleep = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
-
-/**
- * Where the owner of the files in `dir` listens. The names here and the greeting keep the old
- * name of the app, so that `bloodcode` still finds a running BloodRunner and never writes beside it.
- */
-export function controlPath(dir: string): string {
-  const at = path.resolve(dir);
-  const name = crypto.createHash('sha256').update(process.platform === 'win32' ? `${os.userInfo().username}\n${at.toLowerCase()}` : at).digest('hex').slice(0, 24);
-  if (process.platform === 'win32') return `\\\\.\\pipe\\bloodrunner-${name}`;
-  const file = path.join(at, 'control.sock');
-  return Buffer.byteLength(file) <= 100 ? file : path.join(os.tmpdir(), `bloodrunner-${process.getuid?.() ?? 0}`, `${name}.sock`);
-}
 
 function readyFolder(sock: string, dir: string): void {
   if (process.platform === 'win32') return;

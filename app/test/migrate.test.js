@@ -5,9 +5,9 @@ const os = require('node:os');
 const path = require('node:path');
 const { spawn } = require('node:child_process');
 const { test, beforeEach, afterEach } = require('node:test');
-const { moveOldFolders, moved, oldMoves } = require('../dist/main/migrate.js');
+const { leftovers, moveOldFolders, moved, oldMoves } = require('../dist/main/migrate.js');
 const { SettingsStore, defaultModelsDir, userDataDir } = require('../dist/main/settings.js');
-const { Vault } = require('../dist/main/vault.js');
+const { Vault, scheduleWipe, wipeNow } = require('../dist/main/vault.js');
 
 const linux = { skip: process.platform !== 'linux' };
 const keys = ['HOME', 'XDG_CONFIG_HOME', 'XDG_DATA_HOME', 'BLOOD_PROFILE', 'BLOOD_MODELS'];
@@ -120,9 +120,7 @@ test('nothing moves while an API server of the old app still runs', linux, async
 
 test('nothing moves while the old app is open', linux, async () => {
   oldInstall();
-  const app = path.join(root, 'bloodrunner');
-  fs.symlinkSync(process.execPath, app);
-  const kid = spawn(app, ['-e', 'setInterval(() => {}, 1000)']);
+  const kid = spawn(process.execPath, ['-e', 'setInterval(() => {}, 1000)']);
   kids.push(kid);
   await new Promise((r) => kid.once('spawn', r));
   fs.symlinkSync(`host-${kid.pid}`, path.join(at.oldData, 'SingletonLock'));
@@ -186,4 +184,120 @@ test('a download job from before the move is written again for the new folder', 
   await downloads.resume();
   downloads.release();
   assert.equal(JSON.parse(read(job)).dir, path.join(models, 'tiny', 'v1'));
+});
+
+const sleeper = async () => {
+  const kid = spawn(process.execPath, ['-e', 'setInterval(() => {}, 1000)']);
+  kids.push(kid);
+  await new Promise((r) => kid.once('spawn', r));
+  return kid;
+};
+
+test('"Bleed out" only reaches old folders that belong to this run', linux, () => {
+  oldInstall();
+  assert.deepEqual(leftovers(true).trees, [at.oldData, at.oldModels]);
+  assert.deepEqual(leftovers(false).trees, [at.oldData]);
+  process.env.BLOOD_PROFILE = path.join(root, 'profile');
+  assert.deepEqual(leftovers(true), { trees: [], keep: [] });
+});
+
+test('on macOS "Bleed out" keeps the model folder inside the old data', linux, () => {
+  const real = Object.getOwnPropertyDescriptor(process, 'platform');
+  Object.defineProperty(process, 'platform', { value: 'darwin' });
+  try {
+    const old = path.join(root, 'Library', 'Application Support', 'BloodRunner');
+    put(path.join(old, 'chats.json'), 'chats');
+    put(path.join(old, 'models', 'mine.gguf'), 'mine');
+    const { trees, keep } = leftovers(true);
+    assert.deepEqual(trees, [old]);
+    assert.deepEqual(keep, [path.join(old, 'models')]);
+    scheduleWipe({ trees, keep, files: [], empty: [] });
+    assert.equal(wipeNow(), true);
+    assert.equal(fs.existsSync(path.join(old, 'chats.json')), false);
+    assert.equal(read(path.join(old, 'models', 'mine.gguf')), 'mine');
+  } finally {
+    Object.defineProperty(process, 'platform', real);
+  }
+});
+
+test('nothing moves while a command holds the control socket', linux, async () => {
+  oldInstall();
+  const sock = path.join(at.oldData, 'control.sock');
+  const holder = spawn(process.execPath, ['-e', 'require("net").createServer().listen(process.argv[1], () => console.log("up"))', sock]);
+  kids.push(holder);
+  await new Promise((r) => holder.stdout.once('data', r));
+  moveOldFolders(true);
+  assert.equal(userDataDir(), at.oldData);
+  holder.kill('SIGKILL');
+  await new Promise((r) => holder.once('exit', r));
+  moveOldFolders(true);
+  assert.equal(userDataDir(), at.data, 'a socket file that nobody listens on does not count');
+});
+
+test('only one process moves at a time', linux, async () => {
+  oldInstall();
+  const lock = path.join(root, 'config', 'bloodcode-move.lock');
+  const other = await sleeper();
+  put(lock, String(other.pid));
+  moveOldFolders(true, 200);
+  assert.equal(userDataDir(), at.oldData);
+  other.kill('SIGKILL');
+  await new Promise((r) => other.once('exit', r));
+  moveOldFolders(true, 200);
+  assert.equal(userDataDir(), at.data, 'the lock of a process that is gone is taken over');
+  assert.equal(fs.existsSync(lock), false);
+});
+
+test('first starts at the same time do not set the moved data aside', linux, async () => {
+  oldInstall();
+  fs.mkdirSync(at.data, { recursive: true });
+  put(path.join(at.data, 'Crashpad', 'note'));
+  const run = () => new Promise((r) => spawn(process.execPath, ['-e', 'require(process.argv[1]).moveOldFolders(true)', require.resolve('../dist/main/migrate.js')], { stdio: 'inherit' }).once('exit', r));
+  assert.deepEqual(await Promise.all([run(), run(), run(), run()]), [0, 0, 0, 0]);
+  assert.equal(read(path.join(at.data, 'chats.json')), '{"chats":[]}');
+  assert.equal(read(path.join(at.models, 'qwen', 'q4', 'model.gguf')), 'weights');
+});
+
+for (const which of ['data', 'models']) {
+  test(`a folder that was set aside comes back if the ${which} cannot be moved`, linux, () => {
+    oldInstall();
+    const now = at[which];
+    put(path.join(now, which === 'data' ? 'Crashpad' : '', 'junk'), 'junk');
+    if (which === 'models') fs.rmSync(path.join(now, 'junk'));
+    const old = which === 'data' ? at.oldData : at.oldModels;
+    const rename = fs.renameSync;
+    fs.renameSync = (from, to) => {
+      if (from === old) throw Object.assign(new Error('no'), { code: 'EACCES' });
+      return rename(from, to);
+    };
+    try {
+      moveOldFolders(true);
+    } finally {
+      fs.renameSync = rename;
+    }
+    assert.equal(fs.existsSync(now), true);
+    if (which === 'data') assert.equal(read(path.join(now, 'Crashpad', 'junk')), 'junk');
+    assert.deepEqual(fs.readdirSync(path.dirname(now)).filter((n) => n.includes('before-move')), []);
+    assert.equal(oldMoves().some((m) => m[1] === now), false, 'what did not move is not noted as moved');
+  });
+}
+
+test('stored paths stay right when the old folder comes back', linux, () => {
+  oldInstall();
+  const thumb = path.join(at.oldData, 'image-thumbs', 'a.jpg');
+  put(thumb);
+  moveOldFolders(true);
+  put(path.join(at.oldData, 'settings.json'), '{}');
+  assert.equal(moved(thumb), path.join(at.data, 'image-thumbs', 'a.jpg'));
+  assert.deepEqual(oldMoves(), [[at.oldData, at.data], [at.oldModels, at.models]]);
+});
+
+test('a move that was not noted before an interruption is noted at the next start', linux, () => {
+  oldInstall();
+  fs.renameSync(at.oldData, at.data);
+  fs.mkdirSync(path.dirname(at.models), { recursive: true });
+  fs.renameSync(at.oldModels, at.models);
+  moveOldFolders(true);
+  put(path.join(at.oldData, 'settings.json'), '{}');
+  assert.deepEqual(oldMoves()[0], [at.oldData, at.data]);
 });

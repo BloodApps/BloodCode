@@ -32,7 +32,7 @@ const themeColors = (): { bar: string; symbols: string; back: string } => {
 const ORIGIN = 'blood://app';
 app.setName('BloodCode');
 if (process.platform === 'win32') app.setAppUserModelId('BloodCode');
-// Before anything reads the folders: what an installation named BloodCode left moves to the new name.
+// Before anything reads the folders: what an installation named BloodRunner left moves to the new name.
 moveOldFolders(app.isPackaged);
 app.setPath('userData', userDataDir());
 
@@ -272,8 +272,16 @@ async function panic(): Promise<string[]> {
     job.empty.push(...old.empty, home, path.dirname(home));
     job.keep = [home];
   } else if (!settings.data.modelsDir && app.isPackaged) job.trees.push(defaultModelsDir(true));
-  // What an installation named BloodCode left is erased as well.
-  job.trees.push(...leftovers());
+  // What an installation named BloodRunner left is erased as well.
+  const left = leftovers(app.isPackaged);
+  job.trees.push(...left.trees);
+  for (const dir of left.keep) {
+    // Only what was downloaded there: the folder may hold model files of the user's own.
+    const there = app.isPackaged ? await downloads.ownFiles(dir).catch(() => none) : none;
+    job.files.push(...there.files);
+    job.empty.push(...there.empty, dir, path.dirname(dir));
+    job.keep = [...(job.keep ?? []), dir];
+  }
   const targets = [...job.trees, ...job.files];
   if (process.env.BLOOD_PANIC_DRYRUN) {
     console.log(`[panic] dry run, would erase:\n${targets.join('\n')}`);
