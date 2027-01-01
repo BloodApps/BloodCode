@@ -118,7 +118,7 @@ priv fn open_instance() -> u64 needs { Vk } fails { Error } {
     let block = open_block()
     defer close_block(move block)
     let application = ApplicationInfo {
-        name: c"BloodRunner".as_ptr()
+        name: c"BloodCode".as_ptr()
         version: 1
         engine: c"blood-engine".as_ptr()
         engine_version: 1

@@ -130,7 +130,7 @@ const LOGO_DROP = 'M46 10C49 20 53 28 53 36.5A15.5 15.5 0 0 1 22 37.5C22 27 38 2
 const LOGO_TRAIL = 'M10 27H20V32H10ZM13 37H18V42H13ZM10 47H22V52H10Z';
 
 export function logo(size = 32): SVGElement {
-  const s = svgEl('svg', { viewBox: '0 0 64 64', width: size, height: size, class: 'logo', role: 'img', 'aria-label': 'BloodRunner' });
+  const s = svgEl('svg', { viewBox: '0 0 64 64', width: size, height: size, class: 'logo', role: 'img', 'aria-label': 'BloodCode' });
   s.appendChild(svgEl('rect', { x: 2, y: 2, width: 60, height: 60, rx: 14, fill: LOGO_RED }));
   s.appendChild(svgEl('path', { d: LOGO_DROP, fill: '#141413' }));
   s.appendChild(svgEl('path', { d: LOGO_TRAIL, fill: '#141413' }));

@@ -14,7 +14,7 @@ export interface Check {
   hint: string | null;
 }
 
-/** Whether what listens on the port answers like the BloodRunner API. */
+/** Whether what listens on the port answers like the BloodCode API. */
 const answers = (port: number): Promise<boolean> =>
   new Promise((resolve) => {
     const req = http.get({ host: '127.0.0.1', port, path: '/v1/models', timeout: 2000 }, (res) => {
@@ -74,7 +74,7 @@ export async function doctor(c: Ctx): Promise<number> {
   try {
     status = await (await c.link()).run('status', {});
   } catch (e) {
-    add('Control', 'fail', (e as Error).message, 'Close BloodRunner and other bloodrunner commands, then try again.');
+    add('Control', 'fail', (e as Error).message, 'Close BloodCode and other bloodcode commands, then try again.');
   }
 
   let engine: string | null = null;
@@ -89,7 +89,7 @@ export async function doctor(c: Ctx): Promise<number> {
   if (status) {
     const dir = sys.folder(status.modelsDir);
     const free = dir.free === null ? 'free space unknown' : `${size(dir.free)} free`;
-    if (!dir.writable) add('Models', 'fail', `${status.modelsDir} is not writable`, 'Choose another folder with bloodrunner settings set modelsDir <folder>.');
+    if (!dir.writable) add('Models', 'fail', `${status.modelsDir} is not writable`, 'Choose another folder with bloodcode settings set modelsDir <folder>.');
     else if (dir.free !== null && dir.free < 6e9) add('Models', 'warn', `${status.modelsDir}, ${free}`, 'The smallest chat model needs about 6 GB.');
     else add('Models', 'ok', `${status.modelsDir}, ${free}`);
 
@@ -99,8 +99,8 @@ export async function doctor(c: Ctx): Promise<number> {
     const used = await sys.port(port);
     if (state === 'on' || state === 'starting') add('API port', 'ok', `${port} is used by the local API${owner ? ` run by ${owner}` : ''}`);
     else if (used === 'free') add('API port', 'ok', `${port} is free`);
-    else if (used === 'api') add('API port', 'warn', `${port} is used by a BloodRunner API that was started outside the app and this command`, 'Stop it, or choose another port with bloodrunner launch --port N.');
-    else add('API port', 'fail', `${port} is taken by another program`, 'Stop that program, or choose another port with bloodrunner launch --port N.');
+    else if (used === 'api') add('API port', 'warn', `${port} is used by a BloodCode API that was started outside the app and this command`, 'Stop it, or choose another port with bloodcode launch --port N.');
+    else add('API port', 'fail', `${port} is taken by another program`, 'Stop that program, or choose another port with bloodcode launch --port N.');
   }
 
   if (engine) {

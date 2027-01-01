@@ -1,27 +1,40 @@
 #!/bin/sh
 set -u
-printf '\n  Uninstalling BloodRunner...\n'
+printf '\n  Uninstalling BloodCode...\n'
 say() { printf '  %s\n' "$*"; }
 
 share="${XDG_DATA_HOME:-$HOME/.local/share}"
-dir="${BLOOD_INSTALL_DIR:-$share/BloodRunner/app}"
-if [ -x "$dir/bloodrunner" ] && [ -d "$dir/resources/app" ]; then
+dir="${BLOOD_INSTALL_DIR:-$share/BloodCode/app}"
+if [ -x "$dir/bloodcode" ] && [ -d "$dir/resources/app" ]; then
   for p in $(pgrep -f "$dir/" 2>/dev/null); do [ "$p" = "$$" ] || [ "$p" = "$PPID" ] || kill "$p" 2>/dev/null; done
   sleep 1
   rm -rf "$dir"
 elif [ -e "$dir" ]; then
-  say "$dir is not a BloodRunner install, so it was left alone."
+  say "$dir is not a BloodCode install, so it was left alone."
 fi
-rm -f "$HOME/.local/bin/bloodrunner" "$share/applications/bloodrunner.desktop" "$share/icons/hicolor/256x256/apps/bloodrunner.png"
+rm -f "$HOME/.local/bin/bloodcode" "$share/applications/bloodcode.desktop" "$share/icons/hicolor/256x256/apps/bloodcode.png"
 desk="$(xdg-user-dir DESKTOP 2>/dev/null || echo "$HOME/Desktop")"
-rm -f "$desk/bloodrunner.desktop"
+rm -f "$desk/bloodcode.desktop"
 command -v update-desktop-database >/dev/null 2>&1 && update-desktop-database "$share/applications" >/dev/null 2>&1
-if [ -f /etc/apparmor.d/bloodrunner ]; then
+if [ -f /etc/apparmor.d/bloodcode ]; then
   say 'Removing the AppArmor rule (needs sudo)...'
-  sudo sh -c 'apparmor_parser -R /etc/apparmor.d/bloodrunner 2>/dev/null; rm -f /etc/apparmor.d/bloodrunner' || say 'Could not remove /etc/apparmor.d/bloodrunner; delete it with sudo if you like.'
+  sudo sh -c 'apparmor_parser -R /etc/apparmor.d/bloodcode 2>/dev/null; rm -f /etc/apparmor.d/bloodcode' || say 'Could not remove /etc/apparmor.d/bloodcode; delete it with sudo if you like.'
 fi
-data="${XDG_CONFIG_HOME:-$HOME/.config}/BloodRunner"
-targets="$data
+# The app was called BloodRunner. What an install under that name left goes too.
+old="$share/BloodRunner/app"
+if [ -x "$old/bloodrunner" ] && [ -d "$old/resources/app" ]; then
+  for p in $(pgrep -f "$old/" 2>/dev/null); do [ "$p" = "$$" ] || [ "$p" = "$PPID" ] || kill "$p" 2>/dev/null; done
+  [ -e "$old/models" ] || rm -rf "$old"
+fi
+if [ -f "$HOME/.local/bin/bloodrunner" ] && grep -q '^# BloodRunner launcher' "$HOME/.local/bin/bloodrunner"; then
+  rm -f "$HOME/.local/bin/bloodrunner" "$share/applications/bloodrunner.desktop" "$share/icons/hicolor/256x256/apps/bloodrunner.png" "$desk/bloodrunner.desktop"
+fi
+config="${XDG_CONFIG_HOME:-$HOME/.config}"
+data="$config/BloodCode"
+[ -f "$data/settings.json" ] || data="$config/BloodRunner"
+targets="$config/BloodCode
+$share/BloodCode
+$config/BloodRunner
 $share/BloodRunner"
 
 ours() {
@@ -55,6 +68,10 @@ custom=""
 if [ -f "$data/settings.json" ]; then
   custom="$(sed -n 's/.*"modelsDir": *"\([^"]*\)".*/\1/p' "$data/settings.json" | head -1)"
 fi
+# A stored folder under the old name may have moved since.
+case "$custom" in
+  */BloodRunner/*) [ -d "$custom" ] || custom="${custom%%/BloodRunner/*}/BloodCode/${custom#*/BloodRunner/}" ;;
+esac
 loaded=""
 if [ -n "$custom" ] && [ -d "$custom" ]; then
   loaded="$(find "$custom" -mindepth 2 -maxdepth 2 -type d 2>/dev/null | while IFS= read -r f; do
@@ -93,5 +110,5 @@ case "$answer" in
     say 'Deleted models, chats and settings.' ;;
   *) [ -n "$found" ] && say 'Kept them. Reinstalling picks them up again.' ;;
 esac
-say 'BloodRunner was removed.'
+say 'BloodCode was removed.'
 echo

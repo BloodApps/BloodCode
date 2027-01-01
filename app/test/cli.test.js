@@ -117,17 +117,17 @@ test('wrong usage exits 2 and suggests the closest command', async () => {
 
 test('help and version need no link', async () => {
   const deps = { open: async () => assert.fail('opened') };
-  assert.match((await run('help launch', { deps })).out, /bloodrunner launch --status \| --stop/);
+  assert.match((await run('help launch', { deps })).out, /bloodcode launch --status \| --stop/);
   assert.match((await run('launch --help', { deps })).out, /--no-tui/);
   assert.match((await run('', { deps })).out, /doctor/);
-  assert.equal((await run('--version', { deps })).out, 'bloodrunner 9.9.9\n');
+  assert.equal((await run('--version', { deps })).out, 'bloodcode 9.9.9\n');
   assert.deepEqual(JSON.parse((await run('--version --output json', { deps })).out), { version: '9.9.9' });
 });
 
 test('failures exit 1 and close the link', async () => {
   const io = await run('status', { ops: { status: () => { throw new Error('No\nluck'); } } });
   assert.equal(io.code, 1);
-  assert.equal(io.err, 'bloodrunner: No luck.\n');
+  assert.equal(io.err, 'bloodcode: No luck.\n');
   assert.equal(io.closed, 1);
 });
 
@@ -201,7 +201,7 @@ test('Ctrl+C pauses a download and exits 130', async () => {
   io = fake({ watch: async () => (pressed ? state('paused', 5e8) : ((pressed = true), io.interrupt(), state('downloading'))) });
   assert.equal(await main(['models', 'download', 'qwen4-35b-a3b', 'q8_0'], io.deps), 130);
   assert.ok(ran(io).includes('download.pause'));
-  assert.match(io.err, /bloodrunner models download qwen4-35b-a3b q8_0/);
+  assert.match(io.err, /bloodcode models download qwen4-35b-a3b q8_0/);
 });
 
 test('launch without a terminal asks nothing', async () => {
@@ -212,7 +212,7 @@ test('launch without a terminal asks nothing', async () => {
   assert.deepEqual(io.calls.at(-1), ['api.start', { context: 32768, model: 'qwen4-35b-a3b', variant: 'q4_k_m' }]);
   assert.match(io.out, /no terminal to ask on[\s\S]*--variant/);
   io = await run('launch --port 9001 --context 64k');
-  assert.match(io.out, /http:\/\/127\.0\.0\.1:9001\/v1[\s\S]*qwen4-35b-a3b[\s\S]*bloodrunner connect opencode/);
+  assert.match(io.out, /http:\/\/127\.0\.0\.1:9001\/v1[\s\S]*qwen4-35b-a3b[\s\S]*bloodcode connect opencode/);
   io = await run('launch --model lfm');
   assert.equal(io.code, 1);
   assert.match(io.err, /pass --yes/);
@@ -246,7 +246,7 @@ test('guided launch starts what was picked', async () => {
 test('a start that fails is reported', async () => {
   const io = await run('launch --yes', { ops: { 'api.start': () => ({ ...API, state: 'error', error: 'Port 8787 is taken' }) } });
   assert.equal(io.code, 1);
-  assert.equal(io.err, 'bloodrunner: Port 8787 is taken.\n');
+  assert.equal(io.err, 'bloodcode: Port 8787 is taken.\n');
 });
 
 const opencode = (over = {}) => {
@@ -263,7 +263,7 @@ const opencode = (over = {}) => {
 test('connect lists the programs', async () => {
   const io = await run('connect');
   assert.equal(io.code, 0, io.err);
-  assert.match(io.out, /bloodrunner connect opencode/);
+  assert.match(io.out, /bloodcode connect opencode/);
 });
 
 test('connect without a terminal only prints, --write writes', async () => {
@@ -289,10 +289,10 @@ test('connect without a terminal only prints, --write writes', async () => {
 test('connect says how to start the API, and reports a refusal', async () => {
   let io = await run('connect opencode', { deps: opencode({ apiModels: async () => { throw new Error('refused'); } }).deps });
   assert.equal(io.code, 1);
-  assert.match(io.err, /bloodrunner launch/);
+  assert.match(io.err, /bloodcode launch/);
   io = await run('connect opencode --write', { deps: opencode({ addToOpencode: () => ({ ok: false, message: 'No model is downloaded yet.' }) }).deps });
   assert.equal(io.code, 1);
-  assert.equal(io.err, 'bloodrunner: No model is downloaded yet.\n');
+  assert.equal(io.err, 'bloodcode: No model is downloaded yet.\n');
 });
 
 test('connect --check sends one request with a tool', async () => {
@@ -389,7 +389,7 @@ test('read-only settings are marked and the op refuses them', async () => {
   assert.match((await run('settings', { ops })).out, /read-only/);
   const io = await run('settings set agentWorkspace /x', { ops });
   assert.equal(io.code, 1);
-  assert.equal(io.err, 'bloodrunner: agentWorkspace can only be changed in the app.\n');
+  assert.equal(io.err, 'bloodcode: agentWorkspace can only be changed in the app.\n');
 });
 
 test('a running API is only sent what was asked for', async () => {

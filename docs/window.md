@@ -1,6 +1,6 @@
 # The window in Blood
 
-`blood/window` is a small chat window. It tests whether BloodRunner's own window can be written in Blood, with Blood's window library `ui` ([issue #45](https://github.com/BloodApps/BloodRunner/issues/45)). The app does not use it.
+`blood/window` is a small chat window. It tests whether BloodCode's own window can be written in Blood, with Blood's window library `ui` ([issue #45](https://github.com/BloodApps/BloodRunner/issues/45)). The app does not use it.
 
 **Result:** `ui` 0.0.26 can carry a chat window, on Linux only with our patch. The whole app needs much more, see [What `ui` lacks](#what-ui-lacks-for-the-whole-app).
 

@@ -1,6 +1,6 @@
 # Blood vocabulary
 
-BloodRunner has its own names for its features. This page says what each one means, and which names stay plain.
+BloodCode has its own names for its features. This page says what each one means, and which names stay plain.
 
 | Name | What it is | Where |
 |---|---|---|
@@ -8,7 +8,7 @@ BloodRunner has its own names for its features. This page says what each one mea
 | **Bleed out** | Erases everything: models, chats, pulses, settings | Settings > Privacy & security |
 | **Blood bank** | The models you can download and the ones you have | Settings > Blood bank |
 | **Blood seal** | The app lock: a PIN that encrypts your chats and pulses | Settings > Privacy & security |
-| **Bloodline** | The local API that connects other programs to your models | Settings > Model & memory, `bloodrunner launch` |
+| **Bloodline** | The local API that connects other programs to your models | Settings > Model & memory, `bloodcode launch` |
 | **Fresh blood** | A new version of the app | Settings > Version & Updates |
 | **Flatlined** | The engine is not running | Status in the top bar |
 | **High pressure** | Maximum speed: the whole computer works on the answer | Settings > Model & memory, setting `maxSpeed` |
@@ -22,7 +22,7 @@ BloodRunner has its own names for its features. This page says what each one mea
 
 | Name | What it is |
 |---|---|
-| `bloodrunner` | The app and the terminal command |
+| `bloodcode` | The app and the terminal command |
 | `blood-engine` | The engine program |
 | `BLOOD_*` | Environment variables |
 | `window.blood`, `blood:*` | The bridge between the window and the main process |

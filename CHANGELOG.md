@@ -1,17 +1,17 @@
 # Changelog
 
-All notable changes to BloodRunner are listed here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and versions follow [Semantic Versioning](https://semver.org/).
+All notable changes to BloodCode are listed here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and versions follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
-The first BloodRunner release will be 0.4.0. It is based on LocalMaxxer 0.3.0.
+The first BloodCode release will be 0.4.0. It is based on LocalMaxxer 0.3.0.
 
 ### Added
 
 - The window that is being rebuilt in Blood, which is not yet the app you run, is in German if your system language is German and in English otherwise.
 - An OpenAI-compatible API for programs on the same computer, with streaming, token counts and tool calls. It is called Bloodline in Settings.
-- `bloodrunner`, a terminal command for models, settings and the local API.
-- An "Add to opencode" button and `bloodrunner connect opencode`, which add your models to the opencode coding agent.
+- `bloodcode`, a terminal command for models, settings and the local API.
+- An "Add to opencode" button and `bloodcode connect opencode`, which add your models to the opencode coding agent.
 - Import of Qwen 4 GGUF files that are already on your disk. You manage them under Settings > Blood bank.
 - Downloads for uncensored Qwen 4 builds, pinned to a version and checked with SHA-256.
 - Support for the expert formats IQ1_S and IQ1_M on the GPU, which some of these builds use.
@@ -19,12 +19,13 @@ The first BloodRunner release will be 0.4.0. It is based on LocalMaxxer 0.3.0.
 
 ### Changed
 
+- **Breaking:** BloodRunner is now called BloodCode, and the command `bloodrunner` is now `bloodcode`. Settings, chats and models of BloodRunner move to the new folders at the first start, and the installers replace the old app. `blood-engine` and the `BLOOD_*` variables keep their names.
 - The default permission mode is now **Ask first**: the AI asks before it edits files or runs commands. If you have chosen a mode before, it stays.
-- **Breaking:** the project is now called BloodRunner. It has its own folders, app ID, icon and red theme, and can be installed next to LocalMaxxer. Settings, chats and models of LocalMaxxer are not picked up by themselves. To keep your models, choose the old folder in Settings.
+- **Breaking:** the project is now called BloodCode. It has its own folders, app ID, icon and red theme, and can be installed next to LocalMaxxer. Settings, chats and models of LocalMaxxer are not picked up by themselves. To keep your models, choose the old folder in Settings.
 - **Breaking:** the features have [new names](docs/vocabulary.md): Turbo is Adrenaline, jobs are Pulse, the app lock is the blood seal, and more. The setting `deepTurbo` is now `adrenaline`, environment variables start with `BLOOD_` and the engine program is `blood-engine`.
-- `bloodrunner` opens the app, and with words behind it, such as `bloodrunner launch`, it is the terminal command.
+- `bloodcode` opens the app, and with words behind it, such as `bloodcode launch`, it is the terminal command.
 - "PC Maxxer" is now called "PC Runner".
-- Installers and updates come from the BloodRunner repository.
+- Installers and updates come from the BloodCode repository.
 - If the port of the local API is busy, the app picks a free one.
 
 ## Before BloodRunner

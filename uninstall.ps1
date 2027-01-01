@@ -1,16 +1,18 @@
 $dir = $PSScriptRoot
 Write-Host ''
-Write-Host '  Uninstalling BloodRunner...'
-Get-Process BloodRunner, blood-engine -ErrorAction SilentlyContinue | Where-Object { $_.Path -and $_.Path.StartsWith($dir, [StringComparison]::OrdinalIgnoreCase) } | Stop-Process -Force -ErrorAction SilentlyContinue
+Write-Host '  Uninstalling BloodCode...'
+Get-Process BloodCode, BloodRunner, blood-engine -ErrorAction SilentlyContinue | Where-Object { $_.Path -and $_.Path.StartsWith($dir, [StringComparison]::OrdinalIgnoreCase) } | Stop-Process -Force -ErrorAction SilentlyContinue
 $shell = New-Object -ComObject WScript.Shell
 foreach ($p in @([Environment]::GetFolderPath('Programs'), [Environment]::GetFolderPath('Desktop'))) {
-  $lnk = Join-Path $p 'BloodRunner.lnk'
-  if (Test-Path $lnk) {
-    $target = $shell.CreateShortcut($lnk).TargetPath
-    if ($target -and $target.StartsWith($dir, [StringComparison]::OrdinalIgnoreCase)) { Remove-Item $lnk -ErrorAction SilentlyContinue }
+  foreach ($n in 'BloodCode.lnk', 'BloodRunner.lnk') {
+    $lnk = Join-Path $p $n
+    if (Test-Path $lnk) {
+      $target = $shell.CreateShortcut($lnk).TargetPath
+      if ($target -and $target.StartsWith($dir, [StringComparison]::OrdinalIgnoreCase)) { Remove-Item $lnk -ErrorAction SilentlyContinue }
+    }
   }
 }
-Remove-Item 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\BloodRunner' -Recurse -ErrorAction SilentlyContinue
+Remove-Item 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\BloodCode' -Recurse -ErrorAction SilentlyContinue
 
 $bin = (Join-Path $dir 'bin').TrimEnd('\')
 $reg = [Microsoft.Win32.Registry]::CurrentUser.OpenSubKey('Environment', $true)
@@ -25,10 +27,18 @@ if ($reg -and $reg.GetValueNames() -contains 'Path') {
 }
 if ($reg) { $reg.Close() }
 
-$data = Join-Path $env:APPDATA 'BloodRunner'
-$models = Join-Path $env:LOCALAPPDATA 'BloodRunner'
+# The app was called BloodRunner. What an install under that name left goes too.
+$data = @('BloodCode', 'BloodRunner') | ForEach-Object { Join-Path $env:APPDATA $_ }
+$models = @('BloodCode', 'BloodRunner') | ForEach-Object { Join-Path $env:LOCALAPPDATA $_ }
 $custom = $null
-try { $custom = (Get-Content (Join-Path $data 'settings.json') -Raw -Encoding UTF8 -ErrorAction Stop | ConvertFrom-Json).modelsDir } catch { }
+foreach ($d in $data) {
+  if (Test-Path -LiteralPath (Join-Path $d 'settings.json')) {
+    try { $custom = (Get-Content (Join-Path $d 'settings.json') -Raw -Encoding UTF8 -ErrorAction Stop | ConvertFrom-Json).modelsDir } catch { }
+    break
+  }
+}
+# A stored folder under the old name may have moved since.
+if ($custom -and -not (Test-Path -LiteralPath $custom)) { $custom = $custom -replace '\\BloodRunner\\', '\BloodCode\' }
 function Read-Manifest([string]$folder) {
   $file = Join-Path $folder 'manifest.json'
   $text = if (Test-Path -LiteralPath $file) { [string](Get-Content -LiteralPath $file -Raw -Encoding UTF8 -ErrorAction SilentlyContinue) } else { '' }
@@ -67,7 +77,7 @@ function Clear-ModelFolder([string]$folder) {
   Remove-Empty $folder
   Remove-Empty (Split-Path -Parent $folder)
 }
-$own = @(@($data, $models) | Where-Object { Test-Path -LiteralPath $_ })
+$own = @(@($data + $models) | Where-Object { Test-Path -LiteralPath $_ })
 $loaded = @(if ($custom -and (Test-Path -LiteralPath $custom)) { Find-ModelFolder $custom })
 Write-Host ''
 Write-Host '  Your downloaded models, chats and settings are still on this PC:'
@@ -82,10 +92,10 @@ if ($answer -match '^(y|yes)$') {
   Write-Host '  Kept them. Reinstalling picks them up again.'
 }
 Set-Location $env:TEMP
-if ((Test-Path -LiteralPath (Join-Path $dir 'BloodRunner.exe')) -and (Test-Path -LiteralPath (Join-Path $dir 'resources\app'))) {
+if ((Test-Path -LiteralPath (Join-Path $dir 'BloodCode.exe')) -and (Test-Path -LiteralPath (Join-Path $dir 'resources\app'))) {
   Start-Process cmd.exe -ArgumentList "/c timeout /t 3 /nobreak >nul & rmdir /s /q `"$dir`"" -WindowStyle Hidden
-  Write-Host '  BloodRunner was removed.'
+  Write-Host '  BloodCode was removed.'
 } else {
-  Write-Host "  $dir is not a BloodRunner install, so it was left alone."
+  Write-Host "  $dir is not a BloodCode install, so it was left alone."
 }
 Write-Host ''

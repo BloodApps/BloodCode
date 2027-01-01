@@ -8,7 +8,7 @@ export interface SettingInfo {
   choices?: (string | number)[];
   min?: number;
   max?: number;
-  /** Shown by `bloodrunner`, but only the app can change it. */
+  /** Shown by `bloodcode`, but only the app can change it. */
   readOnly?: boolean;
   value: unknown;
   default: unknown;
@@ -60,7 +60,7 @@ export interface LaunchOptions {
   idleMins?: number;
 }
 
-/** Everything `bloodrunner` can ask for. The running app and the CLI on its own answer the same requests. */
+/** Everything `bloodcode` can ask for. The running app and the CLI on its own answer the same requests. */
 export interface Ops {
   status: { args: Record<string, never>; result: StatusInfo };
   'settings.list': { args: Record<string, never>; result: SettingInfo[] };

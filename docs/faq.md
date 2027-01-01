@@ -2,13 +2,13 @@
 
 ## Getting started
 
-### Where can I download BloodRunner?
+### Where can I download BloodCode?
 
 Nowhere yet. There is no release, so you have to [build it from source](building.md). The first release will be 0.4.0.
 
 ### Is it the same as LocalMaxxer?
 
-No. BloodRunner is an independent project based on LocalMaxxer 0.3.0. It adds the local API, `bloodrunner`, model import and more. The two projects are not affiliated. You can install both at the same time.
+No. BloodCode is an independent project based on LocalMaxxer 0.3.0. It adds the local API, `bloodcode`, model import and more. The two projects are not affiliated. You can install both at the same time.
 
 ### How do I keep my LocalMaxxer models?
 
@@ -44,7 +44,7 @@ Yes. The expert cache is sized to the graphics memory you have.
 
 Macs with Apple Silicon (M1 or newer) and macOS 13 or newer. Intel Macs are not supported. 8 GB of memory runs LFM2.5, 16 GB runs Qwen 4 Compact 2-bit, and 24 GB or more runs Standard 4-bit.
 
-### Why does my Mac say it can't verify BloodRunner?
+### Why does my Mac say it can't verify BloodCode?
 
 macOS shows this for downloaded apps that are not signed through Apple's paid developer program. Click **Done**, open **System Settings > Privacy & Security**, scroll down and click **Open Anyway**. You do this once.
 
@@ -76,7 +76,7 @@ No. Only Qwen 4 files can be imported. See [Your own GGUF files](models.md#your-
 
 ## Privacy and safety
 
-### Does BloodRunner send my data anywhere?
+### Does BloodCode send my data anywhere?
 
 Your chats, files and pulses stay on your computer. The app goes online only for these things:
 
@@ -108,11 +108,11 @@ There is no way to recover it. Three wrong PINs erase everything, including your
 
 | System | Models | Chats and settings |
 |---|---|---|
-| Windows | `%LOCALAPPDATA%\BloodRunner\models` | `%APPDATA%\BloodRunner` |
-| macOS | `~/Library/Application Support/BloodRunner/models` | `~/Library/Application Support/BloodRunner` |
-| Linux | `~/.local/share/BloodRunner/models` | `~/.config/BloodRunner` |
+| Windows | `%LOCALAPPDATA%\BloodCode\models` | `%APPDATA%\BloodCode` |
+| macOS | `~/Library/Application Support/BloodCode/models` | `~/Library/Application Support/BloodCode` |
+| Linux | `~/.local/share/BloodCode/models` | `~/.config/BloodCode` |
 
-On Linux, `XDG_DATA_HOME` and `XDG_CONFIG_HOME` are respected. You can choose another folder for the models in Settings. Files the AI makes for you are in the `BloodRunner` folder in your documents, unless the chat has its own folder.
+On Linux, `XDG_DATA_HOME` and `XDG_CONFIG_HOME` are respected. You can choose another folder for the models in Settings. Files the AI makes for you are in the `BloodCode` folder in your documents, unless the chat has its own folder.
 
 ### How do I update?
 
@@ -124,4 +124,4 @@ See [Uninstall](building.md#uninstall).
 
 ### Something does not work. What now?
 
-Run `bloodrunner doctor`. Then see [SUPPORT.md](../SUPPORT.md).
+Run `bloodcode doctor`. Then see [SUPPORT.md](../SUPPORT.md).

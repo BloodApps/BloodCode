@@ -11,7 +11,7 @@
 | **DeepSeek V4.1 Flash (1214)** | `deepseek-v4.1-flash` | UD-IQ1_S | `ud_iq1_s` | 235.9 GB |
 | **LFM2.5 8B-A1B** | `lfm2.5-8b-a1b` | 4-bit | `LiquidAI-Q4_K_M` | 5.2 GB |
 
-The IDs are the names that [`bloodrunner`](cli.md) uses. `bloodrunner models` shows the current list. The [local API](local-api.md) uses the model IDs.
+The IDs are the names that [`bloodcode`](cli.md) uses. `bloodcode models` shows the current list. The [local API](local-api.md) uses the model IDs.
 
 Qwen 4 also gets its Adrenaline drafter (`turbo`, 790 MB). For DeepSeek, Adrenaline is part of the download. DeepSeek does not run on a Mac.
 
@@ -54,29 +54,29 @@ The built-in downloads come from Hugging Face, except two sets of small files:
 
 Every built-in file is pinned to an exact version and checked with SHA-256. Downloads can be paused and continued, and they go on when you close the app.
 
-In the app you can also open a list of further versions of a model from Hugging Face. They are checked with the checksum that Hugging Face gives. This list is not available in `bloodrunner`.
+In the app you can also open a list of further versions of a model from Hugging Face. They are checked with the checksum that Hugging Face gives. This list is not available in `bloodcode`.
 
 ## Your own GGUF files
 
-> New in BloodRunner. Covered by automated tests, not yet fully verified with real models.
+> New in BloodCode. Covered by automated tests, not yet fully verified with real models.
 
 You can use a Qwen 4 GGUF file that is already on your disk:
 
 - In the app: **Settings > Blood bank > Transfusion: your own models > Import model**.
-- In a terminal: `bloodrunner models import PATH`, with `--name NAME` if you like. `bloodrunner models rename ID NAME` changes the name later.
+- In a terminal: `bloodcode models import PATH`, with `--name NAME` if you like. `bloodcode models rename ID NAME` changes the name later.
 
 What to know:
 
 - Only Qwen 4 models (GGUF architecture `qwen4exp`) can be imported. The file has to be complete, including the PLE table (`per_layer_token_embd`).
 - If a model has several parts, put all of them in one folder, keep their original names, and choose the first one.
 - The file stays where it is. Removing the model from the list does not delete it.
-- If BloodRunner knows the build, it can check the file against the published checksum. If it does not know the build, it says so, and you can still import it.
-- Files in the folder of a model that BloodRunner downloaded itself cannot be imported. Move them first.
+- If BloodCode knows the build, it can check the file against the published checksum. If it does not know the build, it says so, and you can still import it.
+- Files in the folder of a model that BloodCode downloaded itself cannot be imported. Move them first.
 - Imported models run without Adrenaline. PC Runner and the local API cannot use them yet.
 
 ## Raw blood: uncensored Qwen 4 builds
 
-> New in BloodRunner. Covered by automated tests, not yet fully verified with real models.
+> New in BloodCode. Covered by automated tests, not yet fully verified with real models.
 
 These are builds that other people made from Qwen 4 to refuse fewer requests. You find them under **Settings > Blood bank > Raw blood**. All of them are listed as Apache-2.0.
 
@@ -89,7 +89,7 @@ These are builds that other people made from Qwen 4 to refuse fewer requests. Yo
 | `abiray-i1-q4_k_m` | Abiray | 36.0 GB |
 | `sc117-ud-q5_k_xl` | SC117 | 43.2 GB |
 
-BloodRunner did not make these models and does not check what they say. You are responsible for how you use them.
+BloodCode did not make these models and does not check what they say. You are responsible for how you use them.
 
 Some of these builds store experts in the formats IQ1_S or IQ1_M. The engine can run both formats on the GPU.
 

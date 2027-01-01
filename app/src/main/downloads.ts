@@ -389,6 +389,14 @@ export class Downloads extends EventEmitter {
     return path.join(this.paths.home(), `${v.model}__${v.id}.json`);
   }
 
+  private jobDir(v: VariantSpec): string | null {
+    try {
+      return (JSON.parse(fs.readFileSync(this.jobOf(v), 'utf8')) as { dir?: string }).dir ?? null;
+    } catch {
+      return null;
+    }
+  }
+
   private async readManifest(v: VariantSpec): Promise<Manifest | null> {
     try {
       const raw = (await fsp.readFile(path.join(this.dirOf(v), 'manifest.json'), 'utf8')).replace(/^\uFEFF/, '');
@@ -609,6 +617,12 @@ export class Downloads extends EventEmitter {
         this.tell(s);
         continue;
       }
+      // A job from before the folders moved would download to the old place.
+      if (!this.held(v) && this.jobDir(v) !== this.dirOf(v)) {
+        this.clear(v);
+        await this.start(v.model, v.id);
+        continue;
+      }
       const s = { ...(await this.scan(v)), status: 'checking' as DlStatus, error: null };
       const l = this.track(v, s);
       this.tell(s);
@@ -741,7 +755,7 @@ export class Downloads extends EventEmitter {
     } catch (e) {
       const err = e as NodeJS.ErrnoException;
       const denied = err.syscall === 'mkdir' || err.syscall === 'statfs' || err.code === 'EACCES' || err.code === 'EPERM' || err.code === 'UNKNOWN';
-      await fail(denied ? `BloodRunner could not write to ${path.dirname(this.dirOf(v))}. Choose another model folder in Settings, then try again.` : err.message || String(e));
+      await fail(denied ? `BloodCode could not write to ${path.dirname(this.dirOf(v))}. Choose another model folder in Settings, then try again.` : err.message || String(e));
     }
   }
 }

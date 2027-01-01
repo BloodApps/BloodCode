@@ -275,7 +275,7 @@ static int64_t connect_server(Connection **out) {
         free(c);
         return FAILED(0);
     }
-    c->context = pa_context_new(pa_threaded_mainloop_get_api(c->loop), "BloodRunner");
+    c->context = pa_context_new(pa_threaded_mainloop_get_api(c->loop), "BloodCode");
     int64_t result = NO_SERVER;
     if (!c->context) goto failed;
     pa_context_set_state_callback(c->context, on_context_state, c);

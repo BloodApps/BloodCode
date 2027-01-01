@@ -1,4 +1,4 @@
-# Contributing to BloodRunner
+# Contributing to BloodCode
 
 Thank you for helping. You do not have to write code: a clear bug report, a test on your hardware or a better sentence in the docs helps too.
 
@@ -42,7 +42,7 @@ Search the [open and closed issues](https://github.com/BloodApps/BloodRunner/iss
 - the version or commit, your system, graphics card with its memory, RAM and the model
 - numbered steps that lead to the problem
 - what you expected, and what happened instead
-- the output of `bloodrunner doctor`
+- the output of `bloodcode doctor`
 
 Remove private paths, names and chat text before you post logs or screenshots.
 
@@ -120,7 +120,7 @@ Run the tests of every part you changed:
 
 | Part | Folder | Command |
 |---|---|---|
-| App and `bloodrunner` | `app/` | `npm test` |
+| App and `bloodcode` | `app/` | `npm test` |
 | Engine | `engine/` | `BLOOD_GLSLANG=/path/to/glslang cargo test --locked` |
 
 CI runs both, with the engine on Linux and Windows. macOS is [left out of CI for now](https://github.com/BloodApps/BloodApps.github.io/issues/44). Add a test for a bug you fix or a feature you add, where that is possible.

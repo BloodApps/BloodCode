@@ -13,7 +13,7 @@ $Repo = (Resolve-Path (Join-Path $PSScriptRoot '..')).Path
 if (-not $Out) { $Out = Join-Path $Root 'release' }
 $ElectronVersion = '45.4.1'
 $pkg = Get-Content (Join-Path $Root 'app\package.json') -Raw | ConvertFrom-Json
-Write-Host "Packaging BloodRunner $($pkg.version) for Windows x64"
+Write-Host "Packaging BloodCode $($pkg.version) for Windows x64"
 
 $work = Join-Path ([System.IO.Path]::GetTempPath()) ("blood-pack-" + [guid]::NewGuid().ToString('N').Substring(0, 8))
 New-Item -ItemType Directory -Force $work | Out-Null
@@ -52,11 +52,11 @@ if (-not $Electron) {
   Expand-Archive (Join-Path $work $name) -DestinationPath $Electron
 }
 
-$stage = Join-Path $work 'BloodRunner'
+$stage = Join-Path $work 'BloodCode'
 Copy-Item $Electron $stage -Recurse
-Rename-Item (Join-Path $stage 'electron.exe') 'BloodRunner.exe'
-& (Join-Path $PSScriptRoot 'set-exe-icon.ps1') -Exe (Join-Path $stage 'BloodRunner.exe') -Icon (Join-Path $Root 'app\assets\icon.ico')
-& (Join-Path $PSScriptRoot 'set-exe-info.ps1') -Exe (Join-Path $stage 'BloodRunner.exe') -Version $pkg.version
+Rename-Item (Join-Path $stage 'electron.exe') 'BloodCode.exe'
+& (Join-Path $PSScriptRoot 'set-exe-icon.ps1') -Exe (Join-Path $stage 'BloodCode.exe') -Icon (Join-Path $Root 'app\assets\icon.ico')
+& (Join-Path $PSScriptRoot 'set-exe-info.ps1') -Exe (Join-Path $stage 'BloodCode.exe') -Version $pkg.version
 Remove-Item (Join-Path $stage 'resources\default_app.asar') -ErrorAction SilentlyContinue
 $appDst = Join-Path $stage 'resources\app'
 New-Item -ItemType Directory -Force $appDst | Out-Null
@@ -68,36 +68,36 @@ New-Item -ItemType Directory -Force $engDst | Out-Null
 Copy-Item $engineExe $engDst
 Copy-Item (Join-Path $Repo 'LICENSE') (Join-Path $stage 'LICENSE.txt')
 New-Item -ItemType Directory -Force (Join-Path $stage 'bin') | Out-Null
-Copy-Item (Join-Path $PSScriptRoot 'bloodrunner.cmd') (Join-Path $stage 'bin')
+Copy-Item (Join-Path $PSScriptRoot 'bloodcode.cmd') (Join-Path $stage 'bin')
 $uninstall = Join-Path $Repo 'uninstall.ps1'
 
 New-Item -ItemType Directory -Force $Out | Out-Null
 $Out = (Resolve-Path $Out).Path
-$zip = Join-Path $Out 'BloodRunner-windows-x64.zip'
+$zip = Join-Path $Out 'BloodCode-windows-x64.zip'
 if (Test-Path $zip) { Remove-Item $zip }
 if (Test-Path $uninstall) { Copy-Item $uninstall $stage }
 Add-Type -AssemblyName System.IO.Compression.FileSystem
 [System.IO.Compression.ZipFile]::CreateFromDirectory($stage, $zip, [System.IO.Compression.CompressionLevel]::Optimal, $true)
 Remove-Item (Join-Path $stage 'uninstall.ps1') -ErrorAction SilentlyContinue
 $hash = (Get-FileHash $zip -Algorithm SHA256).Hash.ToLower()
-[System.IO.File]::WriteAllText("$zip.sha256", "$hash  BloodRunner-windows-x64.zip`n", (New-Object System.Text.UTF8Encoding($false)))
+[System.IO.File]::WriteAllText("$zip.sha256", "$hash  BloodCode-windows-x64.zip`n", (New-Object System.Text.UTF8Encoding($false)))
 Write-Host ("Done: {0} ({1:N0} MB)" -f $zip, ((Get-Item $zip).Length / 1MB))
 
 if (-not $NoInstaller) {
   if (-not $Iscc) { $Iscc = @("${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe", "$env:ProgramFiles\Inno Setup 6\ISCC.exe", "$env:LOCALAPPDATA\Programs\Inno Setup 6\ISCC.exe") | Where-Object { Test-Path $_ } | Select-Object -First 1 }
   if ($Iscc -and (Test-Path $Iscc)) {
-    $iss = Join-Path $Repo 'scripts\installer\BloodRunner.iss'
+    $iss = Join-Path $Repo 'scripts\installer\BloodCode.iss'
     $ErrorActionPreference = 'Continue'
     & $Iscc /Q "/DAppVersion=$($pkg.version)" "/DStage=$stage" "/DOutDir=$Out" "/DRepoRoot=$Repo" "/DIconFile=$(Join-Path $Root 'app\assets\icon.ico')" $iss
     $code = $LASTEXITCODE
     $ErrorActionPreference = 'Stop'
     if ($code) { throw 'installer build failed' }
-    $setup = Join-Path $Out 'BloodRunner-Win64-Setup.exe'
+    $setup = Join-Path $Out 'BloodCode-Win64-Setup.exe'
     $shash = (Get-FileHash $setup -Algorithm SHA256).Hash.ToLower()
-    [System.IO.File]::WriteAllText("$setup.sha256", "$shash  BloodRunner-Win64-Setup.exe`n", (New-Object System.Text.UTF8Encoding($false)))
+    [System.IO.File]::WriteAllText("$setup.sha256", "$shash  BloodCode-Win64-Setup.exe`n", (New-Object System.Text.UTF8Encoding($false)))
     Write-Host ("Done: {0} ({1:N0} MB)" -f $setup, ((Get-Item $setup).Length / 1MB))
   } else {
-    Write-Host 'Inno Setup 6 was not found, so only the zip was built. Install it from https://jrsoftware.org/isinfo.php to also build BloodRunner-Win64-Setup.exe.'
+    Write-Host 'Inno Setup 6 was not found, so only the zip was built. Install it from https://jrsoftware.org/isinfo.php to also build BloodCode-Win64-Setup.exe.'
   }
 }
 Remove-Item $work -Recurse -Force

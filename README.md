@@ -1,15 +1,15 @@
 <p align="center">
-  <img src="app/ui/logo.svg" width="112" alt="BloodRunner logo">
+  <img src="app/ui/logo.svg" width="112" alt="BloodCode logo">
 </p>
 
-<h1 align="center">BloodRunner</h1>
+<h1 align="center">BloodCode</h1>
 
 <p align="center">
   A free desktop app that runs large Mixture-of-Experts AI models on your own computer, built for graphics cards with 8 GB of memory.
 </p>
 
 <p align="center">
-  <strong>BloodRunner grew out of <a href="https://github.com/LocalMaxxer/LocalMaxxer">LocalMaxxer</a>.</strong> <a href="#where-bloodrunner-comes-from">More about its origin</a>
+  <strong>BloodCode grew out of <a href="https://github.com/LocalMaxxer/LocalMaxxer">LocalMaxxer</a>.</strong> <a href="#where-bloodcode-comes-from">More about its origin</a>
 </p>
 
 <p align="center">
@@ -23,20 +23,20 @@
   <a href="https://github.com/BloodApps/BloodRunner/discussions">Discussions</a>
 </p>
 
-![The chat in BloodRunner](assets/screens/chat.png)
+![The chat in BloodCode](assets/screens/chat.png)
 
-## Where BloodRunner comes from
+## Where BloodCode comes from
 
-BloodRunner started as a copy of [LocalMaxxer](https://github.com/LocalMaxxer/LocalMaxxer) 0.3.0. The engine, the app and most features come from that project. Thank you to its author.
+BloodCode started as a copy of [LocalMaxxer](https://github.com/LocalMaxxer/LocalMaxxer) 0.3.0. The engine, the app and most features come from that project. Thank you to its author.
 
-BloodRunner adds a local API for other programs, a terminal command and support for your own model files. It also has its own name, look and vocabulary. It is now an independent project and is not affiliated with LocalMaxxer, so please report BloodRunner problems here and not there.
+BloodCode adds a local API for other programs, a terminal command and support for your own model files. It also has its own name, look and vocabulary. It is now an independent project and is not affiliated with LocalMaxxer, so please report BloodCode problems here and not there.
 
 ## Project status
 
-BloodRunner is young. Please read this before you install it.
+BloodCode is young. Please read this before you install it.
 
 - **There is no release yet.** Ready installers do not exist. You have to [build it from source](#install). The first release will be 0.4.0.
-- **The new features need testing.** The local API with tool calls, GGUF import, the uncensored builds, the opencode button, `bloodrunner` and the IQ1 formats have automated tests. They have not been fully verified with real models. `bloodrunner` is untested on Windows and macOS.
+- **The new features need testing.** The local API with tool calls, GGUF import, the uncensored builds, the opencode button, `bloodcode` and the IQ1 formats have automated tests. They have not been fully verified with real models. `bloodcode` is untested on Windows and macOS.
 - **The speed numbers are not ours.** The LocalMaxxer project measured them for its version 0.3.0. We have not repeated the measurements.
 
 Reports from real hardware help a lot, including reports that something works. Share them in [Discussions](https://github.com/BloodApps/BloodRunner/discussions).
@@ -49,12 +49,12 @@ Reports from real hardware help a lot, including reports that something works. S
 - **Images** with Qwen-Image-2.1 Turbo, and **videos** that Qwen 4 writes as code and the app renders to MP4.
 - **Pulse**: tasks that the AI repeats on a schedule.
 - **Blood seal**: an app lock with chats and pulses encrypted on disk with a key made from your PIN.
-- **No account and no cloud.** After a model is downloaded, chatting works offline. See [when the app goes online](docs/faq.md#does-bloodrunner-send-my-data-anywhere).
+- **No account and no cloud.** After a model is downloaded, chatting works offline. See [when the app goes online](docs/faq.md#does-bloodcode-send-my-data-anywhere).
 
-New in BloodRunner:
+New in BloodCode:
 
 - **[Bloodline](docs/local-api.md)**, the local API: an OpenAI-compatible API with tool calls, for programs on the same computer.
-- **[`bloodrunner`](docs/cli.md)**: models, settings and the local API from a terminal.
+- **[`bloodcode`](docs/cli.md)**: models, settings and the local API from a terminal.
 - **[opencode](docs/local-api.md#opencode)**: one button or one command adds your models to the opencode coding agent.
 - **[Transfusion](docs/models.md#your-own-gguf-files)**: import Qwen 4 GGUF files that are already on your disk.
 - **[Raw blood](docs/models.md#raw-blood-uncensored-qwen-4-builds)**: uncensored Qwen 4 builds as downloads, and support for the IQ1_S and IQ1_M formats.
@@ -76,7 +76,7 @@ New in BloodRunner:
 
 ## Install
 
-There is no release yet, so every way to install BloodRunner builds it from source.
+There is no release yet, so every way to install BloodCode builds it from source.
 
 ### Linux
 
@@ -86,7 +86,7 @@ You need `curl`, `unzip` and a C compiler (Ubuntu and Debian: `sudo apt install 
 curl -fsSL https://github.com/BloodApps/BloodRunner/raw/main/install.sh | BLOOD_FROM_SOURCE=1 sh
 ```
 
-Then open BloodRunner from the app menu, or run `bloodrunner`. With words behind it, such as `bloodrunner help`, it is the [terminal command](docs/cli.md).
+Then open BloodCode from the app menu, or run `bloodcode`. With words behind it, such as `bloodcode help`, it is the [terminal command](docs/cli.md).
 
 ### Windows
 
@@ -94,7 +94,7 @@ Install [Rust](https://rustup.rs), [Node.js](https://nodejs.org) and the [Vulkan
 
 ```powershell
 powershell -ep bypass -file scripts\package-windows.ps1
-$env:BLOOD_ZIP = "$PWD\release\BloodRunner-windows-x64.zip"
+$env:BLOOD_ZIP = "$PWD\release\BloodCode-windows-x64.zip"
 powershell -ep bypass -file install.ps1
 ```
 
@@ -104,7 +104,7 @@ Install Rust, Node.js and glslang 16.6.0. Then, in a copy of the source:
 
 ```sh
 BLOOD_GLSLANG=/path/to/glslang bash scripts/package-macos.sh
-BLOOD_DMG="$PWD/release/BloodRunner-macos-arm64.dmg" sh install.sh
+BLOOD_DMG="$PWD/release/BloodCode-macos-arm64.dmg" sh install.sh
 ```
 
 [Building from source](docs/building.md) has the details, the options and how to uninstall.
@@ -113,7 +113,7 @@ BLOOD_DMG="$PWD/release/BloodRunner-macos-arm64.dmg" sh install.sh
 
 ### The app
 
-1. Open BloodRunner. On the first start it measures your hardware and marks the model that fits best.
+1. Open BloodCode. On the first start it measures your hardware and marks the model that fits best.
 2. Download that model. The smallest one is 5.2 GB.
 3. Write a message. The first answer takes longer, because the model has to load.
 
@@ -121,7 +121,7 @@ Agent tools are off until you turn them on. When they are on, the default permis
 
 ### The local API
 
-Turn on **Settings > Model & memory > Bloodline (local API)**, or run `bloodrunner launch`. Then:
+Turn on **Settings > Model & memory > Bloodline (local API)**, or run `bloodcode launch`. Then:
 
 ```sh
 curl http://127.0.0.1:8787/v1/chat/completions \
@@ -134,10 +134,10 @@ The API listens on `127.0.0.1` only and has no password. [Local API](docs/local-
 ### The terminal
 
 ```sh
-bloodrunner models                                  # what is there and what is installed
-bloodrunner models download qwen4-35b-a3b q4_k_m    # 32.9 GB, Ctrl+C pauses
-bloodrunner launch                                  # asks for model, context size and port
-bloodrunner doctor                                  # checks the engine, folders, port and graphics card
+bloodcode models                                  # what is there and what is installed
+bloodcode models download qwen4-35b-a3b q4_k_m    # 32.9 GB, Ctrl+C pauses
+bloodcode launch                                  # asks for model, context size and port
+bloodcode doctor                                  # checks the engine, folders, port and graphics card
 ```
 
 ### opencode
@@ -145,22 +145,31 @@ bloodrunner doctor                                  # checks the engine, folders
 With the API running:
 
 ```sh
-bloodrunner connect opencode
+bloodcode connect opencode
 ```
 
 It shows what it will write and asks first. Restart opencode and pick the model with `/models`.
 
+## Coming from BloodRunner
+
+BloodCode was called BloodRunner before. Install it as above: the installer replaces the old app, and `bloodrunner` becomes `bloodcode`. At the first start, your settings, chats and models move to folders with the new name. Close BloodRunner first and let downloads finish. While something still uses the old folders, BloodCode works in them and moves them at a later start. If both old and new folders hold data, the new ones are used and the old ones stay as they are.
+
+- Files the AI made stay in `BloodRunner` in your Documents or home folder, which BloodCode goes on using.
+- An entry that BloodRunner added to opencode keeps the id `bloodrunner`, so your opencode settings still work.
+- On a Mac, `install.sh` removes the old app. If you drag BloodCode from the disk image instead, delete `BloodRunner.app` yourself.
+- On macOS and Linux, the browser of the AI may ask you to sign in to websites again.
+
 ## Coming from LocalMaxxer
 
-BloodRunner has its own folders, so you can have both apps installed. It does not pick up LocalMaxxer's settings, chats or models by itself.
+BloodCode has its own folders, so you can have both apps installed. It does not pick up LocalMaxxer's settings, chats or models by itself.
 
 You can keep your downloaded models. Choose the old folder under **Settings > Storage > Model files folder**, or use the terminal command:
 
 | System | Command |
 |---|---|
-| Linux | `bloodrunner settings set modelsDir ~/.local/share/LocalMaxxer/models` |
-| macOS | `bloodrunner settings set modelsDir ~/Library/Application\ Support/LocalMaxxer/models` |
-| Windows (PowerShell) | `bloodrunner settings set modelsDir "$env:LOCALAPPDATA\LocalMaxxer\models"` |
+| Linux | `bloodcode settings set modelsDir ~/.local/share/LocalMaxxer/models` |
+| macOS | `bloodcode settings set modelsDir ~/Library/Application\ Support/LocalMaxxer/models` |
+| Windows (PowerShell) | `bloodcode settings set modelsDir "$env:LOCALAPPDATA\LocalMaxxer\models"` |
 
 Two things to know:
 
@@ -193,7 +202,7 @@ Bug reports, tests on real hardware, documentation and code are all welcome. Ple
 
 ## Credits
 
-BloodRunner is built on [LocalMaxxer](https://github.com/LocalMaxxer/LocalMaxxer) 0.3.0, released under the MIT license. See [Where BloodRunner comes from](#where-bloodrunner-comes-from).
+BloodCode is built on [LocalMaxxer](https://github.com/LocalMaxxer/LocalMaxxer) 0.3.0, released under the MIT license. See [Where BloodCode comes from](#where-bloodcode-comes-from).
 
 Thanks also to the people who make and publish the models: Qwen, DeepSeek, Liquid AI, ggml-org, Unsloth, RadixArk, SC117, Abiray, whisper.cpp and Kokoro. Each model has its own license.
 

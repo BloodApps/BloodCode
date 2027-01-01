@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>BloodRunner: run large AI models on your own PC</title>
-<meta name="description" content="BloodRunner is an open source desktop app that runs large Mixture-of-Experts models such as Qwen 4 and DeepSeek on ordinary PCs.">
+<title>BloodCode: run large AI models on your own PC</title>
+<meta name="description" content="BloodCode is an open source desktop app that runs large Mixture-of-Experts models such as Qwen 4 and DeepSeek on ordinary PCs.">
 <meta name="theme-color" content="#f2cd78">
 <link rel="canonical" href="https://bloodrunner.bloodapps.org/">
 <link rel="icon" href="favicon-96.png" type="image/png" sizes="96x96">
@@ -26,8 +26,8 @@
   }
 </script>
 <meta property="og:type" content="website">
-<meta property="og:site_name" content="BloodRunner">
-<meta property="og:title" content="BloodRunner: run large AI models on your own PC">
+<meta property="og:site_name" content="BloodCode">
+<meta property="og:title" content="BloodCode: run large AI models on your own PC">
 <meta property="og:description" content="An open source desktop app for large Mixture-of-Experts models, with a local API and a command line.">
 <meta property="og:url" content="https://bloodrunner.bloodapps.org/">
 <meta property="og:image" content="https://bloodrunner.bloodapps.org/img/og.jpg">
@@ -43,7 +43,7 @@
 <div class="plasma">
   <header class="bar wrap">
     <a class="btn btn-line back" href="https://bloodapps.org/"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" d="M15 5l-7 7 7 7"/></svg>Back to BloodApps<svg viewBox="190 60 644 884" width="17" height="23" aria-hidden="true"><path fill="#d0112b" d="M512 70C546.9 165.2 630.6 249.9 701.6 343.4A34 34 0 0 1 698.6 388L536 550.5A34 34 0 0 1 488 550.5L325.4 388A34 34 0 0 1 322.4 343.4C393.4 249.9 477.1 165.2 512 70ZM763.2 435.3C795.9 493.3 818 556.3 818 628A306 306 0 0 1 777.8 779.6A34 34 0 0 1 724.2 786.8L561.5 624A34 34 0 0 1 561.5 576L709.5 427.9A34 34 0 0 1 763.2 435.3ZM260.8 435.3C228.1 493.3 206 556.3 206 628A306 306 0 0 0 246.2 779.6A34 34 0 0 0 299.8 786.8L462.5 624A34 34 0 0 0 462.5 576L314.5 427.9A34 34 0 0 0 260.8 435.3Z"/><path fill="#8a0c1f" d="M701.2 868.5A306 306 0 0 1 322.8 868.5A34 34 0 0 1 319.7 817.7L488 649.5A34 34 0 0 1 536 649.5L704.3 817.7A34 34 0 0 1 701.2 868.5Z"/></svg></a>
-    <a class="brand" href="./"><svg viewBox="0 0 64 64" width="30" height="30" aria-hidden="true"><rect x="2" y="2" width="60" height="60" rx="14" fill="#2a060d"/><path fill="#fff" d="M46 10C49 20 53 28 53 36.5A15.5 15.5 0 0 1 22 37.5C22 27 38 21 46 10ZM10 27H20V32H10ZM13 37H18V42H13ZM10 47H22V52H10Z"/></svg>BloodRunner</a>
+    <a class="brand" href="./"><svg viewBox="0 0 64 64" width="30" height="30" aria-hidden="true"><rect x="2" y="2" width="60" height="60" rx="14" fill="#2a060d"/><path fill="#fff" d="M46 10C49 20 53 28 53 36.5A15.5 15.5 0 0 1 22 37.5C22 27 38 21 46 10ZM10 27H20V32H10ZM13 37H18V42H13ZM10 47H22V52H10Z"/></svg>BloodCode</a>
     <nav aria-label="Main">
       <a href="#how">How it works</a>
       <a href="#pc">Your PC</a>
@@ -58,7 +58,7 @@
   <section class="hero wrap" aria-labelledby="title">
     <div class="hero-text">
       <h1 id="title"><span class="l1">Run large </span><span class="l2">AI models on </span><span class="l3">the PC </span><span class="l4">you have</span></h1>
-      <p>BloodRunner is an open source desktop app for Mixture-of-Experts models such as Qwen 4 and DeepSeek. The model runs on your own computer.</p>
+      <p>BloodCode is an open source desktop app for Mixture-of-Experts models such as Qwen 4 and DeepSeek. The model runs on your own computer.</p>
       <p class="next"><a href="#blood">Next, we rewrite it in Blood</a>, the programming language. <span data-rewrite>5%</span> is done.</p>
       <p>It grew out of <a href="https://github.com/LocalMaxxer/LocalMaxxer">LocalMaxxer</a>. <a href="#origin">More about its origin</a></p>
       <div class="actions">
@@ -79,7 +79,7 @@
     <div class="wrap">
       <div class="how-intro">
         <h2 id="how-title">Run 35 billion parameters on an 8 GB card</h2>
-        <p class="lead">Qwen 4 is made of 10,240 small parts, called experts. Each token uses only a few. BloodRunner puts each expert where your PC can run it best.</p>
+        <p class="lead">Qwen 4 is made of 10,240 small parts, called experts. Each token uses only a few. BloodCode puts each expert where your PC can run it best.</p>
       </div>
       <ul class="tiers">
         <li class="tier gpu"><div class="tier-text"><h3>Graphics card</h3><p>Keeps the experts your chat uses most. The choice is updated for each conversation.</p></div><div class="tier-stage"><img src="img/3d/gpu.webp" width="960" height="720" loading="lazy" decoding="async" alt="A graphics card in clear plastic, filled with blood around its two fans."></div></li>
@@ -94,7 +94,7 @@
 
   <section class="wrap" aria-labelledby="what-title">
     <h2 id="what-title">What it does</h2>
-    <a class="shot-link tilt" href="img/chat.webp"><img class="shot" src="img/chat.webp" width="1920" height="1200" alt="The BloodRunner chat window. Qwen 4 explains how a Mixture-of-Experts model works and shows a short Python example." decoding="async"></a>
+    <a class="shot-link tilt" href="img/chat.webp"><img class="shot" src="img/chat.webp" width="1920" height="1200" alt="The BloodCode chat window. Qwen 4 explains how a Mixture-of-Experts model works and shows a short Python example." decoding="async"></a>
     <p class="note">Screenshots on this page show sample chats and sample hardware.</p>
 
     <div class="feature">
@@ -116,7 +116,7 @@
     <div class="feature">
       <div>
         <h3>Pictures you can talk to</h3>
-        <p>Describe a picture, and Qwen-Image-2.1 Turbo draws it on your graphics card. Then say what should be different. BloodRunner keeps the picture close to the last one, or starts again if you want a new take.</p>
+        <p>Describe a picture, and Qwen-Image-2.1 Turbo draws it on your graphics card. Then say what should be different. BloodCode keeps the picture close to the last one, or starts again if you want a new take.</p>
         <p>Pictures can be square, wide or tall.</p>
       </div>
       <div class="clip" data-clip="pictures" data-depth="0.36"><img src="img/3d/pictures.webp" width="1440" height="1080" loading="lazy" decoding="async" alt="A clear speech bubble. The blood in it forms mountains, then dunes, then a city, below a red blood cell as the sun."></div>
@@ -132,7 +132,7 @@
     <div class="feature pulse">
       <div>
         <h3>A pulse does your tasks on time</h3>
-        <p>Give BloodRunner a prompt and a schedule. It researches, writes, or makes a picture or a video while the app is running.</p>
+        <p>Give BloodCode a prompt and a schedule. It researches, writes, or makes a picture or a video while the app is running.</p>
       </div>
       <div class="clip" data-clip="pulse" data-depth="0.16"><img src="img/3d/pulse.webp" width="2240" height="932" loading="lazy" decoding="async" alt="The line of a heartbeat as a clear tube. A beat pushes blood through it."></div>
       <ul class="beats">
@@ -163,7 +163,7 @@
     <div class="wrap">
       <p class="note flow-note" hidden><span class="moves">Each cell is one token. In one second, as many cells pass by as the model writes tokens.</span><span class="still">Each cell is one token. The more cells, the faster the model writes.</span></p>
       <p>DeepSeek V4.1 Flash runs on Windows and Linux with 16 GB of RAM, an 8 GB graphics card and an NVMe drive with 236 GB of free space. LocalMaxxer measured 15 to 20 tokens per second, with peaks of 30.</p>
-      <p class="note">BloodRunner is based on LocalMaxxer 0.3.0, and all speeds come from that project. We have not measured them again. Only the RTX 3060 and RX 6600 with 8 GB and the Mac mini M4 with 16 GB were tested.</p>
+      <p class="note">BloodCode is based on LocalMaxxer 0.3.0, and all speeds come from that project. We have not measured them again. Only the RTX 3060 and RX 6600 with 8 GB and the Mac mini M4 with 16 GB were tested.</p>
       <details class="tables">
         <summary>All models and speeds as tables</summary>
         <table class="by-memory">
@@ -223,10 +223,10 @@
     <svg class="surface" viewBox="0 0 100 40" preserveAspectRatio="none" aria-hidden="true"><path class="coat" d="M0 17C12 11 24 13 37 17S66 23 79 16S95 12 100 15V40H0Z"/><path class="below" d="M0 27C10 21 25 22 38 27S64 33 78 26S94 22 100 25V40H0Z"/></svg>
   <section id="blood" class="blood" aria-labelledby="blood-title">
     <div class="wrap">
-      <h2 id="blood-title">Next: BloodRunner in Blood</h2>
+      <h2 id="blood-title">Next: BloodCode in Blood</h2>
       <div class="move">
         <div>
-          <p class="lead">All apps of BloodApps are meant to be written in Blood, a programming language with a fitting name. BloodRunner began in TypeScript and Rust, so we plan to rewrite it part by part.</p>
+          <p class="lead">All apps of BloodApps are meant to be written in Blood, a programming language with a fitting name. BloodCode began in TypeScript and Rust, so we plan to rewrite it part by part.</p>
           <p>Blood compiles to native code. It checks the use of memory before the program runs and needs no garbage collector. Each function lists the services it uses, such as files or the clock, so a test can replace them.</p>
           <p>It also has its own library for windows, buttons and text, drawn by the graphics card. The code here is part of <a href="https://github.com/anomalyco/blood/blob/dev/pkg/ui/examples/checklist.blood">an example from Blood</a>. The window in front of it is a copy for this page that works like the real one.<span class="try"></span></p>
           <p><a href="https://blood-lang.org/">Website of Blood</a><br><a href="https://github.com/anomalyco/blood">Blood on GitHub</a></p>
@@ -268,7 +268,7 @@ ui.kit.button(<i>mut</i> v, <q>"publish"</q>, label, btn, .Dark, .Publish)</code
       </div>
       <!-- /rewrite -->
       <div class="scroll"><table class="plan">
-        <caption class="sr">Languages of BloodRunner today and in the plan</caption>
+        <caption class="sr">Languages of BloodCode today and in the plan</caption>
         <thead><tr><th scope="col">Part</th><th scope="col">Today</th><th scope="col">Plan</th></tr></thead>
         <tbody>
           <tr><th scope="row">App</th><td>TypeScript</td><td>Blood</td></tr>
@@ -287,16 +287,16 @@ ui.kit.button(<i>mut</i> v, <q>"publish"</q>, label, btn, .Dark, .Publish)</code
     <div class="split">
       <div>
         <p class="lead">The bloodline connects other programs to your models. They can use them through an OpenAI-compatible address.</p>
-        <p>Start it in Settings, or with <code>bloodrunner</code>, the command line of BloodRunner. If the model is not downloaded yet, <code>bloodrunner</code> asks first.</p>
+        <p>Start it in Settings, or with <code>bloodcode</code>, the command line of BloodCode. If the model is not downloaded yet, <code>bloodcode</code> asks first.</p>
         <p>The API listens on your own computer only and has no password. It loads its own copy of the model.</p>
         <ul class="links">
           <li><a href="https://github.com/BloodApps/BloodRunner/blob/main/docs/local-api.md">Local API guide</a></li>
-          <li><a href="https://github.com/BloodApps/BloodRunner/blob/main/docs/cli.md">bloodrunner command reference</a></li>
+          <li><a href="https://github.com/BloodApps/BloodRunner/blob/main/docs/cli.md">bloodcode command reference</a></li>
         </ul>
       </div>
       <div class="codes">
         <h3 id="c1">Start the API</h3>
-        <pre tabindex="0" aria-labelledby="c1"><code>bloodrunner launch --model qwen4-35b-a3b --context 32k</code></pre>
+        <pre tabindex="0" aria-labelledby="c1"><code>bloodcode launch --model qwen4-35b-a3b --context 32k</code></pre>
         <h3 id="c2">Send a message</h3>
         <pre tabindex="0" aria-labelledby="c2"><code>curl http://127.0.0.1:8787/v1/chat/completions \
   -H "Content-Type: application/json" \
@@ -306,10 +306,10 @@ ui.kit.button(<i>mut</i> v, <q>"publish"</q>, label, btn, .Dark, .Publish)</code
       {"role": "user", "content": "Hello"}
     ]
   }'</code></pre>
-        <p class="note">8787 is the default port. <code>bloodrunner launch --status</code> shows the address in use.</p>
+        <p class="note">8787 is the default port. <code>bloodcode launch --status</code> shows the address in use.</p>
       </div>
     </div>
-    <a class="shot-link tilt" data-depth="0.2" href="img/settings-api.webp"><img class="shot" src="img/settings-api.webp" width="1920" height="1200" loading="lazy" decoding="async" alt="BloodRunner settings with the local API switched on. It runs at 127.0.0.1, port 8787."></a>
+    <a class="shot-link tilt" data-depth="0.2" href="img/settings-api.webp"><img class="shot" src="img/settings-api.webp" width="1920" height="1200" loading="lazy" decoding="async" alt="BloodCode settings with the local API switched on. It runs at 127.0.0.1, port 8787."></a>
     </div>
   </section>
 
@@ -349,29 +349,29 @@ ui.kit.button(<i>mut</i> v, <q>"publish"</q>, label, btn, .Dark, .Publish)</code
     <h2 id="questions-title">Questions</h2>
     <div class="questions">
       <details><summary>Where can I download it?</summary><p>There is no release yet, so you <a href="#build">build it from source</a>. The first release will be 0.4.0.</p></details>
-      <details><summary>Is it free?</summary><p>Yes. BloodRunner is open source under the MIT license, without a subscription or usage limits. The models have their own licenses.</p></details>
+      <details><summary>Is it free?</summary><p>Yes. BloodCode is open source under the MIT license, without a subscription or usage limits. The models have their own licenses.</p></details>
       <details><summary>Does it work with NVIDIA and AMD?</summary><p>Yes. The engine uses Vulkan. You need a card with at least 4 GB and a driver with Vulkan 1.3.</p></details>
-      <details><summary>Does a larger graphics card help?</summary><p>Yes. BloodRunner fits its expert cache to the graphics memory you have. With more memory, more experts stay on the card.</p></details>
+      <details><summary>Does a larger graphics card help?</summary><p>Yes. BloodCode fits its expert cache to the graphics memory you have. With more memory, more experts stay on the card.</p></details>
       <details><summary>Which Macs work?</summary><p>Every Mac with Apple Silicon and macOS 13 or newer. Intel Macs do not work, and DeepSeek does not run on a Mac yet.</p></details>
       <details><summary>What is Adrenaline?</summary><p>A way to answer faster. A small model guesses a few tokens ahead, and the big model checks them in one pass. DeepSeek gets much faster this way but less accurate, so you can turn it off.</p></details>
-      <details><summary>How is it different from Ollama and LM Studio?</summary><p>Those apps run many models on many kinds of hardware. BloodRunner supports only a few, and concentrates on Mixture-of-Experts models on graphics cards with little memory.</p></details>
+      <details><summary>How is it different from Ollama and LM Studio?</summary><p>Those apps run many models on many kinds of hardware. BloodCode supports only a few, and concentrates on Mixture-of-Experts models on graphics cards with little memory.</p></details>
       <details><summary>Can the AI damage my files?</summary><p>With tools on, it can. The default mode does not ask before it edits files or runs commands. Choose <b>Ask first</b> under the message box to approve edits, commands and clicks on web pages.</p></details>
-      <details><summary>Is BloodRunner written in Blood?</summary><p>Not yet. The app is TypeScript and the engine is Rust. A rewrite <a href="#blood">in the language Blood</a> is planned, as for all apps of BloodApps.</p></details>
+      <details><summary>Is BloodCode written in Blood?</summary><p>Not yet. The app is TypeScript and the engine is Rust. A rewrite <a href="#blood">in the language Blood</a> is planned, as for all apps of BloodApps.</p></details>
       <details><summary>Is it the same as LocalMaxxer?</summary><p>No. It is an independent project that is <a href="#origin">based on LocalMaxxer 0.3.0</a>. You can install both next to each other.</p></details>
     </div>
     <p><a href="https://github.com/BloodApps/BloodRunner/blob/main/docs/faq.md">More questions and answers</a></p>
   </section>
 
   <section class="wrap" id="origin" aria-labelledby="origin-title">
-    <h2 id="origin-title">Where BloodRunner comes from</h2>
-    <p class="lead">BloodRunner started as a copy of <a href="https://github.com/LocalMaxxer/LocalMaxxer">LocalMaxxer</a> 0.3.0. The engine, the app and most features come from that project. Thank you to its author.</p>
-    <p>BloodRunner adds a local API for other programs, a terminal command and support for your own model files. It is now an independent project and is not affiliated with LocalMaxxer.</p>
+    <h2 id="origin-title">Where BloodCode comes from</h2>
+    <p class="lead">BloodCode started as a copy of <a href="https://github.com/LocalMaxxer/LocalMaxxer">LocalMaxxer</a> 0.3.0. The engine, the app and most features come from that project. Thank you to its author.</p>
+    <p>BloodCode adds a local API for other programs, a terminal command and support for your own model files. It is now an independent project and is not affiliated with LocalMaxxer.</p>
   </section>
 
   <section class="end" id="contribute" aria-labelledby="contribute-title">
     <div class="wrap">
     <h2 id="contribute-title">Contribute</h2>
-    <p class="lead">BloodRunner is the first app of <a href="https://bloodapps.org/">BloodApps</a>, and everyone can help. You do not need to write code to start.</p>
+    <p class="lead">BloodCode is the first app of <a href="https://bloodapps.org/">BloodApps</a>, and everyone can help. You do not need to write code to start.</p>
     <ul class="ways">
       <li><a href="https://github.com/BloodApps/BloodRunner/issues">Report a bug or suggest a feature</a><span>Tell us your graphics card, RAM and system.</span></li>
       <li><a href="https://github.com/BloodApps/BloodRunner/blob/main/CONTRIBUTING.md">Read the contribution guide</a><span>It covers setup, commit messages and pull requests.</span></li>
@@ -384,7 +384,7 @@ ui.kit.button(<i>mut</i> v, <q>"publish"</q>, label, btn, .Dark, .Publish)</code
 
 <footer>
   <div class="wrap">
-    <p>BloodRunner is an independent project, based on <a href="https://github.com/LocalMaxxer/LocalMaxxer">LocalMaxxer</a> 0.3.0. Thank you to its author.</p>
+    <p>BloodCode is an independent project, based on <a href="https://github.com/LocalMaxxer/LocalMaxxer">LocalMaxxer</a> 0.3.0. Thank you to its author.</p>
     <p><a href="https://bloodapps.org/">Back to BloodApps</a> <a href="https://github.com/BloodApps/BloodRunner">GitHub</a> <a href="https://github.com/BloodApps/BloodRunner/blob/main/docs/faq.md">FAQ</a> <a href="https://github.com/BloodApps/BloodRunner/blob/main/LICENSE">MIT license</a></p>
   </div>
 </footer>

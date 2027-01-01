@@ -1,7 +1,7 @@
 /// The chat window: its state, what it draws and how it answers input. Runs without a screen in tests.
 namespace window
 
-pub fn title() -> str { "BloodRunner" }
+pub fn title() -> str { "BloodCode" }
 
 pub enum Msg {
     Typed(ui.FieldChange)

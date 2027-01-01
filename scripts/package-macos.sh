@@ -9,13 +9,13 @@ MOLTENVK_VERSION=1.4.2
 MOLTENVK_TAR=MoltenVK-macos.tar
 MOLTENVK_SHA256=f95765a6229cb7b915990a2890ce12ebe36a730b021545d3d52ae69ce4c4024e
 APP_ID=io.github.bloodapps.bloodrunner
-NAME=BloodRunner-macos-arm64.dmg
+NAME=BloodCode-macos-arm64.dmg
 SIGN="${BLOOD_SIGN_ID:--}"
 keychain=""
 
 [ "$(uname -s)" = Darwin ] && [ "$(uname -m)" = arm64 ] || { echo "Run this on a Mac with Apple Silicon." >&2; exit 1; }
 version=$(sed -n 's/^ *"version": *"\([^"]*\)".*/\1/p' "$ROOT/app/package.json" | head -1)
-echo "Packaging BloodRunner $version for Apple Silicon"
+echo "Packaging BloodCode $version for Apple Silicon"
 
 if [ -z "${BLOOD_SKIP_BUILD:-}" ]; then
   (cd "$ROOT/app" && npm ci --ignore-scripts && npm run build)
@@ -40,28 +40,28 @@ stage="$work/stage"
 mkdir -p "$stage" "$work/electron" "$work/moltenvk"
 ditto -x -k "$work/electron.zip" "$work/electron"
 tar -xf "$work/moltenvk.tar" -C "$work/moltenvk"
-bundle="$stage/BloodRunner.app"
+bundle="$stage/BloodCode.app"
 mv "$work/electron/Electron.app" "$bundle"
 in="$bundle/Contents"
 res="$in/Resources"
-mv "$in/MacOS/Electron" "$in/MacOS/BloodRunner"
+mv "$in/MacOS/Electron" "$in/MacOS/BloodCode"
 rm -rf "$res/default_app.asar" "$res/electron.icns"
 
 plist() { /usr/libexec/PlistBuddy -c "$2" "$1" >/dev/null 2>&1; }
 put() { plist "$1" "Set :$2 $3" || plist "$1" "Add :$2 string $3"; }
 info="$in/Info.plist"
-put "$info" CFBundleName BloodRunner
-put "$info" CFBundleDisplayName BloodRunner
-put "$info" CFBundleExecutable BloodRunner
+put "$info" CFBundleName BloodCode
+put "$info" CFBundleDisplayName BloodCode
+put "$info" CFBundleExecutable BloodCode
 put "$info" CFBundleIdentifier "$APP_ID"
 put "$info" CFBundleIconFile icon.icns
 put "$info" CFBundleShortVersionString "$version"
 put "$info" CFBundleVersion "$version"
 put "$info" LSApplicationCategoryType public.app-category.productivity
-put "$info" NSHumanReadableCopyright "BloodRunner contributors"
-put "$info" NSMicrophoneUsageDescription "BloodRunner turns your voice into text on this Mac. The recording never leaves it."
+put "$info" NSHumanReadableCopyright "BloodCode contributors"
+put "$info" NSMicrophoneUsageDescription "BloodCode turns your voice into text on this Mac. The recording never leaves it."
 put "$info" NSAppleEventsUsageDescription "PC Runner opens and controls apps when you ask it to."
-put "$info" NSDocumentsFolderUsageDescription "BloodRunner keeps the files the AI makes for you in Documents/BloodRunner."
+put "$info" NSDocumentsFolderUsageDescription "BloodCode keeps the files the AI makes for you in Documents/BloodCode."
 put "$info" NSDesktopFolderUsageDescription "The AI can work with files on your Desktop when you ask it to."
 put "$info" NSDownloadsFolderUsageDescription "The AI can work with files in your Downloads when you ask it to."
 for k in CFBundleIconName ElectronAsarIntegrity NSCameraUsageDescription NSBluetoothAlwaysUsageDescription NSBluetoothPeripheralUsageDescription NSAudioCaptureUsageDescription; do plist "$info" "Delete :$k" || true; done
@@ -69,13 +69,13 @@ for k in CFBundleIconName ElectronAsarIntegrity NSCameraUsageDescription NSBluet
 for old in "$in/Frameworks/Electron Helper"*.app; do
   kind="$(basename "$old" .app)"
   kind="${kind#Electron Helper}"
-  new="$in/Frameworks/BloodRunner Helper$kind.app"
+  new="$in/Frameworks/BloodCode Helper$kind.app"
   mv "$old" "$new"
-  mv "$new/Contents/MacOS/Electron Helper$kind" "$new/Contents/MacOS/BloodRunner Helper$kind"
+  mv "$new/Contents/MacOS/Electron Helper$kind" "$new/Contents/MacOS/BloodCode Helper$kind"
   tail="$(printf '%s' "$kind" | tr -d ' ()' | tr '[:upper:]' '[:lower:]')"
-  put "$new/Contents/Info.plist" CFBundleName "BloodRunner Helper$kind"
-  put "$new/Contents/Info.plist" CFBundleDisplayName "BloodRunner Helper$kind"
-  put "$new/Contents/Info.plist" CFBundleExecutable "BloodRunner Helper$kind"
+  put "$new/Contents/Info.plist" CFBundleName "BloodCode Helper$kind"
+  put "$new/Contents/Info.plist" CFBundleDisplayName "BloodCode Helper$kind"
+  put "$new/Contents/Info.plist" CFBundleExecutable "BloodCode Helper$kind"
   put "$new/Contents/Info.plist" CFBundleIdentifier "$APP_ID.helper${tail:+.$tail}"
 done
 
@@ -99,7 +99,7 @@ cp "$work/electron/LICENSE" "$res/LICENSE.electron.txt"
 cp "$work/electron/LICENSES.chromium.html" "$res/"
 [ -f "$ROOT/LICENSE" ] && cp "$ROOT/LICENSE" "$res/LICENSE.txt"
 mkdir -p "$res/bin"
-install -m 755 "$ROOT/scripts/bloodrunner-macos.sh" "$res/bin/bloodrunner"
+install -m 755 "$ROOT/scripts/bloodcode-macos.sh" "$res/bin/bloodcode"
 [ -f "$ROOT/uninstall-macos.sh" ] && install -m 755 "$ROOT/uninstall-macos.sh" "$res/uninstall.sh"
 find "$bundle" -name .DS_Store -delete
 xattr -cr "$bundle"
@@ -131,14 +131,14 @@ if [ "$SIGN" = - ]; then echo "Signed without a certificate"; else echo "Signed 
 
 mkdir -p "$OUT"
 if [ -n "${BLOOD_APP_ONLY:-}" ]; then
-  rm -rf "$OUT/BloodRunner.app"
-  ditto "$bundle" "$OUT/BloodRunner.app"
-  echo "Done: $OUT/BloodRunner.app"
+  rm -rf "$OUT/BloodCode.app"
+  ditto "$bundle" "$OUT/BloodCode.app"
+  echo "Done: $OUT/BloodCode.app"
   exit 0
 fi
 ln -s /Applications "$stage/Applications"
 rm -f "$OUT/$NAME"
-hdiutil create -quiet -volname BloodRunner -srcfolder "$stage" -fs HFS+ -format ULMO -ov "$OUT/$NAME"
+hdiutil create -quiet -volname BloodCode -srcfolder "$stage" -fs HFS+ -format ULMO -ov "$OUT/$NAME"
 (cd "$OUT" && shasum -a 256 "$NAME" > "$NAME.sha256")
 echo "Done: $OUT/$NAME ($(du -m "$OUT/$NAME" | cut -f1) MB)"
 echo "SHA-256: $(cut -d' ' -f1 "$OUT/$NAME.sha256")"

@@ -4,11 +4,14 @@ import * as net from 'node:net';
 import * as os from 'node:os';
 import * as path from 'node:path';
 import { ApiOptions, ApiServer, isFree, taken, urlOf } from './apiServer';
+import { controlPath } from './migrate';
 import type { ApiState, ControlLink, LaunchOptions, ModelRow, OpName, Ops, Progress, SettingInfo, StatusInfo } from './controlTypes';
 import { DlState, Downloads, VARIANTS, VariantSpec } from './downloads';
 import { KNOWN_BUILDS } from './knownBuilds';
 import { LocalModel, LocalModels, officialBuilds } from './localModels';
 import { SettingSpec, Settings, SettingsStore, appVersion, defaultModelsDir, defaultWorkspace, enginePath, fixedPort, isPackaged, parseSetting, specOf, userDataDir } from './settings';
+
+export { controlPath };
 
 export interface Core {
   dir: () => string;
@@ -18,9 +21,9 @@ export interface Core {
   api: ApiServer;
 }
 
-/** The objects that own the files of BloodRunner. The app and `bloodrunner` build them the same way. */
+/** The objects that own the files of BloodCode. The app and `bloodcode` build them the same way. */
 export function createCore(dir: () => string, packaged: boolean, workspace: () => string = defaultWorkspace): Core {
-  const settings = new SettingsStore(() => path.join(dir(), 'settings.json'), { modelsDir: () => defaultModelsDir(packaged, dir()), agentWorkspace: workspace });
+  const settings = new SettingsStore(() => path.join(dir(), 'settings.json'), { modelsDir: () => defaultModelsDir(packaged), agentWorkspace: workspace });
   const models = () => settings.modelsDir();
   const downloads = new Downloads(models, () => path.join(dir(), 'catalog.json'), {
     home: () => path.join(dir(), 'downloader'),
@@ -32,7 +35,7 @@ export function createCore(dir: () => string, packaged: boolean, workspace: () =
       models,
       backups: dir,
       builtIn: () => [...new Set(downloads.all().map((v) => path.join(models(), v.model)))],
-      erased: () => [dir(), ...(process.platform !== 'darwin' && !settings.data.modelsDir && packaged ? [defaultModelsDir(packaged, dir())] : [])],
+      erased: () => [dir(), ...(process.platform !== 'darwin' && !settings.data.modelsDir && packaged ? [defaultModelsDir(packaged)] : [])],
     },
     [...officialBuilds(VARIANTS), ...KNOWN_BUILDS],
   );
@@ -150,8 +153,8 @@ export class Control {
 
   private async set(key: string, value: unknown, signal: AbortSignal): Promise<SettingInfo> {
     const spec = specOf(key);
-    if (!spec) throw new Error(/^variant\./.test(key) ? 'Choose the version of a model with: bloodrunner models use' : `There is no setting called "${key}".`);
-    if (spec.readOnly) throw new Error(`${key} can only be changed in the app: open BloodRunner and choose the folder in its settings.`);
+    if (!spec) throw new Error(/^variant\./.test(key) ? 'Choose the version of a model with: bloodcode models use' : `There is no setting called "${key}".`);
+    if (spec.readOnly) throw new Error(`${key} can only be changed in the app: open BloodCode and choose the folder in its settings.`);
     const next = value === undefined ? undefined : parseSetting(spec, value);
     if (key === 'model' && typeof next === 'string') await this.use(next, undefined, signal);
     else {
@@ -233,7 +236,7 @@ export class Control {
 
   private known(model: string): VariantSpec[] {
     const all = this.core.downloads.all().filter((v) => v.model === model);
-    if (!all.length) throw new Error(`There is no model called "${model}". See: bloodrunner models list`);
+    if (!all.length) throw new Error(`There is no model called "${model}". See: bloodcode models list`);
     return all;
   }
 
@@ -249,7 +252,7 @@ export class Control {
       const { settings, downloads, localModels } = this.core;
       if (imported(model)) {
         const m = (await localModels.list()).models.find((x) => x.id === model);
-        if (!m) throw new Error(`There is no model called "${model}". See: bloodrunner models list`);
+        if (!m) throw new Error(`There is no model called "${model}". See: bloodcode models list`);
         if (m.missing) throw new Error(`The file of "${m.name}" is not at ${m.path} any more.`);
         return this.setPrefs({ model });
       }
@@ -258,7 +261,7 @@ export class Control {
       if (!kinds.length) throw new Error(all.some((v) => kindOf(v) === 'part') && all.length === 1 ? 'This is a part of another model, so it cannot be chosen by itself.' : 'Only chat models and Whisper can be chosen here. Pick image models and video voices in the app.');
       const states = await Promise.all(kinds.map((v) => downloads.peek(v)));
       const ready = kinds.filter((_, i) => states[i].status === 'done');
-      if (!ready.length) throw new Error(`"${model}"${variant ? ` (${variant})` : ''} is not downloaded yet. Get it with: bloodrunner models download ${model}${variant ? ` ${variant}` : ''}`);
+      if (!ready.length) throw new Error(`"${model}"${variant ? ` (${variant})` : ''} is not downloaded yet. Get it with: bloodcode models download ${model}${variant ? ` ${variant}` : ''}`);
       const now = model === 'whisper' ? settings.get('voice') : settings.prefs()[`variant.${model}`];
       const pick = ready.find((v) => v.id === now) ?? ready[0];
       this.setPrefs(model === 'whisper' ? { voice: pick.id } : { model, [`variant.${model}`]: pick.id });
@@ -304,7 +307,7 @@ export class Control {
     return this.exclusive(async () => {
       const { downloads, localModels } = this.core;
       if (imported(model)) {
-        if (!localModels.find(model)) throw new Error(`There is no model called "${model}". See: bloodrunner models list`);
+        if (!localModels.find(model)) throw new Error(`There is no model called "${model}". See: bloodcode models list`);
         const busy = this.hooks.busy();
         if (busy) throw new Error(busy);
         await this.hooks.unload(model);
@@ -345,7 +348,7 @@ export class Control {
     } finally {
       const served = was && ((was.options.auto === 'model' ? undefined : was.options.model) ?? process.env.BLOOD_API_MODEL);
       if (served === model && !(await this.versions(model)).length) {
-        note = `The local API served ${model}, so it is off now. Start it with another model: bloodrunner launch`;
+        note = `The local API served ${model}, so it is off now. Start it with another model: bloodcode launch`;
         if (this.hooks.app) settings.patch({ localApi: false });
         api.emit('status', api.status);
       } else await this.restartApi(undefined, was);
@@ -414,7 +417,7 @@ export class Control {
     await api.start(this.hooks.engine(), engineEnv(settings), port ? { ...options, port, move: false } : options, was?.alone ?? false);
   }
 
-  /** The switch in the app. A server that `bloodrunner` started is used instead of a second one. */
+  /** The switch in the app. A server that `bloodcode` started is used instead of a second one. */
   async switchApi(on: boolean): Promise<void> {
     const { api, settings } = this.core;
     settings.patch({ localApi: on });
@@ -438,7 +441,7 @@ export class Control {
           const other = (['port', 'model', 'variant', 'context', 'idleMins'] as const).filter((k) => want[k] !== undefined && want[k] !== now.options[k]);
           if (!other.length) return this.apiState();
           const names = { port: 'port', model: 'model', variant: 'version', context: 'context size', idleMins: 'idle time' };
-          throw new Error(`The API already runs at ${api.status.url} with another ${other.map((k) => names[k]).join(' and ')}. Stop it first with: bloodrunner launch --stop`);
+          throw new Error(`The API already runs at ${api.status.url} with another ${other.map((k) => names[k]).join(' and ')}. Stop it first with: bloodcode launch --stop`);
         }
       }
       if (want.model !== undefined) await this.servable(want.model, want.variant);
@@ -465,10 +468,10 @@ export class Control {
   }
 
   private async servable(model: string, variant?: string): Promise<void> {
-    if (imported(model)) throw new Error('The API cannot use models that you imported yet. Pick one from: bloodrunner models list');
+    if (imported(model)) throw new Error('The API cannot use models that you imported yet. Pick one from: bloodcode models list');
     if (!(variant === undefined ? this.known(model) : [this.variant(model, variant)]).some((v) => kindOf(v) === 'chat')) throw new Error(`"${model}"${variant ? ` (${variant})` : ''} is not a chat model.`);
     const there = await this.versions(model);
-    if (variant === undefined ? !there.length : !there.includes(variant)) throw new Error(`"${model}"${variant ? ` (${variant})` : ''} is not downloaded yet. Get it with: bloodrunner models download ${model}${variant ? ` ${variant}` : ''}`);
+    if (variant === undefined ? !there.length : !there.includes(variant)) throw new Error(`"${model}"${variant ? ` (${variant})` : ''} is not downloaded yet. Get it with: bloodcode models download ${model}${variant ? ` ${variant}` : ''}`);
   }
 
   private async stopApi(signal: AbortSignal): Promise<ApiState> {
@@ -504,7 +507,7 @@ const SHAPES: { [K in OpName]: Record<string, [Kind, boolean]> } = {
 const LIMITS: Record<string, [number, number, string]> = { port: [1, 65535, 'The port'], context: [2048, 1 << 20, 'The context size'], idleMins: [0, 100_000, 'The idle time in minutes'] };
 
 function check(op: unknown, args: unknown): asserts op is OpName {
-  if (typeof op !== 'string' || !Object.hasOwn(SHAPES, op)) throw new Error(`BloodRunner does not know the request "${String(op).slice(0, 60)}".`);
+  if (typeof op !== 'string' || !Object.hasOwn(SHAPES, op)) throw new Error(`BloodCode does not know the request "${String(op).slice(0, 60)}".`);
   if (!args || typeof args !== 'object' || Array.isArray(args)) throw new Error(`The request "${op}" is not valid.`);
   const shape = SHAPES[op as OpName];
   const given = args as Record<string, unknown>;
@@ -528,15 +531,6 @@ const MAX_CLIENTS = 32;
 const MAX_OPEN = 16;
 const HELLO_MS = 3000;
 const sleep = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
-
-/** Where the owner of the files in `dir` listens. */
-export function controlPath(dir: string): string {
-  const at = path.resolve(dir);
-  const name = crypto.createHash('sha256').update(process.platform === 'win32' ? `${os.userInfo().username}\n${at.toLowerCase()}` : at).digest('hex').slice(0, 24);
-  if (process.platform === 'win32') return `\\\\.\\pipe\\bloodrunner-${name}`;
-  const file = path.join(at, 'control.sock');
-  return Buffer.byteLength(file) <= 100 ? file : path.join(os.tmpdir(), `bloodrunner-${process.getuid?.() ?? 0}`, `${name}.sock`);
-}
 
 function readyFolder(sock: string, dir: string): void {
   if (process.platform === 'win32') return;
@@ -591,7 +585,7 @@ const say = (s: net.Socket, msg: unknown): void => {
 
 type Seen = { kind: 'none' | 'silent' | 'closed' } | { kind: 'app' | 'cli'; socket: net.Socket };
 
-/** Looks who listens. The socket of an app or `bloodrunner` that answers is handed over paused. */
+/** Looks who listens. The socket of an app or `bloodcode` that answers is handed over paused. */
 function look(sock: string): Promise<Seen> {
   return new Promise((resolve) => {
     const s = net.connect(sock);
@@ -626,7 +620,7 @@ function look(sock: string): Promise<Seen> {
   });
 }
 
-/** Listens on the socket. Whoever listens is the only one who writes the files of BloodRunner. */
+/** Listens on the socket. Whoever listens is the only one who writes the files of BloodCode. */
 class Owner {
   private clients = new Set<net.Socket>();
   private ready: Promise<Control>;
@@ -642,7 +636,7 @@ class Owner {
   static listen(sock: string, app: boolean): Promise<Owner | null> {
     return new Promise((resolve, reject) => {
       const server = net.createServer();
-      server.once('error', (e: NodeJS.ErrnoException) => (e.code === 'EADDRINUSE' || (process.platform === 'win32' && e.code === 'EACCES') ? resolve(null) : reject(new Error(`BloodRunner could not open its control connection at ${sock} (${e.code ?? e.message}).`))));
+      server.once('error', (e: NodeJS.ErrnoException) => (e.code === 'EADDRINUSE' || (process.platform === 'win32' && e.code === 'EACCES') ? resolve(null) : reject(new Error(`BloodCode could not open its control connection at ${sock} (${e.code ?? e.message}).`))));
       const owner = new Owner(server, app);
       const mask = process.platform === 'win32' ? 0 : process.umask(0o177);
       try {
@@ -685,7 +679,7 @@ class Owner {
       const id = m.id as number;
       if (m.cancel === true) return open.get(id)?.abort(new Error('The request was stopped.'));
       const fail = (error: string) => say(s, { id, error });
-      if (!this.app) return fail('Another bloodrunner command is changing BloodRunner right now.');
+      if (!this.app) return fail('Another bloodcode command is changing BloodCode right now.');
       if (open.has(id) || open.size >= MAX_OPEN) return fail('Too many requests at once.');
       const stop = new AbortController();
       open.set(id, stop);
@@ -727,7 +721,7 @@ async function sweep(sock: string): Promise<void> {
   }
 }
 
-/** Becomes the owner. Returns the socket of the app instead if `bloodrunner` asks and the app runs, and null when the wait is over. */
+/** Becomes the owner. Returns the socket of the app instead if `bloodcode` asks and the app runs, and null when the wait is over. */
 async function own(dir: string, app: boolean, waitMs: number, signal?: AbortSignal): Promise<Owner | net.Socket | null> {
   const sock = controlPath(dir);
   readyFolder(sock, dir);
@@ -745,7 +739,7 @@ async function own(dir: string, app: boolean, waitMs: number, signal?: AbortSign
   }
 }
 
-/** The app's side: takes the files, answers `bloodrunner`, and keeps trying if a `bloodrunner` command holds them for long. */
+/** The app's side: takes the files, answers `bloodcode`, and keeps trying if a `bloodcode` command holds them for long. */
 export class ControlHost {
   private owner: Owner | null = null;
   private control: Control | null = null;
@@ -759,12 +753,12 @@ export class ControlHost {
       const got = await own(this.dir(), true, waitMs);
       if (got instanceof Owner) this.owner = got;
       else {
-        console.warn('Another bloodrunner command still holds the settings. BloodRunner starts anyway and takes them over when it is done.');
+        console.warn('Another bloodcode command still holds the settings. BloodCode starts anyway and takes them over when it is done.');
         void this.retry();
       }
     } catch (e) {
       this.unshared = true;
-      console.warn(`bloodrunner cannot reach this window: ${(e as Error).message}`);
+      console.warn(`bloodcode cannot reach this window: ${(e as Error).message}`);
     }
     if (this.ended) this.close();
     return !!this.owner;
@@ -784,7 +778,7 @@ export class ControlHost {
     }
   }
 
-  /** Answers `bloodrunner` and lets the app begin, now or as soon as the files are its own. */
+  /** Answers `bloodcode` and lets the app begin, now or as soon as the files are its own. */
   async serve(control: Control): Promise<void> {
     this.control = control;
     if (!this.owner && !this.unshared) return;
@@ -813,7 +807,7 @@ class Remote {
     };
     onLines(socket, MAX_ANSWER, (raw) => {
       const m = raw as { id?: number | null; result?: unknown; error?: string; progress?: Progress };
-      if (m.id === null) return end(m.error ?? 'BloodRunner refused the request.');
+      if (m.id === null) return end(m.error ?? 'BloodCode refused the request.');
       const o = this.open.get(m.id as number);
       if (!o) return;
       if (m.progress) return o.progress?.(m.progress);
@@ -822,14 +816,14 @@ class Remote {
       else o.done(m.result as never);
     }, end);
     socket.on('error', () => {});
-    socket.on('close', () => end('BloodRunner was closed before it answered.'));
-    if (socket.destroyed) end('BloodRunner was closed before it answered.');
+    socket.on('close', () => end('BloodCode was closed before it answered.'));
+    if (socket.destroyed) end('BloodCode was closed before it answered.');
     else socket.resume();
   }
 
   run<K extends OpName>(op: K, args: Ops[K]['args'], progress?: (p: Progress) => void, signal?: AbortSignal): Promise<Ops[K]['result']> {
     return new Promise((resolve, reject) => {
-      if (this.gone) return reject(new Error('BloodRunner was closed before it answered.'));
+      if (this.gone) return reject(new Error('BloodCode was closed before it answered.'));
       if (signal?.aborted) return reject(signal.reason as Error);
       const id = ++this.seq;
       const stop = () => say(this.socket, { id, cancel: true });
@@ -846,10 +840,10 @@ class Remote {
   }
 }
 
-/** The app started while `bloodrunner` worked on its own, so the request has to go there. */
+/** The app started while `bloodcode` worked on its own, so the request has to go there. */
 class AppRuns extends Error {
   constructor(readonly socket: net.Socket) {
-    super('BloodRunner has started.');
+    super('BloodCode has started.');
   }
 }
 
@@ -878,7 +872,7 @@ class Link implements ControlLink {
       const seen = await look(sock);
       if (seen.kind === 'app') return (this.remote = new Remote(seen.socket));
       if ('socket' in seen) seen.socket.destroy();
-      if (seen.kind === 'silent') throw new Error('BloodRunner is running but does not answer. Try again, or restart it.');
+      if (seen.kind === 'silent') throw new Error('BloodCode is running but does not answer. Try again, or restart it.');
       if (seen.kind !== 'closed') return null;
       await sleep(50);
     }
@@ -892,7 +886,7 @@ class Link implements ControlLink {
 
   private async alone<T>(change: () => Promise<T>, signal: AbortSignal): Promise<T> {
     const got = await own(userDataDir(), false, this.waitMs, signal);
-    if (!got) throw new Error('Another bloodrunner command is changing BloodRunner right now. Try again in a moment.');
+    if (!got) throw new Error('Another bloodcode command is changing BloodCode right now. Try again in a moment.');
     if (!(got instanceof Owner)) throw new AppRuns(got);
     try {
       signal.throwIfAborted();

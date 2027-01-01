@@ -7,7 +7,8 @@ import { doctor, system } from './cliDoctor';
 import { download, progressText } from './cliDownload';
 import { cancellable, clean, Deps, Failure, Interrupted, paint, sentence, size, table, UsageError } from './cliIo';
 import { apiLines, launch } from './cliLaunch';
-import { appVersion, enginePath, parseSetting, specOf } from './settings';
+import { moveOldFolders } from './migrate';
+import { appVersion, enginePath, isPackaged, parseSetting, specOf } from './settings';
 
 export interface Ctx {
   d: Deps;
@@ -29,7 +30,7 @@ interface Command {
 }
 
 const need = (c: Ctx, min: number, max: number, usage: string): string[] => {
-  if (c.args.length < min || c.args.length > max) throw new UsageError(`Usage: bloodrunner ${usage}`);
+  if (c.args.length < min || c.args.length > max) throw new UsageError(`Usage: bloodcode ${usage}`);
   return c.args;
 };
 
@@ -53,7 +54,7 @@ function pick(rows: ModelRow[], model: string, variant: string | undefined, like
 
 const MODELS: Record<string, (c: Ctx, args: string[]) => Promise<number>> = {
   async list(c, args) {
-    if (args.length) throw new UsageError('Usage: bloodrunner models list');
+    if (args.length) throw new UsageError('Usage: bloodcode models list');
     const all = await rowsOf(c);
     const order = [...new Set(all.map((r) => r.model))];
     const rows = [...all].sort((a, b) => order.indexOf(a.model) - order.indexOf(b.model));
@@ -64,7 +65,7 @@ const MODELS: Record<string, (c: Ctx, args: string[]) => Promise<number>> = {
     return 0;
   },
   async use(c, args) {
-    if (args.length < 1 || args.length > 2) throw new UsageError('Usage: bloodrunner models use MODEL [VERSION]');
+    if (args.length < 1 || args.length > 2) throw new UsageError('Usage: bloodcode models use MODEL [VERSION]');
     const rows = await rowsOf(c);
     const group = findModel(rows, args[0]);
     const variant = args[1] === undefined ? undefined : findVariant(group, args[1]).variant;
@@ -73,25 +74,25 @@ const MODELS: Record<string, (c: Ctx, args: string[]) => Promise<number>> = {
     return 0;
   },
   async download(c, args) {
-    if (args.length < 1 || args.length > 2) throw new UsageError('Usage: bloodrunner models download MODEL [VERSION] [--background]');
+    if (args.length < 1 || args.length > 2) throw new UsageError('Usage: bloodcode models download MODEL [VERSION] [--background]');
     const row = pick(await rowsOf(c), args[0], args[1], (r) => r.kind !== 'part' && r.status === 'paused');
     if (row.variant === null) throw new Failure(`${clean(row.label)} is an imported model, there is nothing to download`);
     const background = !!c.flags.background;
     if (!c.json && !background) c.print(`Downloading ${clean(row.label)} (${size(row.total)}). Press Ctrl+C to pause.`);
     const s = await download(c.d, await c.link(), row.model, row.variant, { background, quiet: c.json });
-    c.show(s, () => [s.status === 'done' ? `${clean(row.label)} is installed.` : `Downloading ${clean(row.label)} in the background. Check it with bloodrunner downloads.`]);
+    c.show(s, () => [s.status === 'done' ? `${clean(row.label)} is installed.` : `Downloading ${clean(row.label)} in the background. Check it with bloodcode downloads.`]);
     return 0;
   },
   async pause(c, args) {
-    if (args.length < 1 || args.length > 2) throw new UsageError('Usage: bloodrunner models pause MODEL [VERSION]');
+    if (args.length < 1 || args.length > 2) throw new UsageError('Usage: bloodcode models pause MODEL [VERSION]');
     const row = pick(await rowsOf(c), args[0], args[1], (r) => r.status === 'downloading' || r.status === 'checking' || r.status === 'verifying' || r.status === 'preparing');
     if (row.variant === null) throw new Failure(`${clean(row.label)} is an imported model, there is no download to pause`);
     await (await c.link()).run('download.pause', { model: row.model, variant: row.variant });
-    c.show(null, () => [`Paused ${clean(row.label)}. Continue with: bloodrunner models download ${clean(row.model)} ${clean(row.variant)}`]);
+    c.show(null, () => [`Paused ${clean(row.label)}. Continue with: bloodcode models download ${clean(row.model)} ${clean(row.variant)}`]);
     return 0;
   },
   async remove(c, args) {
-    if (args.length < 1 || args.length > 2) throw new UsageError('Usage: bloodrunner models remove MODEL [VERSION] [--yes]');
+    if (args.length < 1 || args.length > 2) throw new UsageError('Usage: bloodcode models remove MODEL [VERSION] [--yes]');
     const row = pick(await rowsOf(c), args[0], args[1], (r) => r.status !== 'missing', true);
     const imported = row.kind === 'imported';
     const what = imported
@@ -110,7 +111,7 @@ const MODELS: Record<string, (c: Ctx, args: string[]) => Promise<number>> = {
     return 0;
   },
   async import(c, args) {
-    if (args.length !== 1) throw new UsageError('Usage: bloodrunner models import PATH [--name NAME]');
+    if (args.length !== 1) throw new UsageError('Usage: bloodcode models import PATH [--name NAME]');
     const name = typeof c.flags.name === 'string' ? { name: c.flags.name } : {};
     const link = await c.link();
     let last = '';
@@ -128,7 +129,7 @@ const MODELS: Record<string, (c: Ctx, args: string[]) => Promise<number>> = {
     return 0;
   },
   async rename(c, args) {
-    if (args.length !== 2) throw new UsageError('Usage: bloodrunner models rename ID NAME');
+    if (args.length !== 2) throw new UsageError('Usage: bloodcode models rename ID NAME');
     const group = findModel((await rowsOf(c)).filter((r) => r.kind === 'imported'), args[0]);
     await (await c.link()).run('models.rename', { model: group[0].model, name: args[1] });
     c.show(null, () => [`Renamed ${clean(group[0].label)} to ${clean(args[1])}.`]);
@@ -160,19 +161,19 @@ function typed(c: Ctx, s: SettingInfo, text: string): unknown {
 
 const SETTINGS: Record<string, (c: Ctx, args: string[]) => Promise<number>> = {
   async list(c, args) {
-    if (args.length) throw new UsageError('Usage: bloodrunner settings list');
+    if (args.length) throw new UsageError('Usage: bloodcode settings list');
     const list = await (await c.link()).run('settings.list', {});
     c.show(list, () => table([['KEY', 'VALUE', 'ABOUT'], ...list.map((s) => [clean(s.key), shown(s.value), clean(s.help) + (s.choices ? ` (${s.choices.map(clean).join(', ')})` : '') + (s.readOnly ? ' [read-only, change it in the app]' : '')])]));
     return 0;
   },
   async get(c, args) {
-    if (args.length !== 1) throw new UsageError('Usage: bloodrunner settings get KEY');
+    if (args.length !== 1) throw new UsageError('Usage: bloodcode settings get KEY');
     const s = await findSetting(c, args[0]);
     c.show(s, () => [shown(s.value)]);
     return 0;
   },
   async set(c, args) {
-    if (args.length !== 2) throw new UsageError('Usage: bloodrunner settings set KEY VALUE');
+    if (args.length !== 2) throw new UsageError('Usage: bloodcode settings set KEY VALUE');
     const found = await findSetting(c, args[0]);
     const value = typed(c, found, args[1]);
     const s = await (await c.link()).run('settings.set', { key: found.key, value }).catch((e: Error) => {
@@ -182,7 +183,7 @@ const SETTINGS: Record<string, (c: Ctx, args: string[]) => Promise<number>> = {
     return 0;
   },
   async reset(c, args) {
-    if (args.length !== 1) throw new UsageError('Usage: bloodrunner settings reset KEY');
+    if (args.length !== 1) throw new UsageError('Usage: bloodcode settings reset KEY');
     const found = await findSetting(c, args[0]);
     const s = await (await c.link()).run('settings.reset', { key: found.key });
     c.show(s, () => [`${clean(s.key)} = ${shown(s.value)} (default)`]);
@@ -203,7 +204,7 @@ const COMMANDS: Record<string, Command> = {
     more: [
       'Without options on a terminal it asks for the model, context size and port.',
       'With --yes, --no-tui or no terminal it asks nothing and uses the options and your settings.',
-      '--variant picks the version of the model, as bloodrunner models shows it.',
+      '--variant picks the version of the model, as bloodcode models shows it.',
       '--context takes 32k, 64k, 128k or a number. --idle unloads the model after that many minutes, 0 never.',
       '--yes also allows a download. --plan shows what would happen and changes nothing.',
     ],
@@ -227,8 +228,8 @@ const COMMANDS: Record<string, Command> = {
       const [target] = need(c, 0, 1, 'connect [opencode] [--write] [--check]');
       if (c.flags.write && c.flags.check) throw new UsageError('Use either --write or --check');
       if (target === undefined) {
-        if (c.flags.write || c.flags.check) throw new UsageError('Name the program, as in bloodrunner connect opencode');
-        c.show(TOOLS, () => [...table(TOOLS.map((t) => [t.id, t.about])), '', 'Set one up with: bloodrunner connect opencode']);
+        if (c.flags.write || c.flags.check) throw new UsageError('Name the program, as in bloodcode connect opencode');
+        c.show(TOOLS, () => [...table(TOOLS.map((t) => [t.id, t.about])), '', 'Set one up with: bloodcode connect opencode']);
         return Promise.resolve(0);
       }
       if (target.toLowerCase() !== 'opencode') throw new UsageError(unknownWord('program', target, TOOLS.map((t) => t.id)));
@@ -238,11 +239,11 @@ const COMMANDS: Record<string, Command> = {
   models: {
     usage: ['models [list]', 'models use MODEL [VERSION]', 'models download MODEL [VERSION] [--background]', 'models pause MODEL [VERSION]', 'models remove MODEL [VERSION] [--yes]', 'models import PATH [--name NAME]', 'models rename ID NAME'],
     about: 'List, choose, download, import and remove models',
-    more: ['MODEL and VERSION are the names in bloodrunner models list, in any case.', 'remove asks first. For an imported model it only removes the list entry, your file stays.'],
+    more: ['MODEL and VERSION are the names in bloodcode models list, in any case.', 'remove asks first. For an imported model it only removes the list entry, your file stays.'],
     flags: ['background', 'yes', 'name'],
     run: (c) => {
       const sub = c.args[0] ?? 'list';
-      for (const [flag, of] of [['background', 'download'], ['yes', 'remove'], ['name', 'import']]) if (c.flags[flag] !== undefined && sub !== of) throw new UsageError(`--${flag} belongs to bloodrunner models ${of}`);
+      for (const [flag, of] of [['background', 'download'], ['yes', 'remove'], ['name', 'import']]) if (c.flags[flag] !== undefined && sub !== of) throw new UsageError(`--${flag} belongs to bloodcode models ${of}`);
       return group(MODELS)(c);
     },
   },
@@ -269,14 +270,14 @@ const COMMANDS: Record<string, Command> = {
       const s = await (await c.link()).run('status', {});
       const busy = s.downloads.filter((x) => x.status !== 'missing' && x.status !== 'done').length;
       c.show(s, () => [
-        `BloodRunner ${clean(s.version)}`,
+        `BloodCode ${clean(s.version)}`,
         `App        ${s.app ? 'running' : 'not running'}`,
         `Chat model ${s.model ? `${clean(s.model)}${s.variant ? ` ${clean(s.variant)}` : ''}` : 'none chosen'}`,
         ...apiLines(s.api),
         `Port       ${s.api.port}`,
         `Models     ${clean(s.modelsDir)}`,
         `Settings   ${clean(s.userData)}`,
-        `Downloads  ${busy ? `${busy} unfinished, see bloodrunner downloads` : 'none'}`,
+        `Downloads  ${busy ? `${busy} unfinished, see bloodcode downloads` : 'none'}`,
       ]);
       return 0;
     },
@@ -296,16 +297,16 @@ export function help(name: string | undefined, color = false): string[] {
   if (name !== undefined && name !== 'help') {
     if (!Object.hasOwn(COMMANDS, name)) throw new UsageError(unknownWord('command', name, names));
     const cmd = COMMANDS[name];
-    return [cmd.about + '.', '', ...cmd.usage.map((u) => `  bloodrunner ${u}`), ...(cmd.more ? ['', ...cmd.more] : []), '', '--output json prints the result as JSON.'];
+    return [cmd.about + '.', '', ...cmd.usage.map((u) => `  bloodcode ${u}`), ...(cmd.more ? ['', ...cmd.more] : []), '', '--output json prints the result as JSON.'];
   }
   return [
-    `${paint(color, 1, 'bloodrunner')}  BloodRunner in the terminal`,
+    `${paint(color, 1, 'bloodcode')}  BloodCode in the terminal`,
     '',
     ...table(names.map((n) => [n, COMMANDS[n].about])).map((l) => `  ${l}`),
     '',
-    '  bloodrunner                without words it opens the app',
-    '  bloodrunner help COMMAND   details of one command',
-    '  bloodrunner --version      the version',
+    '  bloodcode                without words it opens the app',
+    '  bloodcode help COMMAND   details of one command',
+    '  bloodcode --version      the version',
     '  --output json              print the result as JSON',
   ];
 }
@@ -320,7 +321,7 @@ export async function main(argv: string[], d: Deps): Promise<number> {
     const show = (value: unknown, human: () => string[]) => (json ? print(JSON.stringify(value, null, 2)) : human().forEach(print));
     const [name, ...args] = pos;
     if (flags.version) {
-      show({ version: d.version }, () => [`bloodrunner ${d.version}`]);
+      show({ version: d.version }, () => [`bloodcode ${d.version}`]);
       return 0;
     }
     if (name === undefined || name === 'help' || flags.help) {
@@ -332,12 +333,12 @@ export async function main(argv: string[], d: Deps): Promise<number> {
     if (!Object.hasOwn(COMMANDS, name)) throw new UsageError(unknownWord('command', name, [...Object.keys(COMMANDS), 'help']));
     const cmd = COMMANDS[name];
     const wrong = Object.keys(flags).find((f) => f !== 'output' && !cmd.flags?.includes(f));
-    if (wrong) throw new UsageError(`bloodrunner ${name} has no option --${wrong}`);
+    if (wrong) throw new UsageError(`bloodcode ${name} has no option --${wrong}`);
     return await cmd.run({ d, json, args, flags, print: json ? () => {} : print, show, link: () => (link ??= d.open()) });
   } catch (e) {
     if (e instanceof Interrupted) return 130;
     const usage = e instanceof UsageError;
-    d.error(`bloodrunner: ${sentence((e as Error).message || String(e))}${usage ? ' See bloodrunner help.' : ''}\n`);
+    d.error(`bloodcode: ${sentence((e as Error).message || String(e))}${usage ? ' See bloodcode help.' : ''}\n`);
     return usage ? 2 : 1;
   } finally {
     const open = link as Promise<ControlLink> | null;
@@ -397,6 +398,7 @@ function realDeps(): Deps {
 
 if (require.main === module) {
   delete process.env.ELECTRON_RUN_AS_NODE;
+  moveOldFolders(isPackaged());
   void main(process.argv.slice(2), realDeps()).then((code) => {
     process.exitCode = code;
   });

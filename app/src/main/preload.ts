@@ -2,6 +2,8 @@ const { contextBridge, ipcRenderer, webUtils } = require('electron') as typeof i
 
 contextBridge.exposeInMainWorld('blood', {
   platform: process.platform,
+  /** Folders that moved, asked once the window needs them. */
+  moves: (): [string, string][] => ipcRenderer.sendSync('blood:moves') as [string, string][],
   demo: process.argv.includes('--blood-demo'),
   onboard: process.argv.includes('--blood-onboard'),
   send: (msg: unknown): Promise<boolean> => ipcRenderer.invoke('blood:send', msg),

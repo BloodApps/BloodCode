@@ -13,7 +13,8 @@ import { GgufProbe, headerFile, hubSearch, probeGguf, quantVariants, repoListing
 import { EngineProcess } from './engine';
 import { addToOpencode, apiModels } from './opencode';
 import { PcOverlay } from './pcOverlay';
-import { Settings, cleanPrefs, defaultModelsDir, enginePath, specOf } from './settings';
+import { leftovers, moveOldFolders, namedFolder, oldMoves } from './migrate';
+import { Settings, cleanPrefs, defaultModelsDir, enginePath, specOf, userDataDir } from './settings';
 import { Skills } from './skills';
 import { Vault, WipeJob, runPendingWipe, scheduleWipe, validPin } from './vault';
 import { VideoMaker, VideoToolResult } from './video';
@@ -29,7 +30,11 @@ const themeColors = (): { bar: string; symbols: string; back: string } => {
   return { bar: pick('sidebar'), symbols: pick('text-2'), back: pick('bg') };
 };
 const ORIGIN = 'blood://app';
-if (process.env.BLOOD_PROFILE) app.setPath('userData', path.resolve(process.env.BLOOD_PROFILE));
+app.setName('BloodCode');
+if (process.platform === 'win32') app.setAppUserModelId('BloodCode');
+// Before anything reads the folders: what an installation named BloodRunner left moves to the new name.
+moveOldFolders(app.isPackaged);
+app.setPath('userData', userDataDir());
 
 const CSP = [
   "default-src 'none'",
@@ -79,7 +84,7 @@ function engineRequest(msg: Record<string, unknown>, types: string[], ms: number
 const pcOverlay = new PcOverlay(ORIGIN, (m) => engine?.send(m) ?? false, engineRequest, (m) => toUI(m));
 
 const userData = (): string => app.getPath('userData');
-const core = createCore(userData, app.isPackaged, () => path.join(app.getPath('documents'), 'BloodRunner'));
+const core = createCore(userData, app.isPackaged, () => namedFolder(app.getPath('documents')));
 const { settings, downloads, localModels, api: apiServer } = core;
 const modelsDir = (): string => settings.modelsDir();
 const engineExe = (): string => enginePath(app.isPackaged);
@@ -87,7 +92,7 @@ const answers = new Set<string>();
 const control = new Control(core, {
   app: true,
   engine: engineExe,
-  busy: () => (answers.size || ttsWait.size || pcOverlay.running() ? 'BloodRunner is working on an answer right now. Try again when it is done.' : null),
+  busy: () => (answers.size || ttsWait.size || pcOverlay.running() ? 'BloodCode is working on an answer right now. Try again when it is done.' : null),
   unload: async (model) => {
     if (model !== undefined && loadedModel !== model && wantedModel !== model) return;
     engine?.send({ type: 'unload' });
@@ -181,7 +186,8 @@ const saveDirs = new Map<string, string>();
 function saveRoots(kind: 'Videos' | 'Images'): string[] {
   return ['home', 'documents', 'userData'].flatMap((n) => {
     try {
-      return [path.join(app.getPath(n as 'home'), n === 'userData' ? 'saved' : 'BloodRunner', kind)];
+      const base = app.getPath(n as 'home');
+      return [path.join(n === 'userData' ? path.join(base, 'saved') : namedFolder(base), kind)];
     } catch {
       return [];
     }
@@ -260,12 +266,22 @@ async function panic(): Promise<string[]> {
   const imported = localModels.traces();
   const job: WipeJob = { trees: [app.getPath('userData')], files: [...own.files, ...imported.files], empty: [...own.empty, ...imported.empty] };
   if (process.platform === 'darwin' && app.isPackaged) {
-    const home = defaultModelsDir(true, userData());
+    const home = defaultModelsDir(true);
     const old = settings.data.modelsDir ? await downloads.ownFiles(home).catch(() => none) : none;
     job.files.push(...old.files);
     job.empty.push(...old.empty, home, path.dirname(home));
     job.keep = [home];
-  } else if (!settings.data.modelsDir && app.isPackaged) job.trees.push(defaultModelsDir(true, userData()));
+  } else if (!settings.data.modelsDir && app.isPackaged) job.trees.push(defaultModelsDir(true));
+  // What an installation named BloodRunner left is erased as well.
+  const left = leftovers(app.isPackaged);
+  job.trees.push(...left.trees);
+  for (const dir of left.keep) {
+    // Only what was downloaded there: the folder may hold model files of the user's own.
+    const there = app.isPackaged ? await downloads.ownFiles(dir).catch(() => none) : none;
+    job.files.push(...there.files);
+    job.empty.push(...there.empty, dir, path.dirname(dir));
+    job.keep = [...(job.keep ?? []), dir];
+  }
   const targets = [...job.trees, ...job.files];
   if (process.env.BLOOD_PANIC_DRYRUN) {
     console.log(`[panic] dry run, would erase:\n${targets.join('\n')}`);
@@ -310,7 +326,7 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 
 function workspace(): string {
   if (settings.data.agentWorkspace) return settings.get('agentWorkspace') as string;
-  const dir = path.join(app.getPath('documents'), 'BloodRunner');
+  const dir = namedFolder(app.getPath('documents'));
   try {
     fsSync.mkdirSync(dir, { recursive: true });
   } catch {
@@ -380,7 +396,7 @@ function createWindow(): void {
     minWidth: 980,
     minHeight: 660,
     show: false,
-    title: 'BloodRunner',
+    title: 'BloodCode',
     ...(iconFile ? { icon: iconFile } : {}),
     backgroundColor: first.back,
     titleBarStyle: mac ? 'hiddenInset' : 'hidden',
@@ -559,8 +575,6 @@ function startEngine(): void {
   engine.start();
 }
 
-app.setName('BloodRunner');
-if (process.platform === 'win32') app.setAppUserModelId('BloodRunner');
 app.commandLine.appendSwitch('disable-features', 'MediaRouter,DialMediaRouteProvider,CastMediaRouteProvider,WebRtcHideLocalIpsWithMdns,GlobalMediaControls');
 app.commandLine.appendSwitch('force-webrtc-ip-handling-policy', 'disable_non_proxied_udp');
 const PURGE_FLAG = (): string => path.join(app.getPath('userData'), 'purge-local-storage');
@@ -598,6 +612,7 @@ if (!gotLock) {
     settings.load();
     agentBrowser.engine = settings.get('agentSearch') as Settings['agentSearch'] ?? 'duckduckgo';
     protocol.handle('blood', serveUI);
+    ipcMain.on('blood:moves', (e) => (e.returnValue = fromOurUI(e.senderFrame?.url) ? oldMoves() : []));
     videoMaker.init();
     ipcMain.handle('blood:mediaUrl', (e, p: unknown) => (fromOurUI(e.senderFrame?.url) && typeof p === 'string' ? videoMaker.mediaUrl(ORIGIN, p) : null));
     ipcMain.handle('blood:existing', (e, list: unknown) => (fromOurUI(e.senderFrame?.url) && Array.isArray(list) ? list.filter((p): p is string => typeof p === 'string' && fsSync.existsSync(p)) : []));
@@ -751,7 +766,7 @@ ipcMain.handle('blood:videoPrefs', (e, p: unknown) => {
       const id = typeof model === 'string' && model ? model : hfModelId(repo);
       try {
         const info = await repoInfo(repo, id);
-        if (!info.probe?.moe) return { ok: false, error: 'BloodRunner only runs mixture-of-experts (MoE) models, and this one is not MoE.' };
+        if (!info.probe?.moe) return { ok: false, error: 'BloodCode only runs mixture-of-experts (MoE) models, and this one is not MoE.' };
         const v = info.variants.find((x) => x.id === variant);
         if (!v) return { ok: false, error: 'That version is no longer in the repository.' };
         downloads.register(v);

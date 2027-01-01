@@ -4,7 +4,7 @@
 
 ![A big model is made of many small experts. The GPU keeps the ones your chat uses most, and the CPU runs all the others at the same time.](../assets/how-it-works.png)
 
-BloodRunner runs Mixture-of-Experts (MoE) models. Such a model splits each layer into many small "experts" and uses only a few of them for each token. Qwen 4 35B-A3B has 35 billion parameters, but a token needs only about 3 billion of them. It has 40 layers with 256 experts each. A token uses 8 experts per layer plus one shared expert.
+BloodCode runs Mixture-of-Experts (MoE) models. Such a model splits each layer into many small "experts" and uses only a few of them for each token. Qwen 4 35B-A3B has 35 billion parameters, but a token needs only about 3 billion of them. It has 40 layers with 256 experts each. A token uses 8 experts per layer plus one shared expert.
 
 So the computing work is small, but all the experts have to be stored somewhere. That is the problem the engine solves:
 
@@ -31,9 +31,9 @@ A small drafter model guesses several tokens ahead. The big model checks them al
 
 ## Compared with Ollama and LM Studio
 
-![Ollama and LM Studio put whole layers on the GPU, and GPU and CPU take turns. BloodRunner keeps the most-used experts of every layer on the GPU, and GPU and CPU work at the same time.](../assets/compare.png)
+![Ollama and LM Studio put whole layers on the GPU, and GPU and CPU take turns. BloodCode keeps the most-used experts of every layer on the GPU, and GPU and CPU work at the same time.](../assets/compare.png)
 
-Ollama and LM Studio are general-purpose apps that run many models on many kinds of hardware. BloodRunner supports only a few models and concentrates on MoE models on graphics cards with little memory. The picture comes from LocalMaxxer and shows the basic idea. It is not a benchmark.
+Ollama and LM Studio are general-purpose apps that run many models on many kinds of hardware. BloodCode supports only a few models and concentrates on MoE models on graphics cards with little memory. The picture comes from LocalMaxxer and shows the basic idea. It is not a benchmark.
 
 ![35 percent of gaming PCs have an 8 GB graphics card, more than any other size](../assets/gpu-memory.png)
 

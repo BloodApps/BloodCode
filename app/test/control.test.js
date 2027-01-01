@@ -121,7 +121,7 @@ test('folders follow the environment', () => {
   if (process.platform !== 'linux') return;
   const { XDG_DATA_HOME } = process.env;
   process.env.XDG_DATA_HOME = '/data';
-  assert.equal(defaultModelsDir(true), '/data/BloodRunner/models');
+  assert.equal(defaultModelsDir(true), '/data/BloodCode/models');
   if (XDG_DATA_HOME === undefined) delete process.env.XDG_DATA_HOME;
   else process.env.XDG_DATA_HOME = XDG_DATA_HOME;
 });
@@ -229,7 +229,7 @@ test('a second command waits, and the app starts even if one holds on', posix, a
   const other = net.createServer((s) => s.write('{"bloodrunner":1,"app":false}\n')).listen(sock);
   await once(other, 'listening');
   const l = await link({ waitMs: 200 });
-  await assert.rejects(l.run('settings.set', { key: 'theme', value: 'light' }), /Another bloodrunner command/);
+  await assert.rejects(l.run('settings.set', { key: 'theme', value: 'light' }), /Another bloodcode command/);
   const a = await app({ APP_WAIT: '200' });
   assert.equal(a.owned, false);
   other.close();

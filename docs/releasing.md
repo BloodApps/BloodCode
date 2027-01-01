@@ -1,6 +1,6 @@
 # Releasing
 
-For the maintainer. No BloodRunner release exists yet. The first one will be 0.4.0.
+For the maintainer. No BloodCode release exists yet. The first one will be 0.4.0.
 
 ## Before the first release
 
@@ -37,8 +37,8 @@ powershell -ep bypass -file scripts\package-windows.ps1
 
 You need these four files from `release\`:
 
-- `BloodRunner-windows-x64.zip` and `BloodRunner-windows-x64.zip.sha256`
-- `BloodRunner-Win64-Setup.exe` and `BloodRunner-Win64-Setup.exe.sha256`
+- `BloodCode-windows-x64.zip` and `BloodCode-windows-x64.zip.sha256`
+- `BloodCode-Win64-Setup.exe` and `BloodCode-Win64-Setup.exe.sha256`
 
 ## 3. Publish
 
@@ -55,8 +55,8 @@ gh workflow run release.yml --ref v0.4.0 -f tag=v0.4.0
 
 ## 4. Check
 
-- All nine files are there: the four for Windows, `BloodRunner-linux-x64.run`, `BloodRunner-linux-x64.tar.gz` with its `.sha256`, and `BloodRunner-macos-arm64.dmg` with its `.sha256`. The names must be exact, because the installers and the update look for them.
-- Install it on each system, open the app, load a model and run `bloodrunner doctor`.
+- All nine files are there: the four for Windows, `BloodCode-linux-x64.run`, `BloodCode-linux-x64.tar.gz` with its `.sha256`, and `BloodCode-macos-arm64.dmg` with its `.sha256`. The names must be exact, because the installers and the update look for them.
+- Install it on each system, open the app, load a model and run `bloodcode doctor`.
 - From the second release on: update an older version with **Settings > Version & Updates**.
 
 ## Versions

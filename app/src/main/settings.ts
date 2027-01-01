@@ -3,6 +3,7 @@ import * as fs from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
 import type { SettingInfo } from './controlTypes';
+import { dataFolder, modelsFolder, moved, namedFolder } from './migrate';
 
 export interface Settings {
   modelsDir?: string;
@@ -124,9 +125,7 @@ export function cleanPrefs(all: unknown): Record<string, unknown> {
 
 export function userDataDir(): string {
   if (process.env.BLOOD_PROFILE) return path.resolve(process.env.BLOOD_PROFILE);
-  if (process.platform === 'win32') return path.join(process.env.APPDATA || path.join(os.homedir(), 'AppData', 'Roaming'), 'BloodRunner');
-  if (process.platform === 'darwin') return path.join(os.homedir(), 'Library', 'Application Support', 'BloodRunner');
-  return path.join(process.env.XDG_CONFIG_HOME || path.join(os.homedir(), '.config'), 'BloodRunner');
+  return dataFolder();
 }
 
 const ENGINE = process.platform === 'win32' ? 'blood-engine.exe' : 'blood-engine';
@@ -140,11 +139,9 @@ export function enginePath(packaged = isPackaged()): string {
   return packaged ? path.join(ROOT, 'engine', ENGINE) : path.join(ROOT, 'engine', 'target', 'release', ENGINE);
 }
 
-export function defaultModelsDir(packaged = isPackaged(), userData = userDataDir()): string {
+export function defaultModelsDir(packaged = isPackaged()): string {
   if (!packaged) return process.env.BLOOD_MODELS ? path.resolve(process.env.BLOOD_MODELS) : path.join(ROOT, 'models');
-  if (process.platform === 'win32') return path.join(process.env.LOCALAPPDATA ?? userData, 'BloodRunner', 'models');
-  if (process.platform === 'darwin') return path.join(os.homedir(), 'Library', 'Application Support', 'BloodRunner', 'models');
-  return path.join(process.env.XDG_DATA_HOME || path.join(os.homedir(), '.local', 'share'), 'BloodRunner', 'models');
+  return modelsFolder();
 }
 
 export function defaultWorkspace(): string {
@@ -157,7 +154,7 @@ export function defaultWorkspace(): string {
     } catch {
     }
   }
-  return path.join(docs, 'BloodRunner');
+  return namedFolder(docs);
 }
 
 export function appVersion(): string {
@@ -257,7 +254,8 @@ export class SettingsStore {
     const raw = spec.pref ? (isObject(this.data.prefs) ? this.data.prefs[key] : undefined) : (this.data as Record<string, unknown>)[key];
     if (raw === undefined) return this.defaultOf(spec);
     try {
-      return parseSetting(spec, raw);
+      const value = parseSetting(spec, raw);
+      return spec.type === 'path' ? moved(value as string) : value;
     } catch {
       return this.defaultOf(spec);
     }

@@ -103,7 +103,7 @@ function titlebar(): HTMLElement {
   render();
   void send({ type: 'hello' });
   pcBtn.append(pcIc);
-  return h('header', { class: 'titlebar' }, h('div', { class: 'brand' }, logo(20), h('span', { class: 'brand-name' }, 'Blood', h('b', null, 'Runner'))), h('div', { class: 'tb-spacer' }), pill, pcBtn, themeBtn);
+  return h('header', { class: 'titlebar' }, h('div', { class: 'brand' }, logo(20), h('span', { class: 'brand-name' }, 'Blood', h('b', null, 'Code'))), h('div', { class: 'tb-spacer' }), pill, pcBtn, themeBtn);
 }
 document.documentElement.classList.add(`os-${window.blood.platform === 'darwin' ? 'mac' : window.blood.platform === 'win32' ? 'win' : 'linux'}`);
 

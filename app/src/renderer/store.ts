@@ -1,3 +1,5 @@
+import { relocate } from './moved.js';
+
 const SECURE = new Set(['chats', 'jobs', 'lastFolder', 'tasksCleared']);
 const SHARED = new Set(['model', 'context', 'idleMins', 'adrenaline', 'effort', 'thinking', 'researchLimit', 'thinkLimit', 'voice', 'voiceLang', 'theme', 'videoFormat', 'videoLength', 'videoVoice', 'videoSound']);
 const shared = (key: string): boolean => SHARED.has(key) || key.startsWith('variant.');
@@ -6,6 +8,9 @@ let pin = false;
 let dirty = false;
 let failed: (() => void) | null = null;
 let flushTimer: number | undefined;
+let moves: [string, string][] | null = null;
+
+const here = (json: string): string => relocate(json, (moves ??= window.blood.moves?.() ?? []));
 
 async function write(): Promise<void> {
   if (!vault) return;
@@ -30,7 +35,7 @@ export function onSaveFailed(cb: () => void): void {
 export async function openBook(): Promise<void> {
   const text = await window.blood.bookLoad();
   if (text) {
-    vault = JSON.parse(text) as Record<string, unknown>;
+    vault = JSON.parse(here(text)) as Record<string, unknown>;
     return;
   }
   const old: Record<string, unknown> = {};
@@ -60,7 +65,7 @@ export function load<T>(key: string, fallback: T): T {
   if (vault && SECURE.has(key)) return key in vault ? (vault[key] as T) : fallback;
   try {
     const raw = localStorage.getItem(`blood.${key}`);
-    return raw === null ? fallback : (JSON.parse(raw) as T);
+    return raw === null ? fallback : (JSON.parse(here(raw)) as T);
   } catch {
     return fallback;
   }
@@ -123,7 +128,7 @@ export function secureData(): Record<string, unknown> {
 }
 
 export function useVault(data: Record<string, unknown>): void {
-  vault = { ...data };
+  vault = JSON.parse(here(JSON.stringify(data))) as Record<string, unknown>;
   pin = true;
   for (const k of SECURE) {
     try {

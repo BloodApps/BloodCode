@@ -225,7 +225,7 @@ struct Win {
 }
 
 fn ours(name: &str) -> bool {
-    name == "BloodRunner" || name == "Electron"
+    name == "BloodCode" || name == "Electron"
 }
 
 fn system() -> Cf {
@@ -380,7 +380,7 @@ pub fn real_foreground() -> isize {
 
 pub fn observe() -> Result<View, String> {
     if !trusted(false) && !trusted(true) {
-        return Err("PC Runner needs Accessibility access on this Mac. Open System Settings → Privacy & Security → Accessibility, turn on BloodRunner, then try again.".into());
+        return Err("PC Runner needs Accessibility access on this Mac. Open System Settings → Privacy & Security → Accessibility, turn on BloodCode, then try again.".into());
     }
     let app = front_app();
     let app_name = attr_str(app.0, "AXTitle");
@@ -785,7 +785,7 @@ pub fn close(title: &str) -> Result<(String, bool), String> {
     let app = front_app();
     let owner = attr_str(app.0, "AXTitle");
     if ours(&owner) {
-        return Err("that is BloodRunner itself, so it stays open".into());
+        return Err("that is BloodCode itself, so it stays open".into());
     }
     let win = front_window(&app);
     let name = title_of(&app, &win);

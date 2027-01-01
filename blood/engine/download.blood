@@ -316,7 +316,7 @@ priv fn take_turn(job_file: str) -> Option<std.os.Fd> needs { std.sys.Fs, std.sy
 
 priv fn start_curl(url: str, range: Option<(u64, u64)>) -> std.sys.IoChild needs { std.sys.Process } fails { std.sys.IoError } {
     let command = std.sys.command("curl")
-    command.args = ["-L", "-s", "--fail", "-A", "BloodRunner", "--speed-limit", "2000", "--speed-time", "30", "--connect-timeout", "20"]
+    command.args = ["-L", "-s", "--fail", "-A", "BloodCode", "--speed-limit", "2000", "--speed-time", "30", "--connect-timeout", "20"]
     if range is .Some(r) {
         command.args.push("-r")
         command.args.push("${r.0}-${r.1}")
@@ -327,7 +327,7 @@ priv fn start_curl(url: str, range: Option<(u64, u64)>) -> std.sys.IoChild needs
 
 priv fn start_wget(url: str, range: Option<(u64, u64)>) -> std.sys.IoChild needs { std.sys.Process } fails { std.sys.IoError } {
     let command = std.sys.command("wget")
-    command.args = ["-q", "-O", "-", "-U", "BloodRunner", "--tries=1", "--timeout=30"]
+    command.args = ["-q", "-O", "-", "-U", "BloodCode", "--tries=1", "--timeout=30"]
     if range is .Some(r) { command.args.push("--header=Range: bytes=${r.0}-${r.1}") }
     command.args.push(url.clone())
     std.sys.spawn_io(command, piped())?
@@ -756,7 +756,7 @@ priv fn known(list: str) -> Vec<Listed> needs { std.sys.Fs } {
 
 priv fn work(job: Job, board: Board) needs { Disk, std.sys.Fs, std.sys.Process, std.sys.Clock, std.tasks.Tasks } fails { Fault } {
     try { std.sys.Fs.make_dir_all(job.dir)? } catch {
-        std.sys.IoError { kind, .. } => fail Fault { why: "BloodRunner could not write to ${job.dir}: ${kind.message()}" },
+        std.sys.IoError { kind, .. } => fail Fault { why: "BloodCode could not write to ${job.dir}: ${kind.message()}" },
     }
     let list = std.path.join(job.dir, "manifest.json")
     let before = known(list)

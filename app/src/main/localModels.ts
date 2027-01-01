@@ -2,6 +2,7 @@ import * as crypto from 'node:crypto';
 import * as fs from 'node:fs';
 import * as fsp from 'node:fs/promises';
 import * as path from 'node:path';
+import { moved } from './migrate';
 import type { VariantSpec } from './downloads';
 import { GgufError, GgufInfo, readGguf } from './gguf';
 import type { KnownBuild } from './knownBuilds';
@@ -38,7 +39,7 @@ function toEntry(x: unknown): LocalEntry | null {
   const num = (v: unknown) => (typeof v === 'number' && Number.isSafeInteger(v) && v >= 0 ? v : 0);
   return {
     id: e.id,
-    path: e.path,
+    path: moved(e.path),
     name: e.name,
     arch: typeof e.arch === 'string' ? e.arch : '',
     context: num(e.context),
@@ -264,11 +265,11 @@ export class LocalModels {
 
   private refuseOwnFolders(files: string[]): void {
     const hit = (dir: string) => files.some((f) => within(f, dir) || within(real(f), real(dir)));
-    if (hit(this.stateRoot())) throw new Problem(`This file is in the "${STATE}" folder, which BloodRunner cleans up by itself. Move it to another folder first, then import it.`);
-    if (files.some((f) => [f, real(f)].some((x) => pathKey(x) === pathKey(this.registry())))) throw new Problem('This is BloodRunner’s own list of imported models, not a model.');
+    if (hit(this.stateRoot())) throw new Problem(`This file is in the "${STATE}" folder, which BloodCode cleans up by itself. Move it to another folder first, then import it.`);
+    if (files.some((f) => [f, real(f)].some((x) => pathKey(x) === pathKey(this.registry())))) throw new Problem('This is BloodCode’s own list of imported models, not a model.');
     const root = this.paths.models();
     const inHub = (f: string, dir: string) => within(f, dir) && /^hf-[^\\/]*[\\/]/i.test(path.relative(pathKey(dir), pathKey(f)));
-    if (this.paths.builtIn().some(hit) || files.some((f) => inHub(f, root) || inHub(real(f), real(root)))) throw new Problem('This file is in the folder of a model that BloodRunner manages. Deleting that model could delete this file too. Move it to another folder first, then import it.');
+    if (this.paths.builtIn().some(hit) || files.some((f) => inHub(f, root) || inHub(real(f), real(root)))) throw new Problem('This file is in the folder of a model that BloodCode manages. Deleting that model could delete this file too. Move it to another folder first, then import it.');
   }
 
   private missingShards(names: string[], found: (Shard | null)[]): LocalMissing[] {
@@ -324,7 +325,7 @@ export class LocalModels {
     const missing = this.missingShards(names, found);
     if (missing.length || incomplete.length) {
       const say: string[] = [];
-      if (missing.length) say.push(`This model has ${names.length} parts and ${missing.length === 1 ? 'one is' : `${missing.length} are`} missing. BloodRunner expects ${quoted(missing.map((m) => m.name))} in ${dir}.`);
+      if (missing.length) say.push(`This model has ${names.length} parts and ${missing.length === 1 ? 'one is' : `${missing.length} are`} missing. BloodCode expects ${quoted(missing.map((m) => m.name))} in ${dir}.`);
       for (const m of missing) if (m.published) say.push(`This part is published as "${m.published}". Rename it to "${m.name}" and put it in that folder.`);
       if (incomplete.length) say.push(`Not fully downloaded: ${quoted(incomplete)}. Download ${incomplete.length === 1 ? 'it' : 'them'} again.`);
       throw new Problem(say.join(' '), missing, incomplete);
@@ -336,7 +337,7 @@ export class LocalModels {
     if (!head.layers) throw new Problem('This GGUF file is damaged or not supported: it does not say how many layers the model has.');
     const candidates = this.builds.filter((b) => b.files.length === shards.length && b.files.every((f, i) => f.bytes === shards[i].bytes));
     if (!candidates.length && !split && head.splits > 1) throw new Problem(`This file is one part of a model with ${head.splits} parts, but it was renamed. Give all parts their original names, then choose the first one.`);
-    if (!candidates.length && head.experts < 2) throw new Problem('BloodRunner only runs mixture-of-experts (MoE) models, and this one is not MoE.');
+    if (!candidates.length && head.experts < 2) throw new Problem('BloodCode only runs mixture-of-experts (MoE) models, and this one is not MoE.');
 
     const sum = (pick: (g: GgufInfo) => number) => infos.reduce((s, g) => s + pick(g), 0);
     const stem = names[0].replace(/\.gguf$/i, '').replace(/-\d{5}-of-\d{5}$/, '');
@@ -375,7 +376,7 @@ export class LocalModels {
     const differing = best ? wrong(best) : [];
     const check: LocalCheck = !best ? 'unknown' : !sha256 ? 'unverified' : differing.length ? 'differs' : 'match';
     const message = !best
-      ? 'BloodRunner does not know this build, so it cannot tell whether the file is intact. You can still import it.'
+      ? 'BloodCode does not know this build, so it cannot tell whether the file is intact. You can still import it.'
       : check === 'unverified'
         ? `The size matches ${best.label}. Check the file to be sure it is intact.`
         : check === 'match'

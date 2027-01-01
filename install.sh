@@ -83,7 +83,7 @@ build_from_source() {
     tar -xzf "$tmp/src.tgz" -C "$tmp/src" --strip-components=1
     src="$tmp/src"
   fi
-  say "Building BloodRunner. This takes a few minutes..."
+  say "Building BloodCode. This takes a few minutes..."
   if ! BLOOD_ROOT="$src" BLOOD_OUT="$tmp/out" bash "$src/scripts/package-linux.sh" >"$tmp/build.log" 2>&1; then
     tail -40 "$tmp/build.log" >&2
     die "The build failed (the end of its log is above)."
@@ -96,11 +96,11 @@ quoted() { printf "'"; printf '%s' "$1" | sed "s/'/'\\\\''/g"; printf "'"; }
 
 # One command for both: without words it opens the app, with words it is the terminal command.
 write_command() {
-  app="$(quoted "$dir/bloodrunner")"
+  app="$(quoted "$dir/bloodcode")"
   cli="$(quoted "$dir/resources/app/dist/main/cli.js")"
-  cat >"$bin/bloodrunner" <<EOF
+  cat >"$bin/bloodcode" <<EOF
 #!/bin/sh
-# BloodRunner launcher
+# BloodCode launcher
 case "\${1:-}" in
   [!-]* | -h | -V | -y | --help | --version | --yes | --no-tui | --plan | --status | --stop | --write | --check | --background | \
   --output | --output=* | --model | --model=* | --variant | --variant=* | --context | --context=* | --port | --port=* | --idle | --idle=* | --name | --name=*)
@@ -110,54 +110,80 @@ case "\${1:-}" in
 esac
 exec $app$flags \${DISPLAY:+--ozone-platform=x11} "\$@"
 EOF
-  chmod 755 "$bin/bloodrunner"
-  command=bloodrunner
-  found="$(command -v bloodrunner 2>/dev/null || true)"
-  if [ -n "$found" ] && [ "$found" != "$bin/bloodrunner" ]; then
-    command="$bin/bloodrunner"
-    warn "Another bloodrunner comes first on your PATH ($found). This one is: $command"
+  chmod 755 "$bin/bloodcode"
+  command=bloodcode
+  found="$(command -v bloodcode 2>/dev/null || true)"
+  if [ -n "$found" ] && [ "$found" != "$bin/bloodcode" ]; then
+    command="$bin/bloodcode"
+    warn "Another bloodcode comes first on your PATH ($found). This one is: $command"
+  fi
+}
+
+# The app was called BloodRunner. An install under that name is replaced; settings, chats and models
+# are not touched here, the app moves them when it starts.
+old_build() { [ -x "$1/bloodrunner" ] && [ -d "$1/resources/app" ]; }
+
+remove_old_linux() {
+  old="$share/BloodRunner/app"
+  if old_build "$old" && [ "$old" != "$dir" ]; then
+    if pgrep -f "$old/" >/dev/null 2>&1; then
+      say "Closing the running BloodRunner..."
+      pkill -f "$old/" 2>/dev/null || true
+      sleep 2
+      pkill -9 -f "$old/" 2>/dev/null || true
+    fi
+    if [ -e "$old/models" ]; then warn "The old BloodRunner folder holds models, so it was left alone: $old"
+    else rm -rf "$old" "$old.old"; rmdir "$share/BloodRunner" 2>/dev/null || true; fi
+  fi
+  if [ -f "$bin/bloodrunner" ] && grep -q '^# BloodRunner launcher' "$bin/bloodrunner"; then rm -f "$bin/bloodrunner"; fi
+  for f in "$share/applications/bloodrunner.desktop" "$desk/bloodrunner.desktop"; do
+    if [ -f "$f" ] && grep -qx 'Name=BloodRunner' "$f"; then rm -f "$f"; fi
+  done
+  rm -f "$share/icons/hicolor/256x256/apps/bloodrunner.png"
+  if [ -f /etc/apparmor.d/bloodrunner ] && [ -z "${BLOOD_NO_SUDO:-}" ] && have sudo && ask "Remove the AppArmor rule of the old BloodRunner? It may ask for your password."; then
+    sudo sh -c 'apparmor_parser -R /etc/apparmor.d/bloodrunner 2>/dev/null; rm -f /etc/apparmor.d/bloodrunner' || warn "Could not remove /etc/apparmor.d/bloodrunner."
   fi
 }
 
 install_linux() {
   share="${XDG_DATA_HOME:-$HOME/.local/share}"
-  dir="${BLOOD_INSTALL_DIR:-$share/BloodRunner/app}"
+  dir="${BLOOD_INSTALL_DIR:-$share/BloodCode/app}"
   bin="$HOME/.local/bin"
   say "Unpacking..."
   mkdir -p "$tmp/x"
   tar -xzf "$pkg" -C "$tmp/x"
-  [ -x "$tmp/x/BloodRunner/bloodrunner" ] || die "The download does not look like a BloodRunner build."
-  if ! "$tmp/x/BloodRunner/resources/engine/blood-engine" simulate 6.8 16 272 45 13 >/dev/null 2>"$tmp/eng.err"; then
-    die "The BloodRunner engine cannot run on this Linux: $(head -1 "$tmp/eng.err")
+  [ -x "$tmp/x/BloodCode/bloodcode" ] || die "The download does not look like a BloodCode build."
+  if ! "$tmp/x/BloodCode/resources/engine/blood-engine" simulate 6.8 16 272 45 13 >/dev/null 2>"$tmp/eng.err"; then
+    die "The BloodCode engine cannot run on this Linux: $(head -1 "$tmp/eng.err")
   Update your distribution, or build from source with: curl -fsSL https://raw.githubusercontent.com/$REPO/main/install.sh | BLOOD_FROM_SOURCE=1 sh"
   fi
-  if [ -e "$dir" ] && [ ! -x "$dir/bloodrunner" ] && [ -n "$(ls -A "$dir" 2>/dev/null)" ]; then
-    die "$dir already exists and is not a BloodRunner install. Pick another folder with BLOOD_INSTALL_DIR."
+  if [ -e "$dir" ] && [ ! -x "$dir/bloodcode" ] && ! old_build "$dir" && [ -n "$(ls -A "$dir" 2>/dev/null)" ]; then
+    die "$dir already exists and is not a BloodCode install. Pick another folder with BLOOD_INSTALL_DIR."
   fi
   if pgrep -f "$dir/" >/dev/null 2>&1; then
-    say "Closing the running BloodRunner..."
+    say "Closing the running BloodCode..."
     pkill -f "$dir/" 2>/dev/null || true
     sleep 2
     pkill -9 -f "$dir/" 2>/dev/null || true
   fi
   mkdir -p "$(dirname "$dir")"
   if [ -e "$dir.old" ]; then
-    [ -x "$dir.old/bloodrunner" ] || [ -z "${BLOOD_INSTALL_DIR:-}" ] || die "$dir.old is not a BloodRunner folder. Move it away, then try again."
+    [ -x "$dir.old/bloodcode" ] || old_build "$dir.old" || [ -z "${BLOOD_INSTALL_DIR:-}" ] || die "$dir.old is not a BloodCode folder. Move it away, then try again."
     rm -rf "$dir.old"
   fi
   if [ -e "$dir" ]; then mv "$dir" "$dir.old"; fi
-  mv "$tmp/x/BloodRunner" "$dir"
+  mv "$tmp/x/BloodCode" "$dir"
   rm -rf "$dir.old"
 
   flags=""
   if [ "$(cat /proc/sys/kernel/apparmor_restrict_unprivileged_userns 2>/dev/null || echo 0)" = 1 ]; then
-    prof=/etc/apparmor.d/bloodrunner
-    if [ -f "$prof" ] && grep -qF "\"$dir/bloodrunner\"" "$prof"; then
+    prof=/etc/apparmor.d/bloodcode
+    if [ -f "$prof" ] && grep -qF "\"$dir/bloodcode\"" "$prof"; then
       :
     elif [ -z "${BLOOD_NO_SUDO:-}" ] && have sudo && { [ -x /usr/sbin/apparmor_parser ] || [ -x /sbin/apparmor_parser ]; } \
       && say "Your Linux blocks app sandboxes unless AppArmor has a rule for the app (VS Code and Chrome use the same rule)." \
-      && ask "Add that rule for BloodRunner now? It asks for your password once."; then
-      printf 'abi <abi/4.0>,\ninclude <tunables/global>\n\nprofile bloodrunner "%s/bloodrunner" flags=(unconfined) {\n  userns,\n\n  include if exists <local/bloodrunner>\n}\n' "$dir" >"$tmp/aa"
+      && ask "Add that rule for BloodCode now? It asks for your password once."; then
+      printf 'abi <abi/4.0>,\ninclude <tunables/global>\n\nprofile bloodcode "%s/bloodcode" flags=(unconfined) {\n  userns,\n\n  include if exists <local/bloodcode>\n}\n' "$dir" >"$tmp/aa"
       if sudo install -m 644 "$tmp/aa" "$prof" && sudo apparmor_parser -r "$prof"; then
         say "Added the AppArmor rule."
       else
@@ -167,7 +193,7 @@ install_linux() {
       flags=" --no-sandbox"
     fi
     if [ -n "$flags" ]; then
-      warn "BloodRunner will run without Chromium's sandbox. Run this installer again and allow the AppArmor rule to turn it on."
+      warn "BloodCode will run without Chromium's sandbox. Run this installer again and allow the AppArmor rule to turn it on."
     fi
   fi
 
@@ -176,30 +202,31 @@ install_linux() {
   icons="$share/icons/hicolor/256x256/apps"
   apps="$share/applications"
   mkdir -p "$icons" "$apps"
-  cp "$dir/resources/app/assets/icon.png" "$icons/bloodrunner.png"
-  cat >"$apps/bloodrunner.desktop" <<EOF
+  cp "$dir/resources/app/assets/icon.png" "$icons/bloodcode.png"
+  cat >"$apps/bloodcode.desktop" <<EOF
 [Desktop Entry]
 Type=Application
-Name=BloodRunner
+Name=BloodCode
 GenericName=Local AI
 Comment=Fast local AI for 8 GB GPUs
-Exec="$bin/bloodrunner"
-Icon=$icons/bloodrunner.png
+Exec="$bin/bloodcode"
+Icon=$icons/bloodcode.png
 Terminal=false
 Categories=Development;Utility;
-StartupWMClass=BloodRunner
+StartupWMClass=BloodCode
 EOF
   have update-desktop-database && update-desktop-database "$apps" >/dev/null 2>&1 || true
   desk="$(xdg-user-dir DESKTOP 2>/dev/null || true)"
   [ -n "$desk" ] || desk="$HOME/Desktop"
   if [ -d "$desk" ] && [ "$desk" != "$HOME" ]; then
-    cp "$apps/bloodrunner.desktop" "$desk/bloodrunner.desktop"
-    chmod 755 "$desk/bloodrunner.desktop"
-    have gio && gio set "$desk/bloodrunner.desktop" metadata::trusted true >/dev/null 2>&1 || true
+    cp "$apps/bloodcode.desktop" "$desk/bloodcode.desktop"
+    chmod 755 "$desk/bloodcode.desktop"
+    have gio && gio set "$desk/bloodcode.desktop" metadata::trusted true >/dev/null 2>&1 || true
   fi
-  say "Added BloodRunner to the app menu and the desktop."
+  remove_old_linux
+  say "Added BloodCode to the app menu and the desktop."
 
-  missing="$(ldd "$dir/bloodrunner" 2>/dev/null | awk '/not found/{print $1}' | tr '\n' ' ')"
+  missing="$(ldd "$dir/bloodcode" 2>/dev/null | awk '/not found/{print $1}' | tr '\n' ' ')"
   if [ -n "$missing" ]; then
     warn "Some system libraries the app needs are missing: $missing"
     warn "Install them with your package manager (they come with any desktop Linux)."
@@ -207,26 +234,26 @@ EOF
 
   echo
   printf '  \033[32mInstalled to %s\033[0m\n' "$dir"
-  say "Open it from the app menu, the desktop icon, or the bloodrunner command."
+  say "Open it from the app menu, the desktop icon, or the bloodcode command."
   say "In a terminal it also manages models, settings and the local API. Start with: $command help"
   case ":$PATH:" in *":$bin:"*) ;; *) note "(~/.local/bin is not on your PATH yet; it will be after you log in again.)" ;; esac
   say "Uninstall any time with: sh \"$dir/uninstall.sh\""
   echo
   if [ -z "${BLOOD_NO_LAUNCH:-}" ] && { [ -n "${DISPLAY:-}" ] || [ -n "${WAYLAND_DISPLAY:-}" ]; }; then
-    say "Opening BloodRunner..."
-    (cd "$HOME" && nohup "$bin/bloodrunner" >/dev/null 2>&1 &)
+    say "Opening BloodCode..."
+    (cd "$HOME" && nohup "$bin/bloodcode" >/dev/null 2>&1 &)
   fi
 }
 
-mac_link() { [ -L "$1" ] && case "$(readlink "$1")" in *BloodRunner*.app/Contents/Resources/bin/bloodrunner) true ;; *) false ;; esac; }
+mac_link() { [ -L "$1" ] && case "$(readlink "$1")" in *BloodCode*.app/Contents/Resources/bin/bloodcode) true ;; *) false ;; esac; }
 
 link_command() {
-  target="$1/Contents/Resources/bin/bloodrunner"
+  target="$1/Contents/Resources/bin/bloodcode"
   command=""
   [ -x "$target" ] || return 0
   to=""
   for d in /opt/homebrew/bin /usr/local/bin "$HOME/.local/bin"; do
-    if mac_link "$d/bloodrunner"; then to="$d"; break; fi
+    if mac_link "$d/bloodcode"; then to="$d"; break; fi
   done
   if [ -z "$to" ]; then
     for d in /opt/homebrew/bin /usr/local/bin; do
@@ -234,30 +261,48 @@ link_command() {
     done
   fi
   [ -n "$to" ] || to="$HOME/.local/bin"
-  if { [ -e "$to/bloodrunner" ] || [ -L "$to/bloodrunner" ]; } && ! mac_link "$to/bloodrunner"; then
+  if { [ -e "$to/bloodcode" ] || [ -L "$to/bloodcode" ]; } && ! mac_link "$to/bloodcode"; then
     command="$target"
-    warn "$to/bloodrunner is another program, so it was left alone. The command of BloodRunner is: $command"
+    warn "$to/bloodcode is another program, so it was left alone. The command of BloodCode is: $command"
     return 0
   fi
-  if ! { mkdir -p "$to" && ln -sfn "$target" "$to/bloodrunner"; } 2>/dev/null; then
+  if ! { mkdir -p "$to" && ln -sfn "$target" "$to/bloodcode"; } 2>/dev/null; then
     command="$target"
-    warn "Could not add bloodrunner to $to. The command of BloodRunner is: $command"
+    warn "Could not add bloodcode to $to. The command of BloodCode is: $command"
     return 0
   fi
   case ":$PATH:" in
-    *":$to:"*) command=bloodrunner ;;
-    *) command="$to/bloodrunner"; note "($to is not on your PATH. Add it to use bloodrunner by its name.)" ;;
+    *":$to:"*) command=bloodcode ;;
+    *) command="$to/bloodcode"; note "($to is not on your PATH. Add it to use bloodcode by its name.)" ;;
   esac
 }
 
+remove_old_macos() {
+  for old in /Applications/BloodRunner.app "$HOME/Applications/BloodRunner.app"; do
+    [ "$old" != "$1" ] && [ -d "$old" ] && ours "$old" || continue
+    if pgrep -f "$old/Contents/" >/dev/null 2>&1; then
+      say "Closing the running BloodRunner..."
+      pkill -f "$old/Contents/" 2>/dev/null || true
+      sleep 2
+      pkill -9 -f "$old/Contents/" 2>/dev/null || true
+    fi
+    rm -rf "$old" 2>/dev/null || warn "Could not remove $old. Drag it to the Trash."
+  done
+  for d in /opt/homebrew/bin /usr/local/bin "$HOME/.local/bin"; do
+    if [ -L "$d/bloodrunner" ]; then
+      case "$(readlink "$d/bloodrunner")" in *.app/Contents/Resources/bin/bloodrunner) rm -f "$d/bloodrunner" 2>/dev/null || true ;; esac
+    fi
+  done
+}
+
 install_macos() {
-  [ "$(sysctl -n hw.optional.arm64 2>/dev/null || echo 0)" = 1 ] || die "BloodRunner needs a Mac with Apple Silicon (M1 or newer). Intel Macs are not supported."
-  [ "$(sw_vers -productVersion | cut -d. -f1)" -ge 13 ] || die "BloodRunner needs macOS 13 or newer. Update macOS, then try again."
+  [ "$(sysctl -n hw.optional.arm64 2>/dev/null || echo 0)" = 1 ] || die "BloodCode needs a Mac with Apple Silicon (M1 or newer). Intel Macs are not supported."
+  [ "$(sw_vers -productVersion | cut -d. -f1)" -ge 13 ] || die "BloodCode needs macOS 13 or newer. Update macOS, then try again."
   say "Detected a Mac with Apple Silicon."
   tmp="$(mktemp -d)"
   trap 'hdiutil detach -quiet "$tmp/vol" 2>/dev/null; rm -rf "$tmp"' EXIT
   trap 'exit 130' INT TERM
-  asset=BloodRunner-macos-arm64.dmg
+  asset=BloodCode-macos-arm64.dmg
   pkg="$tmp/$asset"
   if [ -n "${BLOOD_DMG:-}" ]; then
     [ -f "$BLOOD_DMG" ] || die "$BLOOD_DMG does not exist."
@@ -265,7 +310,7 @@ install_macos() {
     if [ -f "$BLOOD_DMG.sha256" ]; then cp "$BLOOD_DMG.sha256" "$tmp/sum"; fi
   else
     say "Downloading the latest release..."
-    fetch "$BASE/$asset" "$pkg" || die "Could not download BloodRunner. $REPO may have no release yet. Otherwise, check your connection and try again."
+    fetch "$BASE/$asset" "$pkg" || die "Could not download BloodCode. $REPO may have no release yet. Otherwise, check your connection and try again."
     fetch "$BASE/$asset.sha256" "$tmp/sum" || die "Could not download the checksum. Nothing was installed."
   fi
   if [ -f "$tmp/sum" ]; then
@@ -275,34 +320,35 @@ install_macos() {
   mkdir -p "$tmp/vol"
   hdiutil attach -quiet -nobrowse -readonly -mountpoint "$tmp/vol" "$pkg" || die "The download could not be opened."
   ours() { [ "$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$1/Contents/Info.plist" 2>/dev/null)" = io.github.bloodapps.bloodrunner ]; }
-  ours "$tmp/vol/BloodRunner.app" || die "The download does not look like BloodRunner."
-  dest="${BLOOD_INSTALL_DIR:-/Applications/BloodRunner.app}"
-  if [ -z "${BLOOD_INSTALL_DIR:-}" ] && [ ! -w /Applications ]; then dest="$HOME/Applications/BloodRunner.app"; fi
+  ours "$tmp/vol/BloodCode.app" || die "The download does not look like BloodCode."
+  dest="${BLOOD_INSTALL_DIR:-/Applications/BloodCode.app}"
+  if [ -z "${BLOOD_INSTALL_DIR:-}" ] && [ ! -w /Applications ]; then dest="$HOME/Applications/BloodCode.app"; fi
   mkdir -p "$(dirname "$dest")"
-  if [ -e "$dest" ] && ! ours "$dest"; then die "$dest already exists and is not BloodRunner. Move it away, then try again."; fi
+  if [ -e "$dest" ] && ! ours "$dest"; then die "$dest already exists and is not BloodCode. Move it away, then try again."; fi
   say "Installing..."
-  ditto "$tmp/vol/BloodRunner.app" "$tmp/BloodRunner.app"
+  ditto "$tmp/vol/BloodCode.app" "$tmp/BloodCode.app"
   if pgrep -f "$dest/Contents/" >/dev/null 2>&1; then
-    say "Closing the running BloodRunner..."
+    say "Closing the running BloodCode..."
     pkill -f "$dest/Contents/" 2>/dev/null || true
     sleep 2
     pkill -9 -f "$dest/Contents/" 2>/dev/null || true
   fi
   if [ -e "$dest" ]; then mv "$dest" "$tmp/old.app"; fi
-  mv "$tmp/BloodRunner.app" "$dest" || { [ -e "$tmp/old.app" ] && mv "$tmp/old.app" "$dest"; die "Could not write to $(dirname "$dest")."; }
+  mv "$tmp/BloodCode.app" "$dest" || { [ -e "$tmp/old.app" ] && mv "$tmp/old.app" "$dest"; die "Could not write to $(dirname "$dest")."; }
   echo
   printf '  \033[32mInstalled to %s\033[0m\n' "$dest"
+  remove_old_macos "$dest"
   link_command "$dest"
   [ -z "$command" ] || say "In a terminal, start with: $command help"
   say "Uninstall any time with: bash \"$dest/Contents/Resources/uninstall.sh\""
   echo
   if [ -z "${BLOOD_NO_LAUNCH:-}" ]; then
-    say "Opening BloodRunner..."
+    say "Opening BloodCode..."
     open "$dest" || true
   fi
 }
 
-printf '\n  \033[33mBloodRunner\033[0m  fast local AI for 8 GB GPUs\n\n'
+printf '\n  \033[33mBloodCode\033[0m  fast local AI for 8 GB GPUs\n\n'
 
 os="$(uname -s)"
 arch="$(uname -m)"
@@ -315,18 +361,18 @@ case "$os" in
   *) die "This installer is for Linux. On Windows, run this in PowerShell:
     irm https://raw.githubusercontent.com/$REPO/main/install.ps1 | iex" ;;
 esac
-asset="BloodRunner-linux-$arch.tar.gz"
+asset="BloodCode-linux-$arch.tar.gz"
 say "Detected Linux ($arch)."
 
 if [ "$arch" != x64 ] && [ -z "${BLOOD_TARBALL:-}" ]; then
-  die "ARM Linux is not supported yet: BloodRunner's engine currently needs an Intel or AMD x86-64 CPU with AVX2."
+  die "ARM Linux is not supported yet: BloodCode's engine currently needs an Intel or AMD x86-64 CPU with AVX2."
 fi
 
-grep -qw avx2 /proc/cpuinfo || die "Your CPU has no AVX2. BloodRunner needs an Intel Core 4th gen (Haswell) or newer, or any AMD Ryzen."
+grep -qw avx2 /proc/cpuinfo || die "Your CPU has no AVX2. BloodCode needs an Intel Core 4th gen (Haswell) or newer, or any AMD Ryzen."
 glibc="$(ldd --version 2>&1 | head -1 | grep -oE '[0-9]+\.[0-9]+$' || true)"
-[ -n "$glibc" ] || die "BloodRunner needs a glibc-based Linux (Ubuntu, Debian, Fedora, Arch, openSUSE and most others). Alpine is not supported."
+[ -n "$glibc" ] || die "BloodCode needs a glibc-based Linux (Ubuntu, Debian, Fedora, Arch, openSUSE and most others). Alpine is not supported."
 if [ "$(printf '%s\n2.35\n' "$glibc" | sort -V | head -1)" != 2.35 ]; then
-  die "Your Linux is too old (glibc $glibc). BloodRunner needs glibc 2.35 or newer: Ubuntu 22.04+, Debian 12+, Fedora 36+."
+  die "Your Linux is too old (glibc $glibc). BloodCode needs glibc 2.35 or newer: Ubuntu 22.04+, Debian 12+, Fedora 36+."
 fi
 vk=no
 for d in /usr/lib/x86_64-linux-gnu /usr/lib64 /usr/lib /lib/x86_64-linux-gnu; do
@@ -337,7 +383,7 @@ for d in /usr/share/vulkan/icd.d /etc/vulkan/icd.d /usr/local/share/vulkan/icd.d
   if ls "$d"/*.json >/dev/null 2>&1; then icd=yes; fi
 done
 if [ "$vk" = no ] || [ "$icd" = no ]; then
-  warn "No Vulkan driver found. BloodRunner needs one to use your GPU. Install it with:"
+  warn "No Vulkan driver found. BloodCode needs one to use your GPU. Install it with:"
   if have apt-get; then warn "  sudo apt install libvulkan1 mesa-vulkan-drivers"
   elif have dnf; then warn "  sudo dnf install vulkan-loader mesa-vulkan-drivers"
   elif have pacman; then warn "  sudo pacman -S vulkan-icd-loader vulkan-radeon   (Intel: vulkan-intel)"
@@ -361,7 +407,7 @@ if [ -n "${BLOOD_TARBALL:-}" ]; then
   local_pkg=1
   say "Installing from $BLOOD_TARBALL"
 elif [ "$PAYLOAD_BYTES" -gt 0 ] && [ -z "${BLOOD_FROM_SOURCE:-}" ]; then
-  [ -f "$0" ] || die "Run this installer with: sh BloodRunner-linux-x64.run"
+  [ -f "$0" ] || die "Run this installer with: sh BloodCode-linux-x64.run"
   [ "$(wc -c <"$0")" -gt "$PAYLOAD_BYTES" ] || die "This installer file is incomplete. Download it again."
   say "Checking the installer file..."
   tail -c "$PAYLOAD_BYTES" "$0" >"$pkg"
