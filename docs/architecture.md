@@ -34,7 +34,7 @@ BloodCode has two programs and one command:
 | `scripts/` | Packaging for each system and the progress of the rewrite that the website shows |
 | `install.*`, `uninstall*` | Installers and uninstallers |
 | `assets/` | Pictures for the README and the docs |
-| `site/` | The website, https://bloodcode.bloodapps.org/. Cloudflare puts it online with `wrangler.jsonc`. `theme.css`, `style.css`, `site.js`, `blood.js` and `bloody/` are the same as on bloodapps.org, so change them in both repositories |
+| `site/` | The website, https://bloodcode.bloodapps.org/. Cloudflare puts it online with `wrangler.jsonc`. `theme.css`, `style.css`, `site.js`, `blood.js` and `bloody/` are the same as on bloodapps.org, so change them in both repositories. `blood.js` and `bloody/` are also in BloodTheme |
 | `site-old/` | The page that forwards from the old address of the website on GitHub Pages |
 | `.github/` | CI, release builds, labels, issue forms, branch rules |
 

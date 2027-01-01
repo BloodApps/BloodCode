@@ -1,21 +1,21 @@
-/* The theme Arterial, copied from stylesheet/themes.css in https://github.com/BloodApps/BloodTheme (3f9235f), without its fonts
+/* The theme Vein, copied from stylesheet/themes.css in https://github.com/BloodApps/BloodTheme (6e684d8), without its fonts
    and what this page does not use. Change a colour there first. Only --chosen is from this page.
    The page follows the system. site.js sets data-mode when someone uses the switch. */
 :root {
-  --bg: #f6f3f4;
-  --side: #fbf8f8;
+  --bg: #f6f7f8;
+  --side: #fcfcfc;
   --side-text: #202225;
   --side-quiet: #60646c;
-  --panel: #fffbfa;
-  --raised: #f2eff1;
-  --line: #edeaec;
+  --panel: #ffffff;
+  --raised: #f2f3f6;
+  --line: #edeef1;
   --text: #202225;
   --quiet: #60646c;
-  --accent: #d0112b;
+  --accent: #d81a33;
   --on-accent: #ffffff;
-  --accent-text: #a80a20;
-  --ok: #2c6128;
-  --warn: #7a4a00;
+  --accent-text: #b3122a;
+  --ok: #1a7044;
+  --warn: #855600;
   --space-xs: 4px;
   --space-s: 8px;
   --space-m: 12px;
@@ -26,49 +26,49 @@
   --radius-l: 14px;
   --radius-round: 999px;
   --line-width: 1px;
-  --press-time: 60ms;
-  --switch-time: 130ms;
-  --ease: cubic-bezier(0.20, 1.50, 0.40, 1.00);
-  --press-scale: 0.96;
+  --press-time: 90ms;
+  --switch-time: 180ms;
+  --ease: cubic-bezier(0.30, 0.70, 0.20, 1.00);
+  --press-scale: 0.98;
   color-scheme: light;
   --chosen: var(--panel); /* the chosen button of the filter */
 }
 /* The dark values stand here twice, because CSS cannot share them between a media query and an attribute. */
 @media (prefers-color-scheme: dark) {
   :root:not([data-mode="light"]) {
-    --bg: #1c1517;
-    --side: #211a1d;
+    --bg: #161718;
+    --side: #1b1c1e;
     --side-text: #f2f3f4;
     --side-quiet: #a9adb3;
-    --panel: #261e21;
-    --raised: #2d2529;
-    --line: #30292d;
+    --panel: #202022;
+    --raised: #27272a;
+    --line: #2a2b2f;
     --text: #f2f3f4;
     --quiet: #a9adb3;
-    --accent: #ff5264;
-    --on-accent: #1f0409;
-    --accent-text: #ff969c;
-    --ok: #8fd19a;
-    --warn: #f2cd78;
+    --accent: #e01e37;
+    --on-accent: #ffffff;
+    --accent-text: #ff6b78;
+    --ok: #5fbf8a;
+    --warn: #e3b05a;
     color-scheme: dark;
-    --chosen: #4a3f45;
+    --chosen: #424348;
   }
 }
 :root[data-mode="dark"] {
-  --bg: #1c1517;
-  --side: #211a1d;
+  --bg: #161718;
+  --side: #1b1c1e;
   --side-text: #f2f3f4;
   --side-quiet: #a9adb3;
-  --panel: #261e21;
-  --raised: #2d2529;
-  --line: #30292d;
+  --panel: #202022;
+  --raised: #27272a;
+  --line: #2a2b2f;
   --text: #f2f3f4;
   --quiet: #a9adb3;
-  --accent: #ff5264;
-  --on-accent: #1f0409;
-  --accent-text: #ff969c;
-  --ok: #8fd19a;
-  --warn: #f2cd78;
+  --accent: #e01e37;
+  --on-accent: #ffffff;
+  --accent-text: #ff6b78;
+  --ok: #5fbf8a;
+  --warn: #e3b05a;
   color-scheme: dark;
-  --chosen: #4a3f45;
+  --chosen: #424348;
 }
