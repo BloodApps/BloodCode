@@ -11,21 +11,21 @@ priv fn byte_sum(data: [u8]) -> u64 needs { Native } {
     Native.byte_sum(data)
 }
 
-pub fn main() -> u8 needs { std.sys.Env, std.sys.Stdio, std.sys.Fs, std.sys.Process, std.sys.Clock } fails { std.sys.IoError } {
+pub fn main() -> u8 needs { std.sys.Env, std.sys.Stdio, std.sys.Fs, std.sys.Process, std.sys.Clock, std.sys.Dns, std.sys.Net, std.sys.Poll, std.sys.Random, std.sys.TlsRoots } fails { std.sys.IoError } {
     let args = std.os.args()
     if command_error(args) is .Some(why) {
         std.sys.Stdio.eprintln(why)
         return 2
     }
     if !args.is_empty() && args[0] == "download" {
-        provide { Disk, std.tasks.PoolTasks } { return download_command(args) }
+        provide { Disk, std.tasks.PoolTasks, Online } { return download_command(args) }
     }
     serve()?
     0
 }
 
 /// On Windows the download goes on in a new process, which gets `--own`.
-priv fn download_command(args: Vec<str>) -> u8 needs { Disk, std.sys.Fs, std.sys.Process, std.sys.Clock, std.sys.Stdio, std.tasks.Tasks } {
+priv fn download_command(args: Vec<str>) -> u8 needs { Disk, std.sys.Fs, std.sys.Process, std.sys.Clock, std.sys.Stdio, std.tasks.Tasks, Reach } {
     if args.len() < 2 {
         std.sys.Stdio.eprintln("usage: blood-engine download <job.json>")
         return 2

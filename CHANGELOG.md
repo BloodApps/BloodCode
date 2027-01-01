@@ -30,6 +30,7 @@ The first BloodCode release will be 0.4.0. It is based on LocalMaxxer 0.3.0.
 - "PC Maxxer" is now called "PC Runner".
 - Installers and updates come from the BloodCode repository.
 - If the port of the local API is busy, the app picks a free one.
+- The engine that is being rebuilt in Blood, which is not yet the one you run, downloads models itself instead of starting `curl` or `wget`. It needs servers with TLS 1.3 and does not use a proxy.
 
 ## Before BloodRunner
 

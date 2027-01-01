@@ -2,7 +2,7 @@ namespace engine
 
 // `download <job.json>`: the downloader of fetch.rs, with the same job, `.status`, `.stop`, `.lock`,
 // `.part`, `.sums`, `.sha` and manifest.json files, so that the app can use either engine and one
-// can resume what the other started. curl or wget does the transfer.
+// can resume what the other started. web.blood does the transfer.
 
 const BLOCK: u64 = 4 << 20
 /// Blocks that one transfer asks for at once.
@@ -70,6 +70,8 @@ struct Board {
     stop: std.sync.Atomic<bool>
     /// The length of a second of waiting before the next try. Tests make it short.
     second: u64
+    /// How long a transfer may be too slow before it is dropped. Tests make it short.
+    patience: u64
 }
 
 /// One file and what the tasks that work on it share.
@@ -314,50 +316,6 @@ priv fn take_turn(job_file: str) -> Option<std.os.Fd> needs { std.sys.Fs, std.sy
     .None
 }
 
-priv fn start_curl(url: str, range: Option<(u64, u64)>) -> std.sys.IoChild needs { std.sys.Process } fails { std.sys.IoError } {
-    let command = std.sys.command("curl")
-    command.args = ["-L", "-s", "--fail", "-A", "BloodCode", "--speed-limit", "2000", "--speed-time", "30", "--connect-timeout", "20"]
-    if range is .Some(r) {
-        command.args.push("-r")
-        command.args.push("${r.0}-${r.1}")
-    }
-    command.args.push(url.clone())
-    std.sys.spawn_io(command, piped())?
-}
-
-priv fn start_wget(url: str, range: Option<(u64, u64)>) -> std.sys.IoChild needs { std.sys.Process } fails { std.sys.IoError } {
-    let command = std.sys.command("wget")
-    command.args = ["-q", "-O", "-", "-U", "BloodCode", "--tries=1", "--timeout=30"]
-    if range is .Some(r) { command.args.push("--header=Range: bytes=${r.0}-${r.1}") }
-    command.args.push(url.clone())
-    std.sys.spawn_io(command, piped())?
-}
-
-priv fn piped() -> std.sys.SpawnOptions {
-    let options = std.sys.SpawnOptions.piped()
-    options.stdin = .Null
-    options.stderr = .Null
-    options.reset_sigpipe = true
-    options
-}
-
-priv fn open_url(url: str, range: Option<(u64, u64)>) -> std.sys.IoChild needs { std.sys.Process } fails { Fault } {
-    try { start_curl(url, range)? } catch {
-        _ => try { start_wget(url, range)? } catch {
-            _ => fail Fault { why: "Downloading needs curl or wget. Install curl, then try again." },
-        },
-    }
-}
-
-/// Ends a transfer that gave less than asked for. True when the server said no.
-priv fn refused(move child: std.sys.IoChild) -> bool needs { std.sys.Process } {
-    let code = try {
-        if child.wait_within(SECOND)? is .Some(exit) && exit is .Code { code } { code } else { 0u8 }
-    } catch { std.sys.IoError { .. } => 0u8 }
-    std.sys.IoChild.abort(move child)
-    code == 22 || code == 8
-}
-
 priv fn halted(sh: Shared, board: Board) -> bool {
     sh.dead.load(.Acquire) || board.stop.load(.Acquire)
 }
@@ -375,23 +333,10 @@ priv fn sum(sh: Shared, i: u64) -> Print {
     sh.sums.with { mut s => Print { a: s[i * 2], b: s[i * 2 + 1] } }
 }
 
-priv fn child_for(sh: Shared, a: u64, b: u64) -> std.sys.IoChild needs { std.sys.Process } fails { Fault } {
+/// Asks for the blocks from `a` to `b`.
+priv fn transfer_for(sh: Shared, a: u64, b: u64) -> Transfer needs { http.Client, std.sys.Clock } fails { Trouble } {
     let range: Option<(u64, u64)> = if a == 0 && b == sh.blocks { .None } else { .Some((a * BLOCK, std.num.min(b * BLOCK, sh.bytes) - 1)) }
     open_url(sh.url, range)?
-}
-
-/// Reads until `got` holds `n` bytes. False when the transfer ends first or the download halts.
-priv fn receive(sh: Shared, board: Board, mut child: std.sys.IoChild, mut got: std.bytes.Bytes, n: u64) -> bool {
-    while got.len() < n {
-        if halted(sh, board) { return false }
-        try {
-            if child.read_stdout_within(mut got, SECOND / 5)? == 0 { return false }
-        } catch {
-            std.sys.IoError { kind: .TimedOut, .. } => continue,
-            std.sys.IoError { .. } => return false,
-        }
-    }
-    true
 }
 
 priv fn store(disk: i64, i: u64, data: [u8]) needs { Disk } fails { Fault } {
@@ -405,12 +350,32 @@ priv fn open_disk(path: str, write: bool) -> i64 needs { Disk } fails { Fault } 
     disk
 }
 
-/// Loads runs of blocks until none is left.
-priv fn stream(sh: Shared, board: Board) needs { Disk, std.sys.Fs, std.sys.Process, std.sys.Clock, std.tasks.Tasks } {
-    try { load_runs(sh, board)? } catch { Fault { why } => fail_shared(sh, why) }
+/// Returns when the download halts. Beside other work in a `race`, that ends the work, also while
+/// it waits for the server.
+priv fn watch(sh: Shared, board: Board) -> bool needs { std.tasks.Tasks } {
+    while !halted(sh, board) {
+        try { std.tasks.sleep(std.time.millis(100))? } catch { std.tasks.Cancelled { .. } => break }
+    }
+    false
 }
 
-priv fn load_runs(sh: Shared, board: Board) needs { Disk, std.sys.Fs, std.sys.Process, std.sys.Clock, std.tasks.Tasks } fails { Fault } {
+/// Loads runs of blocks until none is left or the download halts. Each stream has its own client:
+/// a shared one would hold the streams up among themselves.
+priv fn stream(sh: Shared, board: Board) needs { Disk, std.sys.Fs, std.sys.Clock, std.tasks.Tasks, Reach } {
+    provide { http.Client.Reactor(client_config()) } { attend(sh, board) }
+}
+
+priv fn attend(sh: Shared, board: Board) needs { Disk, std.sys.Fs, std.sys.Clock, std.tasks.Tasks, http.Client } {
+    let _ = race { load_stream(sh, board), watch(sh, board) }
+}
+
+priv fn load_stream(sh: Shared, board: Board) -> bool needs { Disk, std.sys.Fs, std.sys.Clock, std.tasks.Tasks, http.Client } {
+    // Once it halts, what fails here fails because it was cut off.
+    try { load_runs(sh, board)? } catch { Fault { why } => if !halted(sh, board) { fail_shared(sh, why) } }
+    true
+}
+
+priv fn load_runs(sh: Shared, board: Board) needs { Disk, std.sys.Fs, std.sys.Clock, std.tasks.Tasks, http.Client } fails { Fault } {
     let disk = open_disk(sh.path, true)?
     defer Disk.close(disk)
     let marks = try { std.sys.Fs.open(sh.sums_path, .WriteOnly)? } catch { std.sys.IoError { kind, .. } => fail drive_io(kind) }
@@ -423,33 +388,37 @@ priv fn load_runs(sh: Shared, board: Board) needs { Disk, std.sys.Fs, std.sys.Pr
         let .Ok(run) = next else { return }
         let a = run.0
         let b = run.1
-        let child = child_for(sh, a, b)?
-        let i = a
         got.clear()
-        while i < b && !halted(sh, board) {
-            let n = block_len(sh, i)
-            if !receive(sh, board, mut child, mut got, n) { break }
-            let p = fingerprint(got.view_range(0, n))
-            try { store(disk, i, got.view_range(0, n))? } catch { e => { std.sys.IoChild.abort(move child); fail e } }
-            let mark: Vec<u8> = []
-            mark.push_u64_le(p.a)
-            mark.push_u64_le(p.b)
-            try { let _ = std.sys.Fs.write_at(marks, i * 16, mark)? } catch {
-                std.sys.IoError { kind, .. } => { std.sys.IoChild.abort(move child); fail drive_io(kind) },
+        let i = a
+        let no = false
+        let opened: Result<Transfer, Trouble> = try transfer_for(sh, a, b)
+        match move opened {
+            .Ok(transfer) => {
+                defer close_transfer(move transfer)
+                while i < b && !halted(sh, board) {
+                    let n = block_len(sh, i)
+                    if !receive(sh, board, mut transfer, mut got, n) { break }
+                    let p = fingerprint(got.view_range(0, n))
+                    store(disk, i, got.view_range(0, n))?
+                    let mark: Vec<u8> = []
+                    mark.push_u64_le(p.a)
+                    mark.push_u64_le(p.b)
+                    try { let _ = std.sys.Fs.write_at(marks, i * 16, mark)? } catch {
+                        std.sys.IoError { kind, .. } => fail drive_io(kind),
+                    }
+                    sh.sums.with { mut s => { s[i * 2] = p.a; s[i * 2 + 1] = p.b } }
+                    let _ = board.done.fetch_add(n, .Relaxed)
+                    let _ = board.net.fetch_add(n, .Relaxed)
+                    set_note(board, "")
+                    turned = 0
+                    fails = 0
+                    got.consume(n)
+                    i += 1
+                }
             }
-            sh.sums.with { mut s => { s[i * 2] = p.a; s[i * 2 + 1] = p.b } }
-            let _ = board.done.fetch_add(n, .Relaxed)
-            let _ = board.net.fetch_add(n, .Relaxed)
-            set_note(board, "")
-            turned = 0
-            fails = 0
-            got.consume(n)
-            i += 1
+            .Err(trouble) => no = trouble is .Refused,
         }
-        if i >= b || halted(sh, board) {
-            std.sys.IoChild.abort(move child)
-        } else {
-            let no = refused(move child)
+        if i < b && !halted(sh, board) {
             sh.queue.with { mut q => q.push((i, b)) }
             if no { turned += 1 }
             fails += 1
@@ -466,15 +435,15 @@ priv fn pause(sh: Shared, board: Board, seconds: u64) needs { std.sys.Clock, std
 }
 
 /// Loads block `i` again until it has the fingerprint `want`.
-priv fn mend(sh: Shared, board: Board, i: u64, want: Print) needs { Disk, std.sys.Process, std.sys.Clock, std.tasks.Tasks } fails { Fault } {
+priv fn mend(sh: Shared, board: Board, i: u64, want: Print) needs { Disk, std.sys.Clock, std.tasks.Tasks, Reach } fails { Fault } {
+    provide { http.Client.Reactor(client_config()) } { repair(sh, board, i, want)? }
+}
+
+priv fn repair(sh: Shared, board: Board, i: u64, want: Print) needs { Disk, std.sys.Clock, std.tasks.Tasks, http.Client } fails { Fault } {
     let n = block_len(sh, i)
-    let got = std.bytes.Bytes.with_capacity(BLOCK + (1 << 16))
     for t in 0u64..6 {
-        let child = child_for(sh, i, i + 1)?
-        got.clear()
-        let whole = receive(sh, board, mut child, mut got, n)
-        std.sys.IoChild.abort(move child)
-        if whole && same(fingerprint(got.view_range(0, n)), want) {
+        let got = race { fresh_block(sh, board, i), watch_for_none(sh, board) }
+        if got is .Some(got) && same(fingerprint(got.view_range(0, n)), want) {
             let disk = open_disk(sh.path, true)?
             defer Disk.close(disk)
             store(disk, i, got.view_range(0, n))?
@@ -488,6 +457,24 @@ priv fn mend(sh: Shared, board: Board, i: u64, want: Print) needs { Disk, std.sy
         if halted(sh, board) { fail Fault { why: "" } }
     }
     fail Fault { why: "A piece of ${sh.name} could not be repaired. Press Try again." }
+}
+
+/// Block `i` fresh from the server, `None` when not all of it came.
+priv fn fresh_block(sh: Shared, board: Board, i: u64) -> Option<std.bytes.Bytes> needs { std.sys.Clock, http.Client } {
+    let opened: Result<Transfer, Trouble> = try transfer_for(sh, i, i + 1)
+    match move opened {
+        .Ok(transfer) => {
+            defer close_transfer(move transfer)
+            let got = std.bytes.Bytes.with_capacity(BLOCK + (1 << 16))
+            if receive(sh, board, mut transfer, mut got, block_len(sh, i)) { .Some(move got) } else { .None }
+        }
+        .Err(_) => .None,
+    }
+}
+
+priv fn watch_for_none(sh: Shared, board: Board) -> Option<std.bytes.Bytes> needs { std.tasks.Tasks } {
+    let _ = watch(sh, board)
+    .None
 }
 
 priv fn same(x: Print, y: Print) -> bool {
@@ -517,7 +504,7 @@ priv fn saved_sha(sh: Shared) -> (u64, Sha) needs { std.sys.Fs } {
 
 /// Reads every block back from the drive, repairs the bad ones and returns the SHA-256 of the
 /// file. It follows the streams, block by block.
-priv fn check(sh: Shared, board: Board) -> str needs { Disk, std.sys.Fs, std.sys.Process, std.sys.Clock, std.tasks.Tasks } fails { Fault } {
+priv fn check(sh: Shared, board: Board) -> str needs { Disk, std.sys.Fs, std.sys.Clock, std.tasks.Tasks, Reach } fails { Fault } {
     let (from, sha) = saved_sha(sh)
     let disk = open_disk(sh.path, false)?
     defer Disk.close(disk)
@@ -607,7 +594,7 @@ priv fn shared(p: Part, path: str, sums_path: str, count: bool, move sums: Vec<u
 }
 
 priv fn end_board(move board: Board) {
-    let Board { done, net, total, stage, note, quiet, stop, second } = move board
+    let Board { done, net, total, stage, note, quiet, stop, second, patience } = move board
     let _ = std.sync.Mutex.into_inner(move stage)
     let _ = std.sync.Mutex.into_inner(move note)
 }
@@ -621,7 +608,7 @@ priv fn end_shared(move sh: Shared) {
 }
 
 /// Runs `n` streams and returns when all of them have ended.
-priv fn streams(n: u64, sh: Shared, board: Board) needs { Disk, std.sys.Fs, std.sys.Process, std.sys.Clock, std.tasks.Tasks } {
+priv fn streams(n: u64, sh: Shared, board: Board) needs { Disk, std.sys.Fs, std.sys.Clock, std.tasks.Tasks, Reach } {
     if n == 0 { return }
     scope {
         let one = fork { stream(sh, board) }
@@ -631,7 +618,7 @@ priv fn streams(n: u64, sh: Shared, board: Board) needs { Disk, std.sys.Fs, std.
 }
 
 /// Loads the missing blocks of `p` and returns the SHA-256 of what is then on the drive.
-priv fn load_and_check(sh: Shared, board: Board, hands: u64) -> str needs { Disk, std.sys.Fs, std.sys.Process, std.sys.Clock, std.tasks.Tasks } fails { Fault } {
+priv fn load_and_check(sh: Shared, board: Board, hands: u64) -> str needs { Disk, std.sys.Fs, std.sys.Clock, std.tasks.Tasks, Reach } fails { Fault } {
     let got: str = ""
     let bad: str = ""
     scope {
@@ -655,7 +642,7 @@ priv fn load_and_check(sh: Shared, board: Board, hands: u64) -> str needs { Disk
     got
 }
 
-priv fn fetch(p: Part, dir: str, board: Board) needs { Disk, std.sys.Fs, std.sys.Process, std.sys.Clock, std.tasks.Tasks } fails { Fault } {
+priv fn fetch(p: Part, dir: str, board: Board) needs { Disk, std.sys.Fs, std.sys.Clock, std.tasks.Tasks, Reach } fails { Fault } {
     let end = std.path.join(dir, p.name)
     let before = board.done.load(.Relaxed)
     let path = "$end.part"
@@ -754,7 +741,7 @@ priv fn known(list: str) -> Vec<Listed> needs { std.sys.Fs } {
     out
 }
 
-priv fn work(job: Job, board: Board) needs { Disk, std.sys.Fs, std.sys.Process, std.sys.Clock, std.tasks.Tasks } fails { Fault } {
+priv fn work(job: Job, board: Board) needs { Disk, std.sys.Fs, std.sys.Clock, std.tasks.Tasks, Reach } fails { Fault } {
     try { std.sys.Fs.make_dir_all(job.dir)? } catch {
         std.sys.IoError { kind, .. } => fail Fault { why: "BloodCode could not write to ${job.dir}: ${kind.message()}" },
     }
@@ -793,18 +780,20 @@ priv fn new_board(total: u64) -> Board {
         quiet: std.sync.Atomic.new(false),
         stop: std.sync.Atomic.new(false),
         second: SECOND,
+        patience: PATIENCE,
     }
 }
 
 /// Downloads what the job file lists and returns the exit code. It returns 0 without a word when
-/// another process already works on the job.
-pub fn download(file: str) -> u8 needs { Disk, std.sys.Fs, std.sys.Process, std.sys.Clock, std.sys.Stdio, std.tasks.Tasks } {
+/// another process already works on the job. It reaches servers over HTTPS with TLS 1.3, trusts
+/// the certificates of the system and uses no proxy.
+pub fn download(file: str) -> u8 needs { Disk, std.sys.Fs, std.sys.Process, std.sys.Clock, std.sys.Stdio, std.tasks.Tasks, Reach } {
     let job = try { read_job(file)? } catch {
         Fault { why } => { std.sys.Stdio.eprintln("error: $why"); return 2 },
     }
     let .Some(turn) = take_turn(job.file) else { return 0 }
     defer std.sys.Fs.close_quiet(move turn)
-    // Before the tasks start, so that they and curl inherit it.
+    // Before the tasks start, so that they inherit it.
     Disk.below_normal()
     let total = 0u64
     for p in job.parts { total += p.bytes }

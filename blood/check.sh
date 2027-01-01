@@ -5,6 +5,14 @@
 set -euo pipefail
 cd "$(dirname "$0")"
 PATH="$(./setup.sh):$PATH"
+# Blood unpacks the Windows build of AWS-LC, a zip file, with `tar`. In Git Bash that is GNU tar,
+# which reads no zip, so the tar of Windows itself comes first, and nothing else of its folder.
+case "$(uname -s)" in
+  MINGW* | MSYS*)
+    wintar=$(mktemp -d)
+    cp "$(cygpath -S)/tar.exe" "$wintar/"
+    PATH="$wintar:$PATH" ;;
+esac
 # On Linux ui.sh made a wrapper that knows where wgpu-native is.
 if [ -x build/cc/clang ]; then export BLOOD_CC="$PWD/build/cc/clang"; fi
 
@@ -44,6 +52,7 @@ cleanup_sound() {
   # SIGKILL, because a test may have left a server frozen.
   for pid in $sound_pids; do kill -9 "$pid" 2>/dev/null || true; done
   if [ -n "$sound_dir" ]; then rm -rf "$sound_dir"; fi
+  if [ -n "${wintar:-}" ]; then rm -rf "$wintar"; fi
   exit "$status"
 }
 trap cleanup_sound EXIT

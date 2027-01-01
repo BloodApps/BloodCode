@@ -1,6 +1,6 @@
 namespace engine
 
-// The downloader against a web server on this PC, with the real curl or wget.
+// The downloader against a web server on this PC, over plain HTTP. web_tests.blood has TLS.
 
 /// Three blocks, the last one short.
 const SIZE: u64 = 9_000_000
@@ -11,6 +11,10 @@ const DROPS_ONCE: u8 = 1
 /// Every answer stops there and stays open.
 const STALLS: u8 = 2
 const REFUSES: u8 = 3
+/// Every answer comes one byte at a time.
+const TRICKLES: u8 = 4
+/// `Range` is ignored: every answer is the whole file.
+const WHOLE: u8 = 5
 
 struct Web {
     data: std.bytes.Bytes
@@ -55,7 +59,7 @@ priv fn range_of(conn: std.os.Fd) -> str needs { std.sys.Net } fails { std.sys.I
 }
 
 priv fn answer(conn: std.os.Fd, w: Web) needs { std.sys.Net, std.tasks.Tasks } fails { std.sys.IoError, std.Malformed, std.Overflow, std.NotFound } {
-    let range = range_of(conn)?
+    let range: str = range_of(conn)?
     w.asked.with { mut a => a.push(range.clone()) }
     let from = 0u64
     let to = w.data.len()
@@ -68,14 +72,25 @@ priv fn answer(conn: std.os.Fd, w: Web) needs { std.sys.Net, std.tasks.Tasks } f
         std.sys.Net.send(conn, "HTTP/1.1 404 Not Found\r\nContent-Length: 0\r\nConnection: close\r\n\r\n")?
         return
     }
+    if w.how.load(.Acquire) == WHOLE {
+        from = 0
+        to = w.data.len()
+        range = ""
+    }
     let status = if range.is_empty() { "200 OK" } else { "206 Partial Content" }
     std.sys.Net.send(conn, "HTTP/1.1 $status\r\nContent-Length: ${to - from}\r\nConnection: close\r\n\r\n")?
     let how = w.how.load(.Acquire)
-    if how == NORMAL {
+    if how == NORMAL || how == WHOLE {
         // Long enough for the other transfers to start.
         nap(200)
         std.sys.Net.send(conn, w.data.view_range(from, to))?
         return
+    }
+    if how == TRICKLES {
+        for at in from..to {
+            std.sys.Net.send(conn, w.data.view_range(at, at + 1))?
+            std.tasks.sleep(std.time.millis(20)) catch { std.tasks.Cancelled { .. } => return }
+        }
     }
     std.sys.Net.send(conn, w.data.view_range(from, std.num.min(from + BLOCK + BLOCK / 2, to)))?
     if how == DROPS_ONCE { w.how.store(NORMAL, .Release) }
@@ -173,7 +188,7 @@ priv fn remove_at(job: str, sign: str) needs { std.sys.Fs, std.tasks.Tasks } {
 
 /// Runs one download with the server `w` on `listener`.
 priv fn run_with(listener: std.os.Fd, w: Web, job: str, pause: str) -> Outcome
-    needs { Disk, std.sys.Fs, std.sys.Net, std.sys.Process, std.sys.Clock, std.sys.Stdio, std.tasks.Tasks }
+    needs { Disk, std.sys.Fs, std.sys.Net, std.sys.Process, std.sys.Clock, std.sys.Stdio, std.tasks.Tasks, Reach }
 {
     let code = 0u8
     scope {
@@ -197,7 +212,7 @@ priv fn listen() -> std.os.Fd needs { std.sys.Net } fails { std.sys.IoError } {
 }
 
 test "loads with several connections what is missing and keeps what is there" {
-    provide { Disk, std.sys.Host, std.tasks.PoolTasks } {
+    provide { Disk, std.sys.Host, std.tasks.PoolTasks, Online } {
         let temp = std.r#test.TempDir.with_prefix("br-download")?
         defer temp.close()?
         let root = temp.path()
@@ -247,7 +262,7 @@ test "loads with several connections what is missing and keeps what is there" {
 }
 
 test "goes on after a lost connection" {
-    provide { Disk, std.sys.Host, std.tasks.PoolTasks } {
+    provide { Disk, std.sys.Host, std.tasks.PoolTasks, Online } {
         let temp = std.r#test.TempDir.with_prefix("br-download")?
         defer temp.close()?
         let root = temp.path()
@@ -264,7 +279,7 @@ test "goes on after a lost connection" {
 }
 
 test "pauses and resumes" {
-    provide { Disk, std.sys.Host, std.tasks.PoolTasks } {
+    provide { Disk, std.sys.Host, std.tasks.PoolTasks, Online } {
         let temp = std.r#test.TempDir.with_prefix("br-download")?
         defer temp.close()?
         let root = temp.path()
@@ -289,7 +304,7 @@ test "pauses and resumes" {
 }
 
 test "without a connection it says that it waits" {
-    provide { Disk, std.sys.Host, std.tasks.PoolTasks } {
+    provide { Disk, std.sys.Host, std.tasks.PoolTasks, Online } {
         let temp = std.r#test.TempDir.with_prefix("br-download")?
         defer temp.close()?
         let root = temp.path()
@@ -310,7 +325,7 @@ test "without a connection it says that it waits" {
 }
 
 test "a server that says no is said to be waited for" {
-    provide { Disk, std.sys.Host, std.tasks.PoolTasks } {
+    provide { Disk, std.sys.Host, std.tasks.PoolTasks, Online } {
         let temp = std.r#test.TempDir.with_prefix("br-download")?
         defer temp.close()?
         let root = temp.path()
@@ -326,7 +341,7 @@ test "a server that says no is said to be waited for" {
 }
 
 test "refuses a file with a wrong SHA-256" {
-    provide { Disk, std.sys.Host, std.tasks.PoolTasks } {
+    provide { Disk, std.sys.Host, std.tasks.PoolTasks, Online } {
         let temp = std.r#test.TempDir.with_prefix("br-download")?
         defer temp.close()?
         let root = temp.path()
@@ -346,7 +361,7 @@ test "refuses a file with a wrong SHA-256" {
 }
 
 test "loads DeepSeek and then says that it cannot prepare it" {
-    provide { Disk, std.sys.Host, std.tasks.PoolTasks } {
+    provide { Disk, std.sys.Host, std.tasks.PoolTasks, Online } {
         let temp = std.r#test.TempDir.with_prefix("br-download")?
         defer temp.close()?
         let root = temp.path()
@@ -363,7 +378,7 @@ test "loads DeepSeek and then says that it cannot prepare it" {
 }
 
 test "a job that is missing or wrong is refused" {
-    provide { Disk, std.sys.Host, std.tasks.PoolTasks } {
+    provide { Disk, std.sys.Host, std.tasks.PoolTasks, Online } {
         let temp = std.r#test.TempDir.with_prefix("br-download")?
         defer temp.close()?
         let job = "${temp.path()}/job.json"
@@ -414,7 +429,7 @@ priv fn marks_of(data: [u8]) -> Vec<u8> {
 }
 
 test "a file in place is kept only with the right SHA-256" {
-    provide { Disk, std.sys.Host, std.tasks.PoolTasks } {
+    provide { Disk, std.sys.Host, std.tasks.PoolTasks, Online } {
         let temp = std.r#test.TempDir.with_prefix("br-download")?
         defer temp.close()?
         let root = temp.path()
@@ -449,7 +464,7 @@ test "a file in place is kept only with the right SHA-256" {
 }
 
 test "a damaged block is loaded again into its place" {
-    provide { Disk, std.sys.Host, std.tasks.PoolTasks } {
+    provide { Disk, std.sys.Host, std.tasks.PoolTasks, Online } {
         let temp = std.r#test.TempDir.with_prefix("br-download")?
         defer temp.close()?
         let root = temp.path()
@@ -473,7 +488,7 @@ test "a damaged block is loaded again into its place" {
 }
 
 test "takes over a .part without fingerprints" {
-    provide { Disk, std.sys.Host, std.tasks.PoolTasks } {
+    provide { Disk, std.sys.Host, std.tasks.PoolTasks, Online } {
         let temp = std.r#test.TempDir.with_prefix("br-download")?
         defer temp.close()?
         let root = temp.path()
@@ -501,7 +516,7 @@ priv fn sha_file(blocks: u64, state: Sha) -> Vec<u8> {
 
 /// The SHA-256 that `check` finds for a file whose blocks are all there.
 priv fn checked(path: str, data: [u8]) -> str
-    needs { Disk, std.sys.Fs, std.sys.Process, std.sys.Clock, std.tasks.Tasks }
+    needs { Disk, std.sys.Fs, std.sys.Clock, std.tasks.Tasks, Reach }
     fails { Fault }
 {
     let part = Part { url: "", name: "model.bin", bytes: data.len(), sha: "" }
@@ -513,7 +528,7 @@ priv fn checked(path: str, data: [u8]) -> str
 }
 
 test "the check goes on where .sha says, if .sha fits the file" {
-    provide { Disk, std.sys.Host, std.tasks.PoolTasks } {
+    provide { Disk, std.sys.Host, std.tasks.PoolTasks, Online } {
         let temp = std.r#test.TempDir.with_prefix("br-download")?
         defer temp.close()?
         let path = "${temp.path()}/model.bin.part"
@@ -541,7 +556,7 @@ test "the check goes on where .sha says, if .sha fits the file" {
 }
 
 test "a .sha past a missing block is not used" {
-    provide { Disk, std.sys.Host, std.tasks.PoolTasks } {
+    provide { Disk, std.sys.Host, std.tasks.PoolTasks, Online } {
         let temp = std.r#test.TempDir.with_prefix("br-download")?
         defer temp.close()?
         let root = temp.path()
@@ -563,7 +578,7 @@ test "a .sha past a missing block is not used" {
 
 /// `.sha` is written every 32 blocks. The file is all zeros, and sparse.
 test "the check saves .sha and resumes from it" {
-    provide { Disk, std.sys.Host, std.tasks.PoolTasks } {
+    provide { Disk, std.sys.Host, std.tasks.PoolTasks, Online } {
         let temp = std.r#test.TempDir.with_prefix("br-download")?
         defer temp.close()?
         let path = "${temp.path()}/model.bin.part"
@@ -595,7 +610,7 @@ test "the check saves .sha and resumes from it" {
 }
 
 test "only one downloader works on a job" {
-    provide { Disk, std.sys.Host, std.tasks.PoolTasks } {
+    provide { Disk, std.sys.Host, std.tasks.PoolTasks, Online } {
         let temp = std.r#test.TempDir.with_prefix("br-download")?
         defer temp.close()?
         let job = job_file(temp.path(), 1, std.text.repeat("0", 64), "")?
@@ -613,7 +628,7 @@ test "only one downloader works on a job" {
 
 @timeout(ms: 60_000)
 test "pauses when the job is removed" {
-    provide { Disk, std.sys.Host, std.tasks.PoolTasks } {
+    provide { Disk, std.sys.Host, std.tasks.PoolTasks, Online } {
         let temp = std.r#test.TempDir.with_prefix("br-download")?
         defer temp.close()?
         let w = web(SIZE, STALLS)
@@ -636,10 +651,87 @@ test "pauses when the job is removed" {
     }
 }
 
+/// A server that sends, but so slowly that the file would never arrive.
+@timeout(ms: 30_000)
+test "drops a transfer that is far too slow and tries again" {
+    provide { Disk, std.sys.Host, std.tasks.PoolTasks, Online } {
+        let temp = std.r#test.TempDir.with_prefix("br-download")?
+        defer temp.close()?
+        let w = web(SIZE, TRICKLES)
+        defer end_web(move w)
+        let listener = listen()?
+        defer std.sys.Net.close_quiet(move listener)
+        let port = std.sys.Net.local_port(listener)?
+        let path = "${temp.path()}/model.bin.part"
+        std.sys.write_text(path, "")?
+        std.sys.write_text("$path.sums", "")?
+        let part = Part { url: "http://127.0.0.1:$port/model.bin", name: "model.bin", bytes: SIZE, sha: "" }
+        let sh = shared(part, path, "$path.sums", false, Vec.filled(6, 0u64), [(0u64, 3u64)])
+        defer end_shared(move sh)
+        let board = new_board(SIZE)
+        defer end_board(move board)
+        board.second = 1
+        // Instead of the 30 seconds that a transfer may be too slow.
+        board.patience = SECOND / 5
+        scope {
+            let server = fork { workers(3, listener, w) }
+            scope {
+                let loader = fork { stream(sh, board) }
+                for _ in 0..200 {
+                    if asked_of(w).len() >= 2 { break }
+                    nap(50)
+                }
+                board.stop.store(true, .Release)
+                std.tasks.Task.join_ok(move loader)
+            }
+            std.tasks.Task.cancel(move server)
+        }
+        assert asked_of(w).len() >= 2
+    }
+}
+
+/// A server that ignores `Range` sends the file from its start.
+@timeout(ms: 60_000)
+test "takes a whole file for a range only when the range starts at the start" {
+    provide { Disk, std.sys.Host, std.tasks.PoolTasks, Online } {
+        let temp = std.r#test.TempDir.with_prefix("br-download")?
+        defer temp.close()?
+        let w = web(SIZE, WHOLE)
+        defer end_web(move w)
+        let listener = listen()?
+        defer std.sys.Net.close_quiet(move listener)
+        let port = std.sys.Net.local_port(listener)?
+        let path = "${temp.path()}/model.bin.part"
+        std.sys.write_text(path, "")?
+        std.sys.write_text("$path.sums", "")?
+        let part = Part { url: "http://127.0.0.1:$port/model.bin", name: "model.bin", bytes: SIZE, sha: "" }
+        scope {
+            let server = fork { workers(2, listener, w) }
+            for run in [(0u64, 1u64), (1u64, 2u64)] {
+                let sh = shared(part, path, "$path.sums", false, Vec.filled(6, 0u64), [run])
+                defer end_shared(move sh)
+                let board = new_board(SIZE)
+                defer end_board(move board)
+                board.second = 1
+                stream(sh, board)
+                let why = sh.fault.with { mut f => f.clone() }
+                if run.0 == 0 {
+                    assert why == ""
+                    assert same(sum(sh, 0), fingerprint(w.data.view_range(0, BLOCK)))
+                } else {
+                    assert why == "The download server refused model.bin. Press Try again in a few minutes."
+                    assert missing(sum(sh, 1))
+                }
+            }
+            std.tasks.Task.cancel(move server)
+        }
+    }
+}
+
 /// The waits grow to almost a minute, so the test counts them in nanoseconds.
 @timeout(ms: 60_000)
 test "gives up when the server keeps saying no" {
-    provide { Disk, std.sys.Host, std.tasks.PoolTasks } {
+    provide { Disk, std.sys.Host, std.tasks.PoolTasks, Online } {
         let temp = std.r#test.TempDir.with_prefix("br-download")?
         defer temp.close()?
         let w = web(SIZE, REFUSES)
