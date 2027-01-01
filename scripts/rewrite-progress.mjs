@@ -52,7 +52,8 @@ try {
   const old = await readFile(PAGE, 'utf8');
   const page = old
     .replace(/<!-- rewrite: [^]*?<!-- \/rewrite -->/, () => html)
-    .replace(/(<span data-rewrite>)[^<]*/g, (_, tag) => tag + percent);
+    .replace(/(<span data-rewrite>)[^<]*/g, (_, tag) => tag + percent)
+    .replace(/(<i data-rewrite-bar style="width:)[^"]*/g, (_, tag) => tag + percent);
   if (!page.includes(html)) throw new Error('The place for the numbers is missing in site/index.html');
   if (page !== old) await writeFile(PAGE, page);
   console.log(`Rewrite in Blood: ${numbers.done} of ${numbers.all} tasks, ${percent}`);
