@@ -2,13 +2,13 @@
 // page starts in the same color, and the blood gathers in him again. Back and forward do that too, but only on arrival, because a
 // browser gives a page no time to do something before it goes there.
 //
-// This file is the same on bloodapps.org and bloodcode.bloodapps.org, so change it in both. It needs the
-// lines about blood in the head of the page, which cover it before the first paint. Without them, links are plain links.
+// This file is the same on bloodapps.org, bloodcode.bloodapps.org and bloodtheme.bloodapps.org, so change it in all three. It
+// needs the lines about blood in the head of the page, which cover it before the first paint. Without them, links are plain links.
 //
 // history.state remembers for each step of the history: `blood`, if someone came or left through blood here, and `away`,
 // if a link to another website was used after that. Then coming back has nothing to do with our pages.
 
-const PAGES = ['https://bloodapps.org/', 'https://bloodcode.bloodapps.org/'];
+const PAGES = ['https://bloodapps.org/', 'https://bloodcode.bloodapps.org/', 'https://bloodtheme.bloodapps.org/'];
 const FULL = '#cf2440'; // The color of Bloody, also in the head of each page
 const FILL = 750; // Milliseconds
 const DRAIN = 1150;
