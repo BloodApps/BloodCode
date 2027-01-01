@@ -26,6 +26,15 @@ pre code { font-size: 1em; }
 
 .shot { display: block; margin-bottom: 0.75rem; border: 1px solid var(--line); border-radius: var(--radius-l); overflow: hidden; background: var(--raised); }
 .shot img { display: block; width: 100%; height: auto; }
+.pc ~ .shot { margin-top: 2rem; }
+/* Each picture exists in light and in dark. The hidden one is not loaded. */
+.on-dark { display: none; }
+@media (prefers-color-scheme: dark) {
+  :root:not([data-mode="light"]) .on-light { display: none; }
+  :root:not([data-mode="light"]) .on-dark { display: block; }
+}
+:root[data-mode="dark"] .on-light { display: none; }
+:root[data-mode="dark"] .on-dark { display: block; }
 .features { margin-block: 1.75rem 1.25rem; }
 .feature { overflow: hidden; }
 .feature > div { padding: 1.5rem 1.75rem 0.75rem; }
