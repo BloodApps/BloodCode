@@ -114,7 +114,7 @@ pub fn File.items(f: File, a: Array) -> Items {
     Items { r, tag: a.tag, left: a.len }
 }
 
-// Not a `std.Iter`: Blood 0.0.26 refuses `for` over one that holds a slice.
+// Not a `std.Iter`: Blood 0.0.30 refuses `for` over one that holds a slice.
 @derive(Copy)
 pub struct Items {
     priv r: std.bytes.Reader

@@ -281,13 +281,13 @@ The script fails if there is no Vulkan driver. We have run it only on Linux so f
 
 The version is pinned because new releases come often and can break our code. Blood refuses to run in this workspace with another version.
 
-Do these steps on Linux or macOS, because `blood rewrite --to` does not work on Windows. The example moves from 0.0.25 to 0.0.26.
+Do these steps on Linux or macOS, because `blood rewrite --to` does not work on Windows. The example moves from 0.0.29 to 0.0.30. If you skip releases, preview and write the changes (steps 5 to 7) once for each release in between.
 
 1. Set `toolchain` in `blood/workspace.blood` to the new version. Replace the three checksums in `blood/setup.sh` with the ones from `SHA256SUMS.txt` in the [release](https://github.com/anomalyco/blood/releases).
 2. Set `commit` in `blood/ui.sh` to the commit of the same release. This command prints it:
 
    ```sh
-   git ls-remote https://github.com/anomalyco/blood refs/tags/v0.0.26
+   git ls-remote https://github.com/anomalyco/blood refs/tags/v0.0.30
    ```
 
    If the README of `ui` names another version of `wgpu-native`, change `wgpu` and `wgpu_sha256` too.
@@ -298,18 +298,20 @@ Do these steps on Linux or macOS, because `blood rewrite --to` does not work on 
    ```sh
    export PATH="$(blood/setup.sh):$PATH"
    cd blood
-   blood rewrite --to 0.0.26 --from 0.0.25
+   blood rewrite --to 0.0.30 --from 0.0.29
    ```
 
    Always pass the old version with `--from`. The pin already names the new one, so without `--from` the command finds nothing to change and reports no error.
 6. Write the changes:
 
    ```sh
-   blood rewrite --to 0.0.26 --from 0.0.25 --apply
+   blood rewrite --to 0.0.30 --from 0.0.29 --apply
    ```
 
-7. Read `blood/build/0.0.26/share/migrations/UPGRADE.md`. `blood rewrite` cannot make every change, so do the rest by hand.
+7. Read `blood/build/0.0.30/share/migrations/UPGRADE.md`, and the `UPGRADE.md` of each release you skipped, attached to it on [GitHub](https://github.com/anomalyco/blood/releases). `blood rewrite` cannot make every change, so do the rest by hand.
 8. Run `blood/check.sh` from the root of the repository and commit.
+
+[BloodTheme](https://github.com/BloodApps/BloodTheme) carries the same changes to `ui`, plus some of its own. If it has moved to the new release already, its `ui-patch/` shows how.
 
 When the patch does not fit, the new source of `ui` stays in `blood/build/ui-src`. Apply what still fits:
 

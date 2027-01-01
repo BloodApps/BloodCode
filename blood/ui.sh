@@ -5,7 +5,7 @@ set -euo pipefail
 cd "$(dirname "$0")"
 
 # The commit of the Blood release in workspace.blood. Change both together.
-commit=5e39bf1df33b6f948a10ad29dc8060682bf0233d
+commit=c28f09053cb2fdabfd3bd6ee6aa8222ad3614309
 wgpu=29.0.1.1
 wgpu_sha256=95a4d90c071005a98d03eab348beaa6b07e16eb00d1dcdb9f8348f75eb97ec5a
 
