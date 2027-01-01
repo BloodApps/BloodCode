@@ -89,6 +89,13 @@ The API is a second engine process, `blood-engine api`, with its own copy of the
 
 Each download is its own process, `blood-engine download`, with a job file in the folder `downloader` of the settings folder. It goes on when the app closes.
 
+The engine that is being rewritten in [Blood](building.md#blood-code) keeps these files, so each can resume what the other started. It transfers them with Blood's own HTTP client and TLS 1.3, where the released Rust engine starts `curl` or `wget`. So for the Blood engine:
+
+- The server's certificate and the name in it are checked against the certificates that the system trusts, and no setting turns this off. `SSL_CERT_FILE` and `CURL_CA_BUNDLE` are not read: a certificate authority of your own must be installed in the system.
+- A server that offers only TLS 1.2 or older is not reached.
+- There is no proxy support: `HTTPS_PROXY` and the proxy settings of the system are not read.
+- Redirects are followed only to HTTPS addresses. A request carries no cookie, password or token.
+
 ### App and terminal command
 
 `bloodcode` connects to the control socket: `control.sock` in the settings folder, or a named pipe on Windows. Messages are JSON, one per line.

@@ -150,7 +150,9 @@ blood/check.sh
 
 It also opens the [window](window.md), types and sends a text, and closes it. On Linux with `xvfb`, `weston`, `xdotool` and `xclip` installed, this happens on two hidden desktops, X11 and Wayland, and the script also types, copies and pastes in the window. Otherwise the window shows up on your desktop for a moment.
 
-The first run downloads the compiler and, for the comparison, about 30 MB of vocabulary files of real models to `blood/build/`, and checks their SHA-256. It also downloads Blood's window library `ui` at a fixed commit and applies our [patch](window.md#the-patch), and on Linux the library `wgpu-native`, with a checksum. Blood also keeps a cache outside the repository, in `~/.cache/blood` or on Windows in `%LOCALAPPDATA%\blood\cache`.
+The first run downloads the compiler and, for the comparison, about 30 MB of vocabulary files of real models to `blood/build/`, and checks their SHA-256. It also downloads Blood's window library `ui` at a fixed commit and applies our [patch](window.md#the-patch), and on Linux the library `wgpu-native`, with a checksum. Blood also keeps a cache outside the repository, in `~/.cache/blood` or on Windows in `%LOCALAPPDATA%\blood\cache`. There it puts the packages that `blood/package.lock` names, among them AWS-LC, the TLS library that is built into the engine, which it downloads from `anoma.ly`.
+
+The Blood engine is not shipped yet. Before it is, the licence and notice files of AWS-LC must ship with it. They are in Blood's cache, in the folder `licenses` of the AWS-LC package under `pkgs/native`.
 
 To call `blood` yourself, add it to the `PATH` of your terminal and go to the `blood/` folder:
 
