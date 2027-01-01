@@ -13,14 +13,14 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/BloodApps/BloodRunner/actions/workflows/ci.yml"><img src="https://github.com/BloodApps/BloodRunner/actions/workflows/ci.yml/badge.svg?branch=main" alt="CI status"></a>
+  <a href="https://github.com/BloodApps/BloodCode/actions/workflows/ci.yml"><img src="https://github.com/BloodApps/BloodCode/actions/workflows/ci.yml/badge.svg?branch=main" alt="CI status"></a>
 </p>
 
 <p align="center">
-  <a href="https://bloodrunner.bloodapps.org/">Website</a> ·
+  <a href="https://bloodcode.bloodapps.org/">Website</a> ·
   <a href="docs/README.md">Documentation</a> ·
   <a href="CONTRIBUTING.md">Contributing</a> ·
-  <a href="https://github.com/BloodApps/BloodRunner/discussions">Discussions</a>
+  <a href="https://github.com/BloodApps/BloodCode/discussions">Discussions</a>
 </p>
 
 ![The chat in BloodCode](assets/screens/chat.png)
@@ -39,7 +39,7 @@ BloodCode is young. Please read this before you install it.
 - **The new features need testing.** The local API with tool calls, GGUF import, the uncensored builds, the opencode button, `bloodcode` and the IQ1 formats have automated tests. They have not been fully verified with real models. `bloodcode` is untested on Windows and macOS.
 - **The speed numbers are not ours.** The LocalMaxxer project measured them for its version 0.3.0. We have not repeated the measurements.
 
-Reports from real hardware help a lot, including reports that something works. Share them in [Discussions](https://github.com/BloodApps/BloodRunner/discussions).
+Reports from real hardware help a lot, including reports that something works. Share them in [Discussions](https://github.com/BloodApps/BloodCode/discussions).
 
 ## Features
 
@@ -83,7 +83,7 @@ There is no release yet, so every way to install BloodCode builds it from source
 You need `curl`, `unzip` and a C compiler (Ubuntu and Debian: `sudo apt install unzip build-essential`). The script fetches Rust, Node.js and glslang if they are missing, builds the app and installs it for your user.
 
 ```sh
-curl -fsSL https://github.com/BloodApps/BloodRunner/raw/main/install.sh | BLOOD_FROM_SOURCE=1 sh
+curl -fsSL https://github.com/BloodApps/BloodCode/raw/main/install.sh | BLOOD_FROM_SOURCE=1 sh
 ```
 
 Then open BloodCode from the app menu, or run `bloodcode`. With words behind it, such as `bloodcode help`, it is the [terminal command](docs/cli.md).
@@ -194,7 +194,7 @@ Two things to know:
 
 ## Contributing
 
-Bug reports, tests on real hardware, documentation and code are all welcome. Please open or pick an issue before you start on anything larger than a typo. [CONTRIBUTING.md](CONTRIBUTING.md) explains the rules and how to set up the project. A good place to start is the label [good first issue](https://github.com/BloodApps/BloodRunner/labels/good%20first%20issue).
+Bug reports, tests on real hardware, documentation and code are all welcome. Please open or pick an issue before you start on anything larger than a typo. [CONTRIBUTING.md](CONTRIBUTING.md) explains the rules and how to set up the project. A good place to start is the label [good first issue](https://github.com/BloodApps/BloodCode/labels/good%20first%20issue).
 
 - Questions: [SUPPORT.md](SUPPORT.md)
 - Security problems: [SECURITY.md](SECURITY.md). Please do not open a public issue for them.

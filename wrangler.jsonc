@@ -1,9 +1,14 @@
-// Puts the folder site/ online at https://bloodrunner.bloodapps.org/. Every push to main does that through Workers Builds.
+// Puts the folder site/ online at https://bloodcode.bloodapps.org/. Every push to main does that through Workers Builds.
+// The Worker keeps its earlier name, because a new name would be a new Worker without the build.
 {
   "$schema": "https://unpkg.com/wrangler/config-schema.json",
   "name": "bloodrunner",
   "compatibility_date": "2026-12-17",
-  "assets": { "directory": "./site", "not_found_handling": "404-page" },
+  "main": "worker.js",
+  "assets": { "directory": "./site", "binding": "ASSETS", "run_worker_first": true, "not_found_handling": "404-page" },
   "previews": {},
-  "routes": [{ "pattern": "bloodrunner.bloodapps.org", "custom_domain": true }]
+  "routes": [
+    { "pattern": "bloodcode.bloodapps.org", "custom_domain": true },
+    { "pattern": "bloodrunner.bloodapps.org", "custom_domain": true }
+  ]
 }

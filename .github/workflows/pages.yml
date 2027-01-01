@@ -29,7 +29,7 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - name: Wait for the new address
-        run: curl --fail --silent --show-error --output /dev/null --retry 20 --retry-delay 15 --retry-all-errors https://bloodrunner.bloodapps.org/
+        run: curl --fail --silent --show-error --output /dev/null --retry 20 --retry-delay 15 --retry-all-errors https://bloodcode.bloodapps.org/
       # GitHub shows 404.html for every other path
       - run: cp site-old/index.html site-old/404.html
       - uses: actions/configure-pages@v6

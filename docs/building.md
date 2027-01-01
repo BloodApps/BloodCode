@@ -11,8 +11,8 @@ There is no release yet, so building is the only way to get BloodCode. The build
 ## Get the source
 
 ```sh
-git clone https://github.com/BloodApps/BloodRunner.git
-cd BloodRunner
+git clone https://github.com/BloodApps/BloodCode.git
+cd BloodCode
 ```
 
 ## Linux
@@ -28,7 +28,7 @@ You need x64 Linux with glibc 2.35 or newer, a CPU with AVX2, `curl`, `unzip` an
 Build and install in one step, without a clone:
 
 ```sh
-curl -fsSL https://github.com/BloodApps/BloodRunner/raw/main/install.sh | BLOOD_FROM_SOURCE=1 sh
+curl -fsSL https://github.com/BloodApps/BloodCode/raw/main/install.sh | BLOOD_FROM_SOURCE=1 sh
 ```
 
 Or from your clone, with your own changes:

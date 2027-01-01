@@ -1,4 +1,4 @@
 User-agent: *
 Allow: /
 
-Sitemap: https://bloodrunner.bloodapps.org/sitemap.xml
+Sitemap: https://bloodcode.bloodapps.org/sitemap.xml

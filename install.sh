@@ -1,7 +1,7 @@
 #!/bin/sh
 set -eu
 
-REPO="${BLOOD_REPO:-BloodApps/BloodRunner}"
+REPO="${BLOOD_REPO:-BloodApps/BloodCode}"
 BASE="${BLOOD_BASE_URL:-https://github.com/$REPO/releases/latest/download}"
 GLSLANG_VERSION=16.6.0
 NODE_VERSION=26.15.0

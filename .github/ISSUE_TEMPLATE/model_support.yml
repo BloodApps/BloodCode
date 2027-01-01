@@ -8,7 +8,7 @@ body:
       value: |
         The engine runs Mixture-of-Experts models and is written for specific architectures. A new version of a supported model is little work. A new architecture is a lot of work.
 
-        You can already [import Qwen 4 GGUF files](https://github.com/BloodApps/BloodRunner/blob/main/docs/models.md#your-own-gguf-files) yourself. If such a file does not load, please use the bug report.
+        You can already [import Qwen 4 GGUF files](https://github.com/BloodApps/BloodCode/blob/main/docs/models.md#your-own-gguf-files) yourself. If such a file does not load, please use the bug report.
   - type: checkboxes
     id: checks
     attributes:

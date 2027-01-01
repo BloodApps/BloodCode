@@ -13,7 +13,7 @@ By taking part you agree to the [Code of Conduct](CODE_OF_CONDUCT.md). Contribut
 
 ## Your first contribution
 
-1. Look for an issue with the label [good first issue](https://github.com/BloodApps/BloodRunner/labels/good%20first%20issue) or [help wanted](https://github.com/BloodApps/BloodRunner/labels/help%20wanted).
+1. Look for an issue with the label [good first issue](https://github.com/BloodApps/BloodCode/labels/good%20first%20issue) or [help wanted](https://github.com/BloodApps/BloodCode/labels/help%20wanted).
 2. Write a comment that you want to work on it, so that nobody does the same work twice.
 3. Fork the repository and [set it up](#set-up).
 4. If you get stuck, ask in the issue. Unfinished work is fine: open a draft pull request.
@@ -30,11 +30,11 @@ For larger changes, wait until the issue has the status **Todo**. It means that 
 
 ## Issue rules
 
-Search the [open and closed issues](https://github.com/BloodApps/BloodRunner/issues?q=is%3Aissue) first. If yours is there, add your information or a thumbs-up instead of opening a new one.
+Search the [open and closed issues](https://github.com/BloodApps/BloodCode/issues?q=is%3Aissue) first. If yours is there, add your information or a thumbs-up instead of opening a new one.
 
 - One problem or one idea per issue.
 - Use the form that fits. Blank issues are turned off.
-- Questions belong in [Discussions](https://github.com/BloodApps/BloodRunner/discussions).
+- Questions belong in [Discussions](https://github.com/BloodApps/BloodCode/discussions).
 - **Never report a security problem in an issue.** See [SECURITY.md](SECURITY.md).
 
 **A good bug report** has:
