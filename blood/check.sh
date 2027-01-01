@@ -52,6 +52,7 @@ cleanup_sound() {
   # SIGKILL, because a test may have left a server frozen.
   for pid in $sound_pids; do kill -9 "$pid" 2>/dev/null || true; done
   if [ -n "$sound_dir" ]; then rm -rf "$sound_dir"; fi
+  if [ -n "${wintar:-}" ]; then rm -rf "$wintar"; fi
   exit "$status"
 }
 trap cleanup_sound EXIT
