@@ -2,6 +2,11 @@ Workspace {
     members: ["engine", "cli", "window", "sound", "quant", "kernels", "kernels/core", "kernels/avx512", "kernels/bench", "gguf", "tokenizer", "compare_files", "vulkan", "compare", "catalogue",
         // The window library with our patch. ui.sh puts it there.
         "build/deps/abi", "build/deps/color", "build/deps/gpu", "build/deps/motion", "build/deps/ui", "build/deps/ui/authority", "build/deps/ui/doc", "build/deps/ui/handoff", "build/deps/ui/render_plan", "build/deps/ui/tokens"]
+    // What the packages that the engine fetches from Blood need in turn.
+    grants: [
+        Grant { via: ["http", "schedule"], source: .Blood, caps: [.Clock] }
+        Grant { via: ["http", "tls.io"], source: .Blood, caps: [.Fs, .Net] }
+    ]
     // Blood refuses to run in any other version. setup.sh reads this line, too.
     toolchain: "0.0.30"
 }

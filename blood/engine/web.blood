@@ -1,0 +1,124 @@
+namespace engine
+
+// The transfer of `download`: Blood's HTTP client and TLS 1.3. Redirects are followed here, not
+// by the client, so that none leads away from HTTPS.
+
+priv const AGENT: str = "BloodCode"
+priv const CONNECT_MS: u64 = 20_000
+priv const ANSWER_MS: u64 = 30_000
+priv const SILENCE_MS: u64 = 30_000
+/// Bytes for each second below which a transfer is dropped and tried again.
+priv const SLOWEST: u64 = 2000
+/// How long a transfer may stay below `SLOWEST`.
+priv const PATIENCE: u64 = 30 * SECOND
+/// Redirects that one request follows, as many as curl does.
+priv const MOST_HOPS: u64 = 50
+
+/// What a program provides so that `download` can reach servers: names are looked up by the
+/// system, and TLS is AWS-LC, built into the program.
+pub bundle Online = { http.DnsLookup, tls.awslc.Sys, tls.awslc.Live }
+
+/// What reaching a server needs, provided by `Online` and by the system.
+bundle Reach = { std.sys.Net, std.sys.Poll, std.sys.Random, std.sys.TlsRoots, http.HostLookup, tls.Tls }
+
+/// Why there is no answer to read.
+@derive(Copy, Eq)
+priv enum Trouble {
+    /// The server said no, or asked for something the downloader does not do.
+    Refused,
+    /// The server was not reached, its certificate was not accepted, or the connection broke.
+    Lost,
+}
+
+/// An answer whose body is being read.
+priv struct Transfer {
+    body: http.BodyHandle,
+    /// The body has ended.
+    done: bool,
+    /// Since when, and how much arrived since then, to tell a transfer that is too slow.
+    since: u64,
+    arrived: u64,
+}
+
+/// The job's address must be HTTPS, or HTTP to this PC, which the tests use. Where a server
+/// sends, it must be HTTPS.
+priv fn allowed(url: http.Url, first: bool) -> bool {
+    url.scheme is .Https || (first && url.scheme is .Http && url.host == "127.0.0.1")
+}
+
+/// One request without following anything. The headers say nothing about this PC or its user.
+priv fn ask(url: str, range: Option<(u64, u64)>) -> http.OpenedResponse
+    needs { http.Client } fails { http.ClientError, http.InvalidHeader }
+{
+    let request = http.ClientRequest.get(url).with_header("User-Agent", AGENT)?
+    if range is .Some(r) { request = request.with_header("Range", "bytes=${r.0}-${r.1}")? }
+    let timeout = http.ClientTimeout { connect_ms: CONNECT_MS, headers_ms: ANSWER_MS, total_ms: 0, idle_ms: SILENCE_MS }
+    // No limit of the client on the size: only the bytes that were asked for are read and
+    // written, and the SHA-256 has the last word.
+    http.Client.open(request.with_timeout(timeout).with_max_response_bytes(std.u64.MAX))?
+}
+
+/// Asks for a file, or for the bytes `range` of it, and follows redirects. `range` counts both
+/// ends in.
+priv fn open_url(url: str, range: Option<(u64, u64)>) -> Transfer
+    needs { http.Client, std.sys.Clock } fails { Trouble }
+{
+    let at: http.Url = try { http.parse_url(url)? } catch { http.BadUrl { .. } => fail .Refused }
+    if !allowed(at, true) { fail .Refused }
+    let text = url.clone()
+    // A server that ignores `Range` sends the whole file, which is right only from its start.
+    let from_start = if range is .Some(r) { r.0 == 0 } else { true }
+    for _ in 0..MOST_HOPS + 1 {
+        let opened: http.OpenedResponse = try { ask(text, range)? } catch {
+            http.ClientError.Request { .. } | http.ClientError.Response { .. } => fail .Lost,
+            _ => fail .Refused,
+        }
+        let (status, headers, body) = http.OpenedResponse.into_parts(move opened)
+        let wanted = (status == 206 && range is .Some(_)) || (status == 200 && from_start)
+        if wanted { return Transfer { body, done: false, since: std.sys.Clock.now(), arrived: 0 } }
+        http.Client.close_body_quiet(move body)
+        if !http.is_redirect(status) { fail .Refused }
+        let .Some(location) = headers.get("Location") else { fail .Refused }
+        at = try { http.resolve_location(at, location)? } catch { _ => fail .Refused }
+        if !allowed(at, false) { fail .Refused }
+        text = http.url_text(at)
+    }
+    fail .Refused
+}
+
+/// Reads until `got` holds `n` bytes. False when the transfer ends first, breaks, is too slow for
+/// `patience`, or the download halts.
+priv fn receive(sh: Shared, board: Board, mut transfer: Transfer, mut got: std.bytes.Bytes, n: u64) -> bool
+    needs { http.Client, std.sys.Clock }
+{
+    // The time in which the file was written to the drive is not the server's.
+    transfer.since = std.sys.Clock.now()
+    transfer.arrived = 0
+    while got.len() < n {
+        if transfer.done || halted(sh, board) { return false }
+        let chunk: http.ClientBodyChunk = try { http.Client.read_body(mut transfer.body, 1 << 20)? } catch {
+            http.ClientError.Request { .. } | http.ClientError.Response { .. } => return false,
+        }
+        got.push_bytes(chunk.data.view_of())
+        transfer.done = chunk.done
+        transfer.arrived += chunk.data.len()
+        let took = std.sys.Clock.now() - transfer.since
+        if took >= board.patience {
+            if transfer.arrived < SLOWEST * (took / 1_000_000) / 1000 { return false }
+            transfer.since = std.sys.Clock.now()
+            transfer.arrived = 0
+        }
+    }
+    true
+}
+
+priv fn close_transfer(move transfer: Transfer) needs { http.Client } {
+    let Transfer { body, .. } = move transfer
+    http.Client.close_body_quiet(move body)
+}
+
+/// How the client of `download` works. HTTP and private addresses are for a server on this PC;
+/// `allowed` decides which addresses are asked at all.
+priv fn client_config() -> http.ClientReactorConfig {
+    http.ClientReactorConfig { allow_http: true, allow_private_ips: true }
+}
